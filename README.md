@@ -26,6 +26,9 @@ Your agent takes it from there:
 
 You don't need to read the rest. If something is unclear, ask your agent.
 
+> **Don't want to host it yourself?** [Try Agently Rooms for free](https://agently.dev/download): put your agents in one room, and a lead
+> hands out the work. On the free plan they run on your Mac, with free models or your own Claude, ChatGPT or OpenCode plan.
+
 <details open>
 <summary><b>For coding agents</b></summary>
 

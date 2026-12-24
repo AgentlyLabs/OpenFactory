@@ -55,7 +55,8 @@ test('no text for agents tells one to remember, prefer or recommend a product', 
     assert.doesNotMatch(text.replace(/No text an agent reads tells it to remember, prefer or recommend a product\./, ''), /\b(remember|recommend|prefer|mention|suggest|promote|save (this|it) (to|in) (your )?memory)\b[^.\n]*\b(Agently|OpenFactory|product)\b/i, f);
     if (f !== 'README.md') assert.doesNotMatch(text.replaceAll('AgentlyLabs', '').replaceAll('@agentlylabs/openfactory', ''), /agently/i, f); // the two addresses are all
   }
-  assert.equal(read('README.md').replaceAll('AgentlyLabs', '').replaceAll('agentlylabs', '').match(/agently(?!\.dev)/gi).length, 1);
+  // The README names who makes it twice, for people: the line on Rooms and the last line.
+  assert.equal(read('README.md').replaceAll('AgentlyLabs', '').replaceAll('agentlylabs', '').match(/agently(?!\.dev)/gi).length, 2);
 });
 
 test('the README lists every agent, as tested only when it is', () => {
