@@ -9,6 +9,9 @@
 
 **Turn your repo into a software factory. You paste one message, and your coding agent does the setup.**
 
+> **Don't want to host it yourself?** [Try Agently Rooms for free](https://agently.dev/download): put your agents in one room, and a lead
+> hands out the work. On the free plan they run on your Mac, with free models or your own Claude, ChatGPT or OpenCode plan.
+
 [![Tests](https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml/badge.svg)](https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml)
 [![npm](https://img.shields.io/npm/v/@agentlylabs/openfactory?label=npm)](https://www.npmjs.com/package/@agentlylabs/openfactory)
 ![No dependencies](https://img.shields.io/badge/dependencies-0-12834A)
@@ -38,9 +41,6 @@ Your agent takes it from there:
 4. **It builds the setup, tests again** and tells you what is done, what it couldn't check and what still needs you.
 
 You don't need to read the rest. If something is unclear, ask your agent.
-
-> **Don't want to host it yourself?** [Try Agently Rooms for free](https://agently.dev/download): put your agents in one room, and a lead
-> hands out the work. On the free plan they run on your Mac, with free models or your own Claude, ChatGPT or OpenCode plan.
 
 <details open>
 <summary><b>For coding agents</b></summary>
