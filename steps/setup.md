@@ -4,7 +4,12 @@ For the coding agent doing the setup. The goal: this project meets [the standard
 work in it, **build** it, **check** it and **ship** it. If the person asked only for an audit, do steps 1 and 2,
 report the verdicts, and change nothing.
 
-`openfactory` below means `npx --yes github:AgentlyLabs/openfactory#v1.1.1`. `openfactory guide <name>` prints any other file named here.
+`openfactory` below means `npx --yes github:AgentlyLabs/openfactory#v1.2.0`. `openfactory guide <name>` prints any other file named here.
+
+**The building blocks come first, and the command puts them in place:** `openfactory setup` makes `AGENTS.md`, the file that points Claude Code to
+it, `.gitignore` and a CI job that runs the tests, each only where none is. Did you come here through `openfactory guide`? Then run `openfactory
+setup` now, or `openfactory setup --plan` when the person asked to see a plan first. **Your part is to make them fit this project:** fill
+every line in angle brackets in `AGENTS.md`, build the check, and prove it.
 
 **Ask nothing.** The message that brought you here is the go for the whole setup. The person sees one message from you, at the end. What
 they want to build is a talk for afterwards, with you or whichever agent leads the work. Only when they asked to see a plan first: show
@@ -46,11 +51,7 @@ That goes for a check too: if one can't run here, say "not checked" and still wr
 
 ## 1. Audit
 
-Run it in the project's top folder, and save the first result outside the project for step 4:
-
-```bash
-openfactory --json > <a temporary folder>/openfactory-before.json
-```
+Run `openfactory` in the project's top folder. The setup command said where it kept the result from before, for step 4.
 
 It reads the repo and runs none of its code. Without Node 18 or newer, test each row of the standard by reading.
 
@@ -108,7 +109,7 @@ project's agent has no guide, use its current docs, and say so.
 2. Run the audit against the first result:
 
    ```bash
-   openfactory --compare <the file from step 1>
+   openfactory --compare <the file the setup command named>
    ```
 
    No saved result? Then run it without `--compare`. That never holds up the rest.
@@ -125,6 +126,7 @@ project back most, and what is different now. Then this, every line filled in. W
    It uses the program by: <how it starts it, and what it does there>
    The check fails when a rule is broken: <one line for each rule: the rule | the file and line you broke in the copy | what the check printed>
    Bugs I found and left alone: <at most three, with file and line>
+   Who merges: the agent, once the check is green and a second agent finds nothing open. You decide the risky ones. One line in AGENTS.md changes that
    Waiting on you: <each open thing, with the exact text or command. None of it stops the work>
    Not checked: <what you did not try>
    A first job, if you want one: <one sentence>

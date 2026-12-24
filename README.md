@@ -31,26 +31,27 @@ change.
 Open your project in the coding agent you already use and paste this:
 
 ```
-Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfactory guide` and follow it to the end, without asking me anything. More: https://github.com/AgentlyLabs/openfactory
+Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfactory setup` and follow it to the end, without asking me anything. More: https://github.com/AgentlyLabs/openfactory
 ```
 
 **In Codex:** set the reasoning effort to high, and paste the whole message, not only the link. On its default settings Codex often stops
-halfway. Then say "go on".
+halfway. The building blocks are there even then, and "go on" finishes the rest.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/start-dark.webp">
   <img src="assets/start-light.webp" width="100%" alt="A small terminal window with eyes takes in one message. Nine blocks beside it, one for each row of the standard, get a green tick one after another.">
 </picture>
 
-Your agent takes it from there:
+**The building blocks are there in seconds,** put in place by the command itself: one page on how agents work in your project, the rules for review,
+merging and what they must ask first, and a CI job that runs your tests. Then your agent makes them fit:
 
-1. **It tests your project** and finds what is broken or missing.
-2. **It sets everything up, without a single question.** It leaves your app's code alone and commits nothing, so you can look at every change.
+1. **It tests your project** and finds what is broken or missing. A setup you already have is checked and repaired, never replaced.
+2. **It fills in what is yours, without a single question.** It leaves your app's code alone and commits nothing, so you can look at every change.
 3. **It proves it works** and tells you what it added, which bugs it ran into, and what still needs you.
-4. **You say what you want to build.** From there your agent leads: it asks what it needs to know, builds, checks and gets a second
-   agent to review. You decide what goes in.
+4. **You say what you want to build.** From there your agent leads: it asks what it needs to know, builds, checks, gets a second agent to
+   review, and merges by itself once both are clean. You decide the risky things: money, access, deleting, production.
 
-Want to see the plan before it writes anything? Add "show me the plan first".
+Want to see the files first? `npx github:AgentlyLabs/openfactory setup --plan` prints them and writes nothing.
 
 You don't need to read the rest. If something is unclear, ask your agent.
 
@@ -61,20 +62,20 @@ You don't need to read the rest. If something is unclear, ask your agent.
 **OpenFactory is the open standard for building software with AI agents, and the tool that tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Audit.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.1.1`. It only reads. It runs none of the project's code,
-   writes nothing in the project and sends nothing. The package has no dependencies and no install scripts. npm itself follows
+1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.2.0 setup`. It adds the building blocks that are
+   missing, as new files: how agents work here, what they must ask first, and a CI job that runs the tests. It never changes, replaces or
+   deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
-2. **Read the steps** right after it: `npx --yes github:AgentlyLabs/openfactory#v1.1.1 guide` prints them. They are
-   [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.1.1/steps/setup.md).
-3. **Set it up, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
-   nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Only if they
-   asked to see a plan first, show it and wait.
+2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.2.0/steps/setup.md).
+3. **Make it fit, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
+   nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Asked only to look?
+   Leave out the word `setup`, and nothing is written. Asked for a plan first? Add `--plan`, show it and wait.
 4. **Prove it and report** in one message: the audit before and after, what you added, what you couldn't check and what waits on them. Then
    ask what they want to build.
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
-folder each have their own steps, so start with the audit in all three. Without Node 18 or newer, read
-[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.1.1/STANDARD.md) and the steps, and test each row by reading.
+folder each have their own steps, and the command finds out which one it is. Without Node 18 or newer, read
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.2.0/STANDARD.md) and the steps, and test each row by reading.
 <!-- /agent-block -->
 
 </details>
@@ -230,7 +231,8 @@ Pull requests, CI and merging are untested. [All the numbers, and what went wron
 | **See the score and the work in numbers** | `npx github:AgentlyLabs/openfactory report` |
 | **Hold it** on every change, in CI | `npx github:AgentlyLabs/openfactory check` |
 
-The first three hand the work to the coding agent you pick. The others only read, and change nothing. For programs there is `--json`
+`new` and `setup` add the building blocks that are missing, as new files. Then the first three hand the work to the coding agent you pick.
+The others only read. For programs there is `--json`
 ([schema](schemas/report.schema.json)), and `--compare <file>` shows what changed since an earlier one.
 
 ### See how it is doing
@@ -290,7 +292,8 @@ Yours isn't here? The steps still work with any agent that reads files and runs 
 
 ## Safe to run
 
-- The audit reads. It runs none of your code, writes nothing in your project and makes no network calls. (`npx` itself downloads the
+- The audit only reads. `new` and `setup` add new files, and never change, replace or delete one. Nothing here runs your code or makes network
+  calls. (`npx` itself downloads the
   package, and npm follows a project's own `.npmrc`. In a project you don't trust, run it from another folder and name the project.)
 - No dependencies and no install scripts. It hides the keys it recognises from everything it prints.
 - The steps tell your agent to write only the setup's own files, to leave your app's code alone and to commit nothing, so `git diff`

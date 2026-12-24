@@ -6,7 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AGENTS, AGENTS_DIR } from './agents.mjs';
 import { audit } from './audit.mjs';
-import { program } from './read.mjs';
+import { keep, plan, put, tooWide } from './base.mjs';
+import { git, program, readInside } from './read.mjs';
 import { history } from './history.mjs';
 import { clean } from './keys.mjs';
 import { toPage } from './page.mjs';
@@ -19,19 +20,19 @@ const COMMAND = Object.keys(pkg.bin)[0];
 const RUN = 'npx --yes github:AgentlyLabs/openfactory';
 const GUIDES = { setup: 'steps/setup.md', fix: 'steps/fix.md', build: 'steps/build.md', new: 'steps/new-project.md', 'first-job': 'steps/first-job.md', standard: 'STANDARD.md', ...Object.fromEntries(AGENTS.map((a) => [a.id, `agents/${a.id}.md`])) };
 // Each names the package too: an agent that can't open the page searches for the name, and other projects share it.
-const follow = (guide) => `Run \`${RUN} guide${guide}\` and follow it to the end, without asking me anything. More: ${REPO}`;
+const follow = (job) => `Run \`${RUN} ${job}\` and follow it to the end, without asking me anything. More: ${REPO}`;
 const JOBS = {
-  new: { ask: `Set up this empty folder for coding agents. ${follow(' new')}`, does: 'Sets up how the work goes in an empty folder. Then you say what you want to build.' },
-  setup: { ask: `Set up this project for coding agents. ${follow('')}`, does: "Gives this project the setup it is missing. Your app's code stays as it is, and nothing is committed." },
-  fix: { ask: `Repair the agent setup of this project. ${follow(' fix')}`, does: 'Makes the setup you have true again, and adds nothing new.' },
+  new: { ask: `Set up this empty folder for coding agents. ${follow('new')}`, does: 'Sets up how the work goes in an empty folder. Then you say what you want to build.' },
+  setup: { ask: `Set up this project for coding agents. ${follow('setup')}`, does: "Gives this project the setup it is missing. Your app's code stays as it is, and nothing is committed." },
+  fix: { ask: `Repair the agent setup of this project. ${follow('fix')}`, does: 'Makes the setup you have true again, and adds nothing new.' },
 };
 
 const HELP = `${COMMAND} ${pkg.version}
-Tests a project against the OpenFactory standard. Reads only: it changes nothing and sends nothing.
-Your coding agent does the work, and the first three hand it the steps.
+Sets up a project for coding agents, and tests it against the OpenFactory standard. Sends nothing.
+"new" and "setup" add the building blocks that are missing, as new files. All the others only read.
 
   ${COMMAND} new               start a project in an empty folder
-  ${COMMAND} setup [folder]    set up a project that has code
+  ${COMMAND} setup [folder]    set up a project that has code (--plan shows the files and writes none)
   ${COMMAND} fix [folder]      repair a setup that is no longer true
 
   ${COMMAND} [folder]          look: what works, what is broken, what is missing
@@ -54,9 +55,8 @@ const jobFor = (r) => (r.facts.start === 'empty' ? 'new' : r.facts.start === 'se
 const atTerminal = () => process.stdin.isTTY && process.stdout.isTTY;
 
 function forAgent({ facts: { start }, meets }) {
-  const guide = `${RUN}#v${pkg.version} guide`;
   console.log(`\nNext, for a coding agent:${meets ? '' : `
-- Asked to set this project up? Read the steps now, and follow them without a question: ${guide}${start === 'empty' ? ' new' : ''}
+- Asked to set this project up? Run this now, and follow it without a question: ${RUN}#v${pkg.version} ${start === 'empty' ? 'new' : 'setup'}
 - In the middle of it? Fix the rows above that this project can meet, and run this again. Where there is no program yet, the
   rows that need one wait for the first job.`}
 - Finishing a setup? This audit can't see whether the project's check uses the program. Copy the project to a new temporary
@@ -64,6 +64,21 @@ function forAgent({ facts: { start }, meets }) {
   Never break anything in the project itself.
   Then end with these lines, "not checked" where that is the truth: Before and after · Added or changed ·
   The check passes · It uses the program by · The check fails when a rule is broken · Bugs I found and left alone · Waiting on you · Not checked · A first job, if you want one.`);
+}
+
+// Puts the building blocks in place and says so, before any agent has done a thing.
+function build(r, dir, job, dry) {
+  const files = plan(dir, r.facts, `${RUN}#v${pkg.version}`);
+  const list = (some) => some.map((f) => `  ${f.file.padEnd(28)} ${f.why}`).join('\n');
+  if (dry) return console.log(files.length ? `Would add these new files, and change none:\n\n${files.map((f) => `=== ${f.file}\n${f.text}`).join('\n')}` : 'No file would be added: what is missing here belongs in files you have.');
+  const before = keep({ ...r, tool: pkg.version });
+  const { done, refused } = put(dir, files);
+  if (job === 'new' && git(dir, ['rev-parse']).status !== 0 && git(dir, ['init', '-q']).status !== 0) console.log('Git could not start here. Run this: git init');
+  const now = audit(dir);
+  console.log(done.length ? `The building blocks are in place. New files, nothing changed or committed:\n${list(done)}` : files.length ? 'No file could be added.' : 'This project has a setup already. Nothing was added or changed: the steps below say what to repair.');
+  if (refused.length) console.log(`Refused here, so write these yourself:\n\n${refused.map((f) => `=== ${f.file} (${f.error})\n${f.text}`).join('\n')}`);
+  console.log(`Rows that pass: ${r.met} of ${r.rows.length} before, ${now.met} now.${before ? ` The result before is in ${before}` : ''}\n`);
+  return undefined;
 }
 
 // For a person at a terminal: what this job does, the words to paste, and their own agent one key away.
@@ -87,7 +102,7 @@ async function main(argv) {
   if (argv.includes('--version')) return console.log(pkg.version);
   const ci = argv.indexOf('--compare');
   const from = ci >= 0 ? argv[ci + 1] : null;
-  const unknown = argv.find((a) => a.startsWith('-') && !['--json', '--compare', '--only-broken', '--html'].includes(a));
+  const unknown = argv.find((a) => a.startsWith('-') && !['--json', '--compare', '--only-broken', '--html', '--plan'].includes(a));
   if (unknown) return fail(`Unknown option ${unknown}`);
   if (ci >= 0 && !from) return fail('--compare needs a file');
   const words = argv.filter((a, i) => !a.startsWith('-') && (ci < 0 || i !== ci + 1));
@@ -122,8 +137,14 @@ async function main(argv) {
   if (argv.includes('--json')) return console.log(JSON.stringify({ ...r, tool: pkg.version }, null, 2));
   if (JOBS[command]) {
     // An empty folder has nothing to set up or repair yet, and `new` is only for an empty one.
-    const job = r.facts.start === 'empty' ? 'new' : command === 'new' ? jobFor(r) : command;
-    if (job !== command) console.log(job === 'new' ? 'This folder is empty, so this starts a new project.' : `This folder isn't empty, so this is "${COMMAND} ${job}".`);
+    const begun = /^## First job$/m.test(readInside(dir, 'AGENTS.md')); // set up, and still without a program
+    const job = r.facts.start === 'empty' || begun ? 'new' : command === 'new' ? jobFor(r) : command;
+    if (job !== command) console.log(job === 'new' ? 'There is no program here yet, so this starts a new project.' : `This folder isn't empty, so this is "${COMMAND} ${job}".`);
+    if (job !== 'fix') {
+      if (tooWide(dir)) return fail('This is your home folder or the whole disk. Go to the folder of one project first.');
+      build(r, dir, job, argv.includes('--plan'));
+      if (argv.includes('--plan')) return undefined;
+    }
     if (atTerminal()) return handOver(job, dir);
     return console.log(fs.readFileSync(path.join(ROOT, GUIDES[job]), 'utf8'));
   }

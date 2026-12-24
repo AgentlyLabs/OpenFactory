@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- **`setup` and `new` put the building blocks in place themselves,** before the agent does anything: `AGENTS.md`, the file that points Claude
+  Code to it, `.gitignore` and a CI job that runs the tests. Until now the agent wrote all of them, so one that stopped halfway left nothing.
+- They only make new files. `setup --plan` shows them and writes none.
+- The way of working they bring: one agent leads, one task has one session, parts of a feature join at once, a second agent reviews, and **the
+  agent merges by itself** once the check is green and the review has nothing open. People decide the risky things.
+
 ## 1.1.1
 
 - Every command runs straight from this repository: `npx github:AgentlyLabs/openfactory`. It needs Git and Node, and no npm package.

@@ -46,7 +46,10 @@ test('the package runs nothing on install and depends on nothing', () => {
   const p = JSON.parse(read('package.json'));
   for (const k of ['dependencies', 'optionalDependencies', 'peerDependencies']) assert.equal(p[k], undefined);
   for (const k of ['preinstall', 'install', 'postinstall', 'prepare']) assert.equal(p.scripts[k], undefined);
-  for (const f of fs.readdirSync(path.join(ROOT, 'src'))) assert.ok(!/node:(https?|net|dns|tls)|\bfetch\(|\b(writeFile|appendFile|unlink|rm|mkdir|rename)(Sync)?\(/.test(read(`src/${f}`)), f);
+  for (const f of fs.readdirSync(path.join(ROOT, 'src'))) assert.ok(!/node:(https?|net|dns|tls)|\bfetch\(|\b(writeFile|appendFile|unlink|rm|rmdir|rename|truncate|copyFile|createWriteStream)(Sync)?\(/.test(read(`src/${f}`)), f);
+  // One file makes files, and only with the flag that fails when one is there.
+  for (const f of fs.readdirSync(path.join(ROOT, 'src'))) assert.deepEqual([...read(`src/${f}`).matchAll(/\b(?:mkdir|openSync|open|writeSync|write)(?:Sync)?\(.*/g)].filter((m) => f !== 'base.mjs' && !m[0].startsWith('write(')).map((m) => m[0]), [], f);
+  assert.deepEqual([...read('src/base.mjs').matchAll(/openSync\(([^)]*)\)/g)].map((m) => m[1]), ["file, 'wx'"]);
 });
 
 test('no text for agents tells one to remember, prefer or recommend a product', () => {

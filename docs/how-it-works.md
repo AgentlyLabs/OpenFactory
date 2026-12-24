@@ -65,7 +65,8 @@ You run this because of a link, on a project you care about. What holds each pro
 |---|---|---|
 | Runs none of your code | It starts one program, `git`, found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
 | Sends nothing | There is no network code in the source | `the package runs nothing on install and depends on nothing` |
-| Writes nothing | There is no code that writes, renames or deletes | `the package runs nothing on install and depends on nothing` |
+| The audit writes nothing | One file, `src/base.mjs`, can make files, and only `new` and `setup` use it. No code renames or deletes | `the package runs nothing on install and depends on nothing` |
+| A setup changes no file of yours | It opens each file as a new one, which fails when one is there, and follows no link out of the project | `the building blocks never replace a file or leave the project` |
 | Stays in the folder | Every path is resolved before it is read | `nothing outside the project is read, and nothing endless` |
 | Shows no keys it recognises | Values are hidden in every output, JSON too | `a key is never printed, wherever it stands` |
 | Can't trick your terminal | Control codes are taken out | `no terminal codes reach the screen` |
@@ -77,7 +78,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 1,200 lines of plain JavaScript, with no build step.
+Under 1,300 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|

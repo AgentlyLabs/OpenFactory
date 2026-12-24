@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { audit } from '../src/audit.mjs';
+import { plan } from '../src/base.mjs';
 import { lineRunsTests, runsTests, testLineIn } from '../src/ci.mjs';
 import { clean, keyIn, tomlTables } from '../src/keys.mjs';
 import { toText } from '../src/report.mjs';
@@ -116,14 +117,12 @@ test('GitLab and Django put things in other places', () => {
   assert.equal(state({ '.gitlab-ci.yml': 'agent:\n  rules:\n    - if: $CI_PIPELINE_SOURCE == "schedule"\n  script:\n    - claude -p "Remove dead code"\n' }, 'upkeep'), 'pass');
 });
 
-test('the whole first setup in steps/build.md passes once it is filled in, and not before', () => {
-  const steps = fs.readFileSync(new URL('../steps/build.md', import.meta.url), 'utf8');
-  const template = /```markdown\n(# <name>[\s\S]*?)\n```/.exec(steps)[1];
-  const rows = ['principles', 'safety', 'self-check'];
-  for (const id of rows) assert.equal(state({ 'AGENTS.md': template }, id), 'fail', id);
+test('the page a setup starts with leaves open what only the project can tell, and passes once it is filled in', () => {
+  const [template] = plan(project({ 'package.json': pkg, 'a.test.js': '' }), { start: 'code', tests: { command: null }, ci: { files: 0 } }, 'x').map((f) => f.text);
+  assert.equal(state({ 'AGENTS.md': template }, 'principles'), 'fail');
   assert.ok(ids(audit(project({ 'AGENTS.md': template }))).includes('unfilled'));
-  const filled = template.replace(/<command you ran>/g, 'npm test').replace(/<[^<>]+>/g, 'The owner of this project says so');
-  for (const id of [...rows, 'instructions', 'second-review', 'merge']) assert.equal(state({ 'package.json': pkg, 'a.test.js': '', 'CLAUDE.md': '@AGENTS.md', 'AGENTS.md': filled }, id), 'pass', id);
+  const filled = template.replace(/<(?!which)[^<>]+>/g, 'The owner of this project says so');
+  for (const id of ['principles', 'safety', 'self-check', 'instructions', 'second-review', 'merge']) assert.equal(state({ 'package.json': pkg, 'a.test.js': '', 'CLAUDE.md': '@AGENTS.md', 'AGENTS.md': filled }, id), 'pass', id);
 });
 
 test('nothing is fetched, and no program of the project is started', posix, () => {

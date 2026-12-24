@@ -4,40 +4,9 @@ Read only the rows you are changing. How your agent does each is in its own guid
 
 ## A first setup, whole
 
-For a small project, one `AGENTS.md` can hold six rows. Keep these headings, since people and the audit look for them, and fill
-each from the project. Leave nothing in angle brackets.
-
-```markdown
-# <name>
-<One sentence: what it is.>
-
-## Product
-<Who it is for, what it must do well, what it won't do.>
-
-## Design
-<How it should look, read and behave.>
-
-## Security
-<What needs protecting, and what is not a concern.>
-
-## Commands
-- `<command you ran>`: <what it does>
-
-## Check your work
-<The part under "self-check" below.>
-
-## Ask first
-<What this project's agent must never do without a yes.>
-
-## Changes
-- A second agent, in a fresh session that didn't write the change, reviews it before it merges, a small fix included. Most worth
-  catching: <three things>.
-- The last message about every change ends with one of these lines: `Reviewed by: <which agent, and what it found>` or `Not reviewed`.
-- After you open a pull request, read failed checks and comments, fix the cause, and go on until it is through.
-- <Who> decides the merge.
-- When a person corrects you, a review finds a real problem, or a check fails for a reason you should have known, add the missing
-  fact to the file it belongs in, in the same pull request.
-```
+`openfactory setup` made one `AGENTS.md` that can hold six rows. Fill every line in angle brackets from the project and leave none. Keep the
+headings, since people and the audit look for them. "How we work" and "Ask first" hold as they are: add this project's own examples, and change
+a line only where the project already works another way.
 
 The other rows are a CI job that runs the tests (`fresh-copy`), and `upkeep` and `tools`, which a person can answer:
 
@@ -122,7 +91,7 @@ variable, a file that is only on one machine. Add the lockfile if there is none 
 
 The CI job for a first setup runs the one check command and nothing else. To keep the standard in CI too, name
 `openfactory check` in your report as its own job, once every row passes: before that it fails on every change. The file to copy is
-https://github.com/AgentlyLabs/openfactory/blob/v1.1.1/templates/openfactory.yml. The badge is that job's own, so it is only
+https://github.com/AgentlyLabs/openfactory/blob/v1.2.0/templates/openfactory.yml. The badge is that job's own, so it is only
 green when the check is:
 
 ```markdown
@@ -188,6 +157,7 @@ agent's own review when it has one. Add three to six things most worth catching 
 Two or three lines in `AGENTS.md`:
 
 - What the agent does after it opens a change: read failed checks and comments, fix the cause, and go on until it is through.
-- Who decides the merge. A person does, until the reviews have earned trust. Write down which changes always need one.
+- Who decides the merge. The agent does, once one check uses the real program and is green, and a second agent finds nothing open. A person
+  decides what stands under "Ask first", and everything as long as there is no such check. Say this in your report: it is theirs to change.
 
 A server-side rule, like required reviews on the main branch, holds even when an agent forgets. The person switches it on.

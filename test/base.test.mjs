@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { audit } from '../src/audit.mjs';
+import { plan } from '../src/base.mjs';
+import { CLI, pkg, project, row } from './helpers.mjs';
+
+const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+const read = (dir, f) => fs.readFileSync(path.join(dir, f), 'utf8');
+const states = (dir) => audit(dir).rows.filter((r) => r.state === 'pass').map((r) => r.id);
+const names = (dir) => plan(dir, audit(dir).facts, 'x').map((f) => f.file);
+
+test('one command puts the building blocks in place, whatever the agent does next', () => {
+  const dir = project({ 'package.json': pkg, 'package-lock.json': '{}', 'a.js': 'export const a = 1;\n', 'a.test.js': '' }, { remote: true });
+  assert.deepEqual(states(dir), []);
+  const { status, stdout } = run('setup', dir);
+  assert.equal(status, 0);
+  assert.match(stdout, /building blocks are in place[\s\S]*0 of 9 before, 6 now[\s\S]*# Set up a project/);
+  assert.deepEqual(states(dir), ['instructions', 'safety', 'fresh-copy', 'self-check', 'second-review', 'merge']);
+  assert.match(read(dir, '.github/workflows/check.yml'), /run: npm ci\n {6}- run: npm test\n/);
+  // What only the project can tell stays open: a line to fill in never passes a row.
+  assert.equal(row(audit(dir), 'principles').state, 'fail');
+  assert.equal(read(dir, 'a.js'), 'export const a = 1;\n');
+  assert.equal(spawnSync('git', ['-C', dir, 'diff', '--name-only'], { encoding: 'utf8' }).stdout, '');
+});
+
+test('an empty folder gets them too, and starts in Git', () => {
+  const dir = project({}, { git: false });
+  assert.match(run('new', dir).stdout, /0 of 9 before, 4 now[\s\S]*# Start from an empty folder/);
+  assert.ok(fs.existsSync(path.join(dir, '.git')));
+  const before = read(dir, 'AGENTS.md');
+  assert.match(before, /^## First job$/m);
+  assert.doesNotMatch(before, /\{\{|undefined/);
+  // Run again before there is a program: the same steps, and nothing changes.
+  assert.match(run('setup', dir).stdout, /# Start from an empty folder/);
+  assert.equal(read(dir, 'AGENTS.md'), before);
+});
+
+test('the building blocks never replace a file or leave the project', { skip: process.platform === 'win32' && 'links need rights there' }, () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'openfactory-out-'));
+  const dir = project({ 'package.json': pkg, 'a.test.js': '', '.gitignore': 'mine\n' });
+  fs.symlinkSync(out, path.join(dir, '.github'));
+  fs.symlinkSync(path.join(out, 'gone.md'), path.join(dir, 'CLAUDE.md'));
+  const { stdout } = run('setup', dir);
+  assert.deepEqual(fs.readdirSync(out), []);
+  fs.rmSync(out, { recursive: true });
+  assert.equal(read(dir, '.gitignore'), 'mine\n');
+  assert.match(stdout, /AGENTS\.md/);
+  assert.ok(fs.lstatSync(path.join(dir, 'CLAUDE.md')).isSymbolicLink());
+});
+
+test('a setup that is there keeps its files, and a plan writes none', () => {
+  const dir = project({ 'package.json': pkg, 'a.test.js': '', 'CLAUDE.md': '# mine\n' });
+  assert.deepEqual(names(dir), ['.github/workflows/check.yml']);
+  run('setup', dir);
+  assert.equal(read(dir, 'CLAUDE.md'), '# mine\n');
+  assert.ok(!fs.existsSync(path.join(dir, 'AGENTS.md')));
+  const fresh = project({ 'package.json': pkg, 'a.test.js': '' });
+  assert.match(run('setup', fresh, '--plan').stdout, /=== AGENTS\.md[\s\S]*=== \.github\/workflows\/check\.yml/);
+  assert.deepEqual(names(fresh).length, 4);
+  assert.equal(run('setup', os.homedir()).status, 2);
+});
+
+test('CI is written only where the files at the top show how to install and test', () => {
+  const ci = (files, o) => plan(project(files, o), audit(project(files, o)).facts, 'x').find((f) => f.file.endsWith('check.yml'))?.text ?? null;
+  assert.match(ci({ 'go.mod': 'module x\n', 'a_test.go': '' }), /go-version-file: go\.mod[\s\S]*go test/);
+  assert.match(ci({ 'main.py': '', 'test_a.py': '' , 'requirements.txt': 'x==1\n' }), /pip install -r requirements\.txt[\s\S]*python3 -m unittest/);
+  assert.equal(ci({ 'pyproject.toml': '', 'uv.lock': '', 'test_a.py': '' }), null);
+  assert.equal(ci({ 'package.json': pkg, 'yarn.lock': '', 'a.test.js': '' }), null);
+  assert.equal(ci({ 'main.py': '' }), null);
+  assert.equal(ci({ 'package.json': pkg, 'a.test.js': '', '.gitlab-ci.yml': 'x' }), null);
+});
