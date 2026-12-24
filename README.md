@@ -41,23 +41,19 @@ You decide the risky things: money, access, deleting, production. A project that
 
 **In Codex,** set the reasoning effort to high and paste the whole message, not only the link.
 
-## Works with your setup
+## Works with any CLI
 
-OpenFactory is **model agnostic and CLI agnostic**. No row of the standard names a model, an agent or a vendor. What it sets up is plain files in your repo,
-so the instructions and workflows stay when you switch agents or use several. Settings and connected tools are set per agent.
+OpenFactory is **model agnostic and CLI agnostic**. If your coding agent can read files and run commands, it can set this up: Claude Code, Codex, Gemini CLI,
+Grok Build, OpenCode, Antigravity, Cursor or any other, with any model.
+
+What it sets up is plain files in your repo, so the instructions and workflows stay when you switch agents or use several. Settings and connected tools are set
+per agent, and these have a guide of their own:
 
 <!-- agents -->
-| Agent | Tried on all three starting points |
-|---|---|
-| [Claude Code](agents/claude-code.md) | Yes, 2.1.358 |
-| [Codex](agents/codex.md) | Yes, 0.178.0-alpha.5 |
-| [Gemini CLI](agents/gemini-cli.md) | Not yet |
-| [Grok Build](agents/grok-build.md) | Not yet |
-| [OpenCode](agents/opencode.md) | Not yet |
+[Claude Code](agents/claude-code.md) · [Codex](agents/codex.md) · [Gemini CLI](agents/gemini-cli.md) · [Grok Build](agents/grok-build.md) · [OpenCode](agents/opencode.md) · [add yours](CONTRIBUTING.md#add-an-agent)
 <!-- /agents -->
 
-"Not yet" means there is a guide, and nobody has tried it on a whole setup. Yours isn't here? The steps work with any agent that reads files and runs
-commands, and [adding one](CONTRIBUTING.md#add-an-agent) takes one file.
+We run our own test setups with Claude Code and Codex. Tried another one? [Tell us how it went](https://github.com/AgentlyLabs/openfactory/issues).
 
 | You have | You get |
 |---|---|

@@ -65,4 +65,4 @@ the check the setup wrote. Claude Code's still had its unit tests then, Codex's 
 - **Codex's sandbox can refuse `git init`** in an empty folder. Then that one command is yours.
 - **Start with everything committed,** so Git can bring back any line. One earlier Codex run had a file deleted for a while.
 - **The first job starts with questions.** After the setup, say what you want to build. The agent answers with its best guesses, and "yes" starts the work.
-- "Not yet" means there is a guide from that agent's docs, and nobody has tried it.
+- Gemini CLI, Grok Build and OpenCode have a guide from their docs, and we have not run a whole setup with them yet. Other agents have no guide so far.

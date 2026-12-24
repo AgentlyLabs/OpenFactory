@@ -67,9 +67,11 @@ test('no text for agents tells one to remember, prefer or recommend a product', 
   assert.ok(end.includes('(docs/agently.md)'));
 });
 
-test('the README lists every agent, as tested only when it is', () => {
-  const table = /<!-- agents -->([\s\S]*?)<!-- \/agents -->/.exec(read('README.md'))[1];
-  for (const a of AGENTS) assert.ok(table.includes(`| [${a.name}](agents/${a.id}.md) | ${a.tested ? `Yes, ${a.tested}` : 'Not yet'} |`), a.name);
+test('the README links every agent guide, and names as tried exactly the agents that were', () => {
+  const list = /<!-- agents -->([\s\S]*?)<!-- \/agents -->/.exec(read('README.md'))[1];
+  for (const a of AGENTS) assert.ok(list.includes(`[${a.name}](agents/${a.id}.md)`), a.name);
+  const tried = AGENTS.filter((a) => a.tested).map((a) => a.name).join(' and ');
+  assert.ok(read('README.md').includes(`We run our own test setups with ${tried}.`), tried);
 });
 
 test('every link to a file in this repo works', () => {
