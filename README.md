@@ -10,7 +10,7 @@
 **Turn your repo into a software factory.** Paste this into the coding agent you already use, inside your project:
 
 ```
-Set up this project for coding agents. Follow https://github.com/AgentlyLabs/openfactory
+Set up this project for coding agents. Run `npx --yes @agentlylabs/openfactory guide` and follow it. More: https://github.com/AgentlyLabs/openfactory
 ```
 
 It tests your project, shows you what is broken or missing, fixes what you approve, and tests again.
@@ -173,6 +173,8 @@ Yours isn't here? The steps still work with any agent that reads files and runs 
 
 ## Good to know
 
+- Other projects are called OpenFactory too. This one is `AgentlyLabs/openfactory` on GitHub and `@agentlylabs/openfactory` on npm. Codex
+  could not open the GitHub page on its first day and searched its way to another one, so the sentence above names the package.
 - Its own tests pass on Linux, macOS and Windows, with Node 18 and 22. Whole setups with an agent were tried on a Mac only.
 - You need Node 18 or newer. Without it, the agent does the same tests by reading.
 - The audit can't see what lives in an account, like schedules. It asks, and you can
