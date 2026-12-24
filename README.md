@@ -17,7 +17,7 @@ Open your project in the coding agent you already use and paste this:
 Set up this project for coding agents. Run `npx --yes @agentlylabs/openfactory guide` and follow it. More: https://github.com/AgentlyLabs/openfactory
 ```
 
-That's all you do by hand. Your agent takes it from there:
+Your agent takes it from there:
 
 1. **It tests your project** and shows you what is broken or missing, bugs it runs into included.
 2. **It asks you what only you know,** like who decides a merge, and lists every file it wants to add or change.
@@ -56,7 +56,7 @@ folder each have their own steps, so start with the audit in all three. Without 
 - **Codex:** only partly. It ran the project's check, but no second agent reviewed its work and it wrote no test for a new feature. A check that
   starts a server needs your permission to use the network.
 - What was asked worked about as often without the setup. Pull requests, CI and merging are untested.
-- **The setup itself, from this public page** (one small project each, 24 December 2026): Claude Code went from 0 to 8 of 9 rows and left the
+- **The setup itself, with the published version** (one small project each, 24 December 2026): Claude Code went from 0 to 8 of 9 rows and left the
   ninth, its settings file, to the person. Codex went from 0 to 9 of 9, but skipped breaking the rules to prove its check, and said so.
 
 ## What you get
