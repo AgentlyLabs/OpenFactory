@@ -271,7 +271,7 @@ test('command line: exit codes, guides, and the project is left untouched', () =
   assert.equal(JSON.parse(run(dir, '--json').stdout).version, 1);
   assert.equal(run('/no/such/folder').status, 2);
   assert.equal(run('--wat').status, 2);
-  assert.match(plain.stdout, /for a coding agent:\n[\s\S]*npx --yes @agentlylabs\/openfactory@\d+\.\d+\.\d+ guide/);
+  assert.match(plain.stdout, /for a coding agent:\n[\s\S]*npx --yes github:AgentlyLabs\/openfactory#v\d+\.\d+\.\d+ guide/);
   assert.match(plain.stdout, /see that rule's test fail/);
   assert.match(run('guide').stdout, /^# Set up a project/);
   assert.match(run('guide', 'codex').stdout, /^# Codex/);

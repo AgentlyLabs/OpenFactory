@@ -19,7 +19,7 @@ change.
 > OpenCode plan.
 
 [![Tests](https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml/badge.svg)](https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml)
-[![npm](https://img.shields.io/npm/v/@agentlylabs/openfactory?label=npm)](https://www.npmjs.com/package/@agentlylabs/openfactory)
+[![version](https://img.shields.io/github/v/tag/AgentlyLabs/openfactory?label=version)](https://github.com/AgentlyLabs/openfactory/tags)
 ![No dependencies](https://img.shields.io/badge/dependencies-0-1A7A42)
 [![MIT](https://img.shields.io/badge/license-MIT-6550B5)](LICENSE)
 
@@ -31,7 +31,7 @@ change.
 Open your project in the coding agent you already use and paste this:
 
 ```
-Set up this project for coding agents. Run `npx --yes @agentlylabs/openfactory guide` and follow it to the end, without asking me anything. More: https://github.com/AgentlyLabs/openfactory
+Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfactory guide` and follow it to the end, without asking me anything. More: https://github.com/AgentlyLabs/openfactory
 ```
 
 <picture>
@@ -58,11 +58,11 @@ You don't need to read the rest. If something is unclear, ask your agent.
 **OpenFactory is the open standard for building software with AI agents, and the tool that tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Audit.** In the project's top folder: `npx --yes @agentlylabs/openfactory@1.1.0`. It only reads. It runs none of the project's code,
+1. **Audit.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.1.1`. It only reads. It runs none of the project's code,
    writes nothing in the project and sends nothing. The package has no dependencies and no install scripts. npm itself follows
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
-2. **Read the steps** right after it: `npx --yes @agentlylabs/openfactory@1.1.0 guide` prints them. They are
-   [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.1.0/steps/setup.md).
+2. **Read the steps** right after it: `npx --yes github:AgentlyLabs/openfactory#v1.1.1 guide` prints them. They are
+   [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.1.1/steps/setup.md).
 3. **Set it up, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
    nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Only if they
    asked to see a plan first, show it and wait.
@@ -71,7 +71,7 @@ If a person gave you this link to set up their project, this is all it takes:
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, so start with the audit in all three. Without Node 18 or newer, read
-[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.1.0/STANDARD.md) and the steps, and test each row by reading.
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.1.1/STANDARD.md) and the steps, and test each row by reading.
 <!-- /agent-block -->
 
 </details>
@@ -220,12 +220,12 @@ Pull requests, CI and merging are untested. [All the numbers, and what went wron
 
 | You want to | Command |
 |---|---|
-| **Start a project** in an empty folder | `npx @agentlylabs/openfactory new` |
-| **Set up** a project that has code | `npx @agentlylabs/openfactory setup` |
-| **Repair** a setup that is no longer true | `npx @agentlylabs/openfactory fix` |
-| **Look** at what works, what is broken and what is missing | `npx @agentlylabs/openfactory` |
-| **See the score and the work in numbers** | `npx @agentlylabs/openfactory report` |
-| **Hold it** on every change, in CI | `npx @agentlylabs/openfactory check` |
+| **Start a project** in an empty folder | `npx github:AgentlyLabs/openfactory new` |
+| **Set up** a project that has code | `npx github:AgentlyLabs/openfactory setup` |
+| **Repair** a setup that is no longer true | `npx github:AgentlyLabs/openfactory fix` |
+| **Look** at what works, what is broken and what is missing | `npx github:AgentlyLabs/openfactory` |
+| **See the score and the work in numbers** | `npx github:AgentlyLabs/openfactory report` |
+| **Hold it** on every change, in CI | `npx github:AgentlyLabs/openfactory check` |
 
 The first three hand the work to the coding agent you pick. The others only read, and change nothing. For programs there is `--json`
 ([schema](schemas/report.schema.json)), and `--compare <file>` shows what changed since an earlier one.
@@ -236,7 +236,7 @@ The first three hand the work to the coding agent you pick. The others only read
 much code came with a test, what was undone, and how old your instructions are. As a page to keep or share:
 
 ```bash
-npx @agentlylabs/openfactory report --html > report.html
+npx github:AgentlyLabs/openfactory report --html > report.html
 ```
 
 <picture>
@@ -300,8 +300,9 @@ Yours isn't here? The steps still work with any agent that reads files and runs 
 
 ## Good to know
 
-- Other projects are called OpenFactory too. This one is `AgentlyLabs/openfactory` on GitHub and `@agentlylabs/openfactory` on npm. Codex
-  could not open the GitHub page on its first day and searched its way to another one, so the sentence above names the package.
+- Other projects are called OpenFactory too. This one is `AgentlyLabs/openfactory` on GitHub. Codex could not open the
+  GitHub page on its first day and searched its way to another one, so the sentence above carries the whole command.
+- The commands run from this repository and need Git. The npm package `@agentlylabs/openfactory` is still at 1.0.1, an older version.
 - Its own tests pass on Linux, macOS and Windows, with Node 18 and 22. Whole setups with an agent were tried on a Mac only.
 - You need Node 18 or newer. Without it, the agent does the same tests by reading.
 - The audit can't see what lives in an account, like schedules. It asks, and you can

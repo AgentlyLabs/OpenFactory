@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Every command runs straight from this repository: `npx github:AgentlyLabs/openfactory`. It needs Git and Node, and no npm package.
+
 ## 1.1.0
 
 - An answer with both a `yes` and a `skip` is now called broken. Before, it counted as a skip and showed the text of the yes.

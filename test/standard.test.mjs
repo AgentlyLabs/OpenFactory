@@ -39,7 +39,7 @@ test('one version everywhere', () => {
   const { version } = JSON.parse(read('package.json'));
   assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, version);
   assert.match(read('CHANGELOG.md'), new RegExp(`^## ${version.replaceAll('.', '\\.')}$`, 'm'));
-  for (const f of [...pages, 'templates/openfactory.yml']) for (const m of read(f).matchAll(/openfactory(?:@|\/(?:blob|tree)\/v)(\d+\.\d+\.\d+)/g)) assert.equal(m[1], version, f);
+  for (const f of [...pages, 'templates/openfactory.yml']) for (const m of read(f).matchAll(/openfactory(?:#v|\/(?:blob|tree)\/v)(\d+\.\d+\.\d+)/g)) assert.equal(m[1], version, f);
 });
 
 test('the package runs nothing on install and depends on nothing', () => {

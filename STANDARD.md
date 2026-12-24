@@ -8,7 +8,7 @@ passes, **fails** when something is missing or broken, and is **asked** when the
 schedule in someone's account. A row says what must be true, never how, so your
 tools, your process and your own rules go on top. No row names an agent: [one file per agent](agents/) says how that agent does it.
 
-`npx @agentlylabs/openfactory` tests exactly these rows. It shows the file behind every pass, so you can judge the evidence yourself.
+`npx github:AgentlyLabs/openfactory` tests exactly these rows. It shows the file behind every pass, so you can judge the evidence yourself.
 
 ## Find
 

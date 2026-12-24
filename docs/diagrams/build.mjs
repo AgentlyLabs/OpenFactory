@@ -71,7 +71,7 @@ const DIAGRAMS = {
       const hit = (y, mark, where, s) => m(118, y, mark, { fill: mark === '!' ? c.amber : c.red, weight: 700 }) + m(140, y, where, { fill: c.accent }) + m(140 + where.length * 9.55 + 16, y, s, { fill: c.soft });
       return [
         rect(32, 28, 1136, 584, { r: 16 }), ...['#FF5F57', '#FEBC2E', '#28C840'].map((f, i) => `<circle cx="${60 + i * 22}" cy="54" r="6.5" fill="${f}"/>`),
-        m(600, 59, 'npx @agentlylabs/openfactory', { fill: c.soft, anchor: 'middle' }), `<line x1="32" y1="80" x2="1168" y2="80" stroke="${c.line}" stroke-width="1.5"/>`,
+        m(600, 59, 'npx github:AgentlyLabs/openfactory', { fill: c.soft, anchor: 'middle' }), `<line x1="32" y1="80" x2="1168" y2="80" stroke="${c.line}" stroke-width="1.5"/>`,
         m(64, 116, 'OpenFactory: 0 of 9 rows pass', { size: 17, weight: 700 }), m(64, 140, 'Found a project with an agent setup · Node · 1 test file · set up for claude-code', { fill: c.soft }),
         ...inTurn([
         row(184, 'Fail', 'The instructions are true, and give goals'),

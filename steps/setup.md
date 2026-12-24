@@ -4,7 +4,7 @@ For the coding agent doing the setup. The goal: this project meets [the standard
 work in it, **build** it, **check** it and **ship** it. If the person asked only for an audit, do steps 1 and 2,
 report the verdicts, and change nothing.
 
-`openfactory` below means `npx --yes @agentlylabs/openfactory@1.1.0`. `openfactory guide <name>` prints any other file named here.
+`openfactory` below means `npx --yes github:AgentlyLabs/openfactory#v1.1.1`. `openfactory guide <name>` prints any other file named here.
 
 **Ask nothing.** The message that brought you here is the go for the whole setup. The person sees one message from you, at the end. What
 they want to build is a talk for afterwards, with you or whichever agent leads the work. Only when they asked to see a plan first: show

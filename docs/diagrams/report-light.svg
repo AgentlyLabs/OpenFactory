@@ -4,7 +4,7 @@
 <circle cx="60" cy="54" r="6.5" fill="#FF5F57"/>
 <circle cx="82" cy="54" r="6.5" fill="#FEBC2E"/>
 <circle cx="104" cy="54" r="6.5" fill="#28C840"/>
-<text x="600" y="59" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="15.81" font-weight="400" fill="#60605D" text-anchor="middle" xml:space="preserve">npx @agentlylabs/openfactory</text>
+<text x="600" y="59" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="15.81" font-weight="400" fill="#60605D" text-anchor="middle" xml:space="preserve">npx github:AgentlyLabs/openfactory</text>
 <line x1="32" y1="80" x2="1168" y2="80" stroke="#E8E8E5" stroke-width="1.5"/>
 <text x="64" y="116" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="17" font-weight="700" fill="#20201F" text-anchor="start" xml:space="preserve">OpenFactory: 0 of 9 rows pass</text>
 <text x="64" y="140" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="15.81" font-weight="400" fill="#60605D" text-anchor="start" xml:space="preserve">Found a project with an agent setup · Node · 1 test file · set up for claude-code</text>

@@ -16,9 +16,10 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const REPO = pkg.homepage;
 const COMMAND = Object.keys(pkg.bin)[0];
+const RUN = 'npx --yes github:AgentlyLabs/openfactory';
 const GUIDES = { setup: 'steps/setup.md', fix: 'steps/fix.md', build: 'steps/build.md', new: 'steps/new-project.md', 'first-job': 'steps/first-job.md', standard: 'STANDARD.md', ...Object.fromEntries(AGENTS.map((a) => [a.id, `agents/${a.id}.md`])) };
 // Each names the package too: an agent that can't open the page searches for the name, and other projects share it.
-const follow = (guide) => `Run \`npx --yes ${pkg.name} guide${guide}\` and follow it to the end, without asking me anything. More: ${REPO}`;
+const follow = (guide) => `Run \`${RUN} guide${guide}\` and follow it to the end, without asking me anything. More: ${REPO}`;
 const JOBS = {
   new: { ask: `Set up this empty folder for coding agents. ${follow(' new')}`, does: 'Sets up how the work goes in an empty folder. Then you say what you want to build.' },
   setup: { ask: `Set up this project for coding agents. ${follow('')}`, does: "Gives this project the setup it is missing. Your app's code stays as it is, and nothing is committed." },
@@ -53,7 +54,7 @@ const jobFor = (r) => (r.facts.start === 'empty' ? 'new' : r.facts.start === 'se
 const atTerminal = () => process.stdin.isTTY && process.stdout.isTTY;
 
 function forAgent({ facts: { start }, meets }) {
-  const guide = `npx --yes ${pkg.name}@${pkg.version} guide`;
+  const guide = `${RUN}#v${pkg.version} guide`;
   console.log(`\nNext, for a coding agent:${meets ? '' : `
 - Asked to set this project up? Read the steps now, and follow them without a question: ${guide}${start === 'empty' ? ' new' : ''}
 - In the middle of it? Fix the rows above that this project can meet, and run this again. Where there is no program yet, the
@@ -116,7 +117,7 @@ async function main(argv) {
     if (argv.includes('--html')) return console.log(toPage(r, h, { name, version: pkg.version }));
     if (argv.includes('--json')) return console.log(JSON.stringify({ ...r, history: h, tool: pkg.version }, null, 2));
     console.log(toBoard(r, h, { name, paint }));
-    return console.log(`\nAs a page: npx --yes ${pkg.name} report --html > report.html`);
+    return console.log(`\nAs a page: ${RUN} report --html > report.html`);
   }
   if (argv.includes('--json')) return console.log(JSON.stringify({ ...r, tool: pkg.version }, null, 2));
   if (JOBS[command]) {
