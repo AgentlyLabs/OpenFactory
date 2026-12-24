@@ -15,6 +15,14 @@
 - When a person corrects you, a review finds a real problem, or a check fails for a reason you should have known, add the missing fact to
   the file it belongs in, in the same pull request.
 
+## Workflows
+One page for each kind of work: when it starts, what done means, and where a person comes in. Follow the one that fits. When the way of working
+changes, change its page. Work that keeps coming back gets a page of its own.
+- `docs/workflows/feature.md`: build a feature
+- `docs/workflows/bug.md`: fix a bug
+- `docs/workflows/review.md`: review a change
+- `docs/workflows/upkeep.md`: keep the project and this setup in order
+
 ## Ask first
 Reading, tests, builds, edits in this project, branches and the merges above go without asking. Ask before you delete data, send a message,
 spend money, change who has access, or do something in production that can't be undone.

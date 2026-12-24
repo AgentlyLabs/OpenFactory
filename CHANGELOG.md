@@ -1,9 +1,10 @@
 # Changelog
 
-## 1.2.0
+## 1.2.1
 
 - **`setup` and `new` put the building blocks in place themselves,** before the agent does anything: `AGENTS.md`, the file that points Claude
   Code to it, `.gitignore` and a CI job that runs the tests. Until now the agent wrote all of them, so one that stopped halfway left nothing.
+- Four workflows come with it, one page each: build a feature, fix a bug, review a change, upkeep. They are yours to change and add to.
 - They only make new files. `setup --plan` shows them and writes none.
 - The way of working they bring: one agent leads, one task has one session, parts of a feature join at once, a second agent reviews, and **the
   agent merges by itself** once the check is green and the review has nothing open. People decide the risky things.

@@ -21,6 +21,8 @@ test('one command puts the building blocks in place, whatever the agent does nex
   assert.match(stdout, /building blocks are in place[\s\S]*0 of 9 before, 6 now[\s\S]*# Set up a project/);
   assert.deepEqual(states(dir), ['instructions', 'safety', 'fresh-copy', 'self-check', 'second-review', 'merge']);
   assert.match(read(dir, '.github/workflows/check.yml'), /run: npm ci\n {6}- run: npm test\n/);
+  for (const w of ['feature', 'bug', 'review', 'upkeep']) assert.match(read(dir, `docs/workflows/${w}.md`), /\*\*Starts when\*\*[\s\S]*\*\*Done means\*\*[\s\S]*\*\*A person comes in\*\*/);
+  assert.doesNotMatch(read(dir, 'docs/workflows/upkeep.md'), /\{\{/);
   // What only the project can tell stays open: a line to fill in never passes a row.
   assert.equal(row(audit(dir), 'principles').state, 'fail');
   assert.equal(read(dir, 'a.js'), 'export const a = 1;\n');
@@ -49,18 +51,19 @@ test('the building blocks never replace a file or leave the project', { skip: pr
   fs.rmSync(out, { recursive: true });
   assert.equal(read(dir, '.gitignore'), 'mine\n');
   assert.match(stdout, /AGENTS\.md/);
+  assert.doesNotMatch(stdout, /Refused/); // a link is the person's own: nobody is told to write through it
   assert.ok(fs.lstatSync(path.join(dir, 'CLAUDE.md')).isSymbolicLink());
 });
 
 test('a setup that is there keeps its files, and a plan writes none', () => {
   const dir = project({ 'package.json': pkg, 'a.test.js': '', 'CLAUDE.md': '# mine\n' });
-  assert.deepEqual(names(dir), ['.github/workflows/check.yml']);
+  assert.deepEqual(names(dir), ['.gitignore', '.github/workflows/check.yml']);
   run('setup', dir);
   assert.equal(read(dir, 'CLAUDE.md'), '# mine\n');
   assert.ok(!fs.existsSync(path.join(dir, 'AGENTS.md')));
   const fresh = project({ 'package.json': pkg, 'a.test.js': '' });
   assert.match(run('setup', fresh, '--plan').stdout, /=== AGENTS\.md[\s\S]*=== \.github\/workflows\/check\.yml/);
-  assert.deepEqual(names(fresh).length, 4);
+  assert.deepEqual(names(fresh), ['AGENTS.md', 'CLAUDE.md', ...['feature', 'bug', 'review', 'upkeep'].map((w) => `docs/workflows/${w}.md`), '.gitignore', '.github/workflows/check.yml']);
   assert.equal(run('setup', os.homedir()).status, 2);
 });
 
@@ -72,4 +75,35 @@ test('CI is written only where the files at the top show how to install and test
   assert.equal(ci({ 'package.json': pkg, 'yarn.lock': '', 'a.test.js': '' }), null);
   assert.equal(ci({ 'main.py': '' }), null);
   assert.equal(ci({ 'package.json': pkg, 'a.test.js': '', '.gitlab-ci.yml': 'x' }), null);
+});
+
+test('git never starts through a link, and fix writes nothing', { skip: process.platform === 'win32' && 'links need rights there' }, () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'openfactory-out-'));
+  const dir = project({}, { git: false });
+  fs.symlinkSync(out, path.join(dir, '.git'));
+  run('new', dir);
+  assert.deepEqual(fs.readdirSync(out), []);
+  fs.rmSync(out, { recursive: true });
+  for (const files of [{}, { 'README.md': '# x' }, { 'a.js': '' }]) {
+    const d = project(files, { git: false });
+    assert.match(run('fix', d).stdout, /no setup to repair/);
+    assert.deepEqual(fs.readdirSync(d), Object.keys(files));
+  }
+});
+
+test('only instructions that are there keep new ones out, above this folder too', () => {
+  assert.ok(names(project({ 'a.js': '', '.claude/settings.json': '{}' })).includes('AGENTS.md'));
+  const repo = project({ 'AGENTS.md': 'Never merge.', 'packages/a/package.json': pkg, 'packages/a/a.js': '' });
+  assert.deepEqual(names(path.join(repo, 'packages/a')), ['.gitignore']);
+  const around = project({ '.gitignore': 'x/\n', 'x/a.js': '' });
+  assert.equal(run('setup', path.join(around, 'x')).status, 2);
+  assert.deepEqual(fs.readdirSync(path.join(around, 'x')), ['a.js']);
+});
+
+test('no CI from a placeholder test or from packages it would not install', () => {
+  const stub = { scripts: { test: 'echo "Error: no test specified" && exit 1' } };
+  assert.ok(!names(project({ 'package.json': stub, 'a.test.js': '' })).includes('.github/workflows/check.yml'));
+  const py = (deps) => names(project({ 'pyproject.toml': `[project]\nname = "x"\n${deps}`, 'test_a.py': '' })).includes('.github/workflows/check.yml');
+  assert.equal(py('dependencies = ["requests"]\n'), false);
+  assert.equal(py(''), true);
 });

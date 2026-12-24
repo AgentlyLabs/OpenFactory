@@ -35,15 +35,16 @@ Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfac
 ```
 
 **In Codex:** set the reasoning effort to high, and paste the whole message, not only the link. On its default settings Codex often stops
-halfway. The building blocks are there even then, and "go on" finishes the rest.
+halfway. In a project without a setup the building blocks are there even then, and "go on" finishes the rest.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/start-dark.webp">
   <img src="assets/start-light.webp" width="100%" alt="A small terminal window with eyes takes in one message. Nine blocks beside it, one for each row of the standard, get a green tick one after another.">
 </picture>
 
-**The building blocks are there in seconds,** put in place by the command itself: one page on how agents work in your project, the rules for review,
-merging and what they must ask first, and a CI job that runs your tests. Then your agent makes them fit:
+**The building blocks are there in seconds,** put in place by the command itself: one page on how agents work in your project, with the rules for
+merging and what they must ask first; a workflow each for features, bugs, reviews and upkeep; and a CI job that runs your tests. Then your agent
+makes them fit:
 
 1. **It tests your project** and finds what is broken or missing. A setup you already have is checked and repaired, never replaced.
 2. **It fills in what is yours, without a single question.** It leaves your app's code alone and commits nothing, so you can look at every change.
@@ -62,11 +63,12 @@ You don't need to read the rest. If something is unclear, ask your agent.
 **OpenFactory is the open standard for building software with AI agents, and the tool that tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.2.0 setup`. It adds the building blocks that are
-   missing, as new files: how agents work here, what they must ask first, and a CI job that runs the tests. It never changes, replaces or
+1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.2.1 setup`. It adds the building blocks that are
+   missing, as new files: how agents work here, what they must ask first, a page for each
+   workflow, and a CI job that runs the tests. It never changes, replaces or
    deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
-2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.2.0/steps/setup.md).
+2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.2.1/steps/setup.md).
 3. **Make it fit, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
    nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Asked only to look?
    Leave out the word `setup`, and nothing is written. Asked for a plan first? Add `--plan`, show it and wait.
@@ -75,7 +77,7 @@ If a person gave you this link to set up their project, this is all it takes:
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, and the command finds out which one it is. Without Node 18 or newer, read
-[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.2.0/STANDARD.md) and the steps, and test each row by reading.
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.2.1/STANDARD.md) and the steps, and test each row by reading.
 <!-- /agent-block -->
 
 </details>

@@ -118,7 +118,7 @@ test('GitLab and Django put things in other places', () => {
 });
 
 test('the page a setup starts with leaves open what only the project can tell, and passes once it is filled in', () => {
-  const [template] = plan(project({ 'package.json': pkg, 'a.test.js': '' }), { start: 'code', tests: { command: null }, ci: { files: 0 } }, 'x').map((f) => f.text);
+  const [template] = plan(project({ 'package.json': pkg, 'a.test.js': '' }), { start: 'code', tests: { command: null }, ci: { files: 0 }, instructions: { files: [] } }, 'x').map((f) => f.text);
   assert.equal(state({ 'AGENTS.md': template }, 'principles'), 'fail');
   assert.ok(ids(audit(project({ 'AGENTS.md': template }))).includes('unfilled'));
   const filled = template.replace(/<(?!which)[^<>]+>/g, 'The owner of this project says so');

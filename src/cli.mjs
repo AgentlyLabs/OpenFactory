@@ -73,11 +73,11 @@ function build(r, dir, job, dry) {
   if (dry) return console.log(files.length ? `Would add these new files, and change none:\n\n${files.map((f) => `=== ${f.file}\n${f.text}`).join('\n')}` : 'No file would be added: what is missing here belongs in files you have.');
   const before = keep({ ...r, tool: pkg.version });
   const { done, refused } = put(dir, files);
-  if (job === 'new' && git(dir, ['rev-parse']).status !== 0 && git(dir, ['init', '-q']).status !== 0) console.log('Git could not start here. Run this: git init');
+  if (job === 'new' && git(dir, ['rev-parse']).status !== 0 && !fs.readdirSync(dir).includes('.git') && git(dir, ['init', '-q']).status !== 0) console.log('Git could not start here. Run this: git init');
   const now = audit(dir);
   console.log(done.length ? `The building blocks are in place. New files, nothing changed or committed:\n${list(done)}` : files.length ? 'No file could be added.' : 'This project has a setup already. Nothing was added or changed: the steps below say what to repair.');
   if (refused.length) console.log(`Refused here, so write these yourself:\n\n${refused.map((f) => `=== ${f.file} (${f.error})\n${f.text}`).join('\n')}`);
-  console.log(`Rows that pass: ${r.met} of ${r.rows.length} before, ${now.met} now.${before ? ` The result before is in ${before}` : ''}\n`);
+  console.log(`This is the base: rules an agent can follow. What stands in angle brackets is open, and no check of this project was run yet.\nRows that pass: ${r.met} of ${r.rows.length} before, ${now.met} now.${before ? ` The result before is in ${before}` : ''}\n`);
   return undefined;
 }
 
@@ -137,10 +137,12 @@ async function main(argv) {
   if (argv.includes('--json')) return console.log(JSON.stringify({ ...r, tool: pkg.version }, null, 2));
   if (JOBS[command]) {
     // An empty folder has nothing to set up or repair yet, and `new` is only for an empty one.
+    if (command !== 'fix' && git(dir, ['check-ignore', '-q', '.']).status === 0) return fail('The Git repo around this folder ignores it, so its files can\'t be read as a project. Run "git init" in it first.');
+    if (command === 'fix' && r.facts.start !== 'setup') return console.log(`There is no setup to repair here. To make one: ${RUN} ${r.facts.start === 'empty' ? 'new' : 'setup'}`);
     const begun = /^## First job$/m.test(readInside(dir, 'AGENTS.md')); // set up, and still without a program
     const job = r.facts.start === 'empty' || begun ? 'new' : command === 'new' ? jobFor(r) : command;
     if (job !== command) console.log(job === 'new' ? 'There is no program here yet, so this starts a new project.' : `This folder isn't empty, so this is "${COMMAND} ${job}".`);
-    if (job !== 'fix') {
+    if (command !== 'fix') {
       if (tooWide(dir)) return fail('This is your home folder or the whole disk. Go to the folder of one project first.');
       build(r, dir, job, argv.includes('--plan'));
       if (argv.includes('--plan')) return undefined;
