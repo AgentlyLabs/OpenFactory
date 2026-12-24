@@ -34,6 +34,9 @@ Open your project in the coding agent you already use and paste this:
 Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfactory guide` and follow it to the end, without asking me anything. More: https://github.com/AgentlyLabs/openfactory
 ```
 
+**In Codex:** set the reasoning effort to high, and paste the whole message, not only the link. On its default settings Codex often stops
+halfway. Then say "go on".
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/start-dark.webp">
   <img src="assets/start-light.webp" width="100%" alt="A small terminal window with eyes takes in one message. Nine blocks beside it, one for each row of the standard, get a green tick one after another.">
