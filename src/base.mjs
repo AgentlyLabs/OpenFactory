@@ -11,6 +11,7 @@ const TEMPLATES = fileURLToPath(new URL('../templates/base/', import.meta.url));
 const template = (name, values) => fs.readFileSync(TEMPLATES + name, 'utf8').replace(/\r\n/g, '\n').replace(/\{\{(\w+)\}\}/g, (_, k) => values[k]);
 
 const WORKFLOWS = { feature: 'from a wish to a merged feature', bug: 'from a report to a fix that holds', review: 'a second agent reads each change', upkeep: 'a small repair every week' };
+const ROLES = { lead: 'leads the work and edits no code', builder: 'builds one task at a time', reviewer: 'reads each change and edits nothing' };
 const IGNORE = ['.env', '.env.*', '!.env.example', 'node_modules/', '.venv/', '__pycache__/', 'coverage/', '*.log', '.DS_Store'];
 
 // Something is there under this name, a link that leads nowhere included.
@@ -50,7 +51,9 @@ export function plan(dir, facts, run) {
   const files = [
     ...(guided ? [] : [{ file: 'AGENTS.md', text: template(empty ? 'new.md' : 'code.md', values), why: 'how agents work here, for every agent' },
     { file: 'CLAUDE.md', text: '@AGENTS.md\n', why: 'Claude Code reads the same file' },
-    ...Object.entries(WORKFLOWS).map(([w, why]) => ({ file: `docs/workflows/${w}.md`, text: template(`workflows/${w}.md`, values), why }))]),
+    ...Object.entries(WORKFLOWS).map(([w, why]) => ({ file: `docs/workflows/${w}.md`, text: template(`workflows/${w}.md`, values), why })),
+    { file: 'docs/roles.md', text: template('roles.md', values), why: 'who does what, for every agent' },
+    ...Object.entries(ROLES).map(([r, why]) => ({ file: `.claude/agents/${r}.md`, text: template(`roles/${r}.md`, values), why }))]),
     { file: '.gitignore', text: `${[...IGNORE, ...(empty ? ['dist/', 'build/'] : [])].join('\n')}\n`, why: 'keeps secrets and installed packages out of Git' },
   ];
   const elsewhere = /gitlab|bitbucket|dev\.azure/.test(git(dir, ['remote', '-v']).stdout ?? '');

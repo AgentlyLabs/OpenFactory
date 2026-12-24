@@ -91,7 +91,7 @@ variable, a file that is only on one machine. Add the lockfile if there is none 
 
 The CI job for a first setup runs the one check command and nothing else. To keep the standard in CI too, name
 `openfactory check` in your report as its own job, once every row passes: before that it fails on every change. The file to copy is
-https://github.com/AgentlyLabs/openfactory/blob/v1.3.0/templates/openfactory.yml. The badge is that job's own, so it is only
+https://github.com/AgentlyLabs/openfactory/blob/v1.4.0/templates/openfactory.yml. The badge is that job's own, so it is only
 green when the check is:
 
 ```markdown

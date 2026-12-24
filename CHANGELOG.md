@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- **Three roles in every new setup:** lead, builder and reviewer. `docs/roles.md` says what each does and never does, for every agent. In Claude
+  Code, files in `.claude/agents/` also take the editing tools from the lead and the reviewer. Both keep a shell, so there "edits nothing" is a
+  rule, as all of it is in Codex. A project with instructions of its own keeps its files and gets none of these.
+- **New check:** in Claude Code, `disallowedTools: Bash(git push*)` takes away the whole shell, not that one command. The audit now says so.
+
 ## 1.3.0
 
 - **New: `openfactory watch`** compares your own numbers with your own limits, such as how long a check may take. Your job writes the numbers

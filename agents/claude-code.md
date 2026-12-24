@@ -9,6 +9,7 @@ How Claude Code does what [the standard](../STANDARD.md) asks. Checked against h
 | Repeatable jobs | `.claude/skills/<name>/SKILL.md`, with a `description` that says when to use it |
 | Safe actions run, risky ones stop | `permissions.allow`, `ask` and `deny` in `.claude/settings.json`. Auto mode decides the rest, and works only from the person's own `~/.claude/settings.json`: in a project file it is ignored. |
 | The team's tools | `.mcp.json`, with `${VARIABLE}` in place of any key. The person signs in with `/mcp`. |
+| Roles kept apart | `.claude/agents/<role>.md`. `disallowedTools` takes whole tools away: `Bash(git push*)` there removes all of Bash. Start the lead with `claude --agent lead`. |
 | A second agent reviews | `/code-review` before a pull request, on any plan. On Team and Enterprise plans an owner can switch on Code Review for the repo. |
 | Upkeep on a schedule | `/schedule`, or https://claude.ai/code/routines. Neither shows in the repo. |
 | Work with the laptop closed | A cloud session at https://claude.ai/code, started from a fresh clone |
@@ -39,6 +40,7 @@ How Claude Code does what [the standard](../STANDARD.md) asks. Checked against h
   "skillFields": ["name", "description", "when_to_use", "argument-hint", "arguments", "disable-model-invocation", "user-invocable", "allowed-tools", "disallowed-tools", "model", "effort", "context", "agent", "background", "hooks", "paths", "shell", "metadata", "license", "compatibility"],
   "subagentFields": ["name", "description", "tools", "disallowedTools", "model", "permissionMode", "maxTurns", "autoCompactWindow", "skills", "mcpServers", "hooks", "memory", "background", "omitClaudeMd", "effort", "isolation", "color", "initialPrompt", "experimental"],
   "subagentRequires": ["name", "description"],
+  "wholeToolOnly": "disallowedTools",
   "maxDescription": 1536,
   "settings": "(^|/)\\.claude/settings(\\.local)?\\.json$",
   "personalSettings": "\\.local\\.json$",

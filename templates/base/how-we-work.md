@@ -1,6 +1,7 @@
 ## How we work
 - **One agent leads:** the one the person talks to. It cuts the work into tasks, hands them on where that helps, follows each to the end and
   answers for the result.
+- **Three roles, kept apart:** lead, builder and reviewer. `docs/roles.md` says what each does and never does.
 - **One task, one fresh session,** on its own branch in its own worktree. The parts of one feature join its branch at once. The review and
   the full check run once, before that branch goes to main.
 - **Fix the cause.** A bug fix comes with a test that failed before it. When the same kind of problem shows up twice, change the design

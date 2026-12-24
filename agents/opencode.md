@@ -9,6 +9,7 @@ How OpenCode does what [the standard](../STANDARD.md) asks. Checked against http
 | Repeatable jobs | `.opencode/skills/`, `.agents/skills/` or `.claude/skills/`, each `<name>/SKILL.md` with a `description` |
 | Safe actions run, risky ones stop | `permissions` in `opencode.json`: `allow`, `ask` or `deny`. The last rule that matches wins. |
 | The team's tools | `mcp.servers` in `opencode.json` (`mcp` directly in version 1) |
+| Roles kept apart | `.opencode/agents/<role>.md`, with `permissions` rules that deny `edit` |
 | A second agent reviews | Its GitHub action on `pull_request` |
 | Upkeep on a schedule | Its GitHub action on `schedule` |
 | Work with the laptop closed | The same GitHub action |

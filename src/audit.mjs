@@ -202,6 +202,9 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date() } 
         }
         for (const k of Object.keys(fm)) if (!fields.includes(k)) add('instructions', 'warn', 'unknown-field', `"${k}" isn't a field ${a.name} knows in ${kind === 'agent' ? 'an agent' : 'a skill'}, so it is ignored without an error.`, { file: f, line: lineOf(f, new RegExp(`^${k}:`)) });
         if (kind === 'agent') for (const k of a.subagentRequires ?? []) if (!fm[k]) add('instructions', 'problem', 'missing-field', `This agent has no ${k}, which ${a.name} requires.`, { file: f });
+        // Claude Code drops the whole tool for an entry like Bash(git push*), so the role loses its shell without a word.
+        const narrowed = kind === 'agent' && a.wholeToolOnly && new RegExp(`^${a.wholeToolOnly}:.*?(\\w+)\\(`, 'm').exec(read(f));
+        if (narrowed) add('instructions', 'problem', 'whole-tool-blocked', `${a.wholeToolOnly} takes away all of ${narrowed[1]}, not only the command in brackets. Block single commands in the settings or with a hook.`, { file: f, line: lineOf(f, new RegExp(`^${a.wholeToolOnly}:`)) });
         if (kind === 'skill' && !fm.description) add('instructions', 'warn', 'missing-field', 'This skill has no description, so nothing says when to use it.', { file: f });
         const length = `${fm.description ?? ''}${fm.when_to_use ?? ''}`.length;
         if (kind === 'skill' && a.maxDescription && length > a.maxDescription) add('instructions', 'warn', 'long-description', `The description is ${length} characters, and ${a.name} cuts it at ${a.maxDescription}.`, { file: f });

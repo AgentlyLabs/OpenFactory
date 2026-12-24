@@ -63,7 +63,7 @@ test('a setup that is there keeps its files, and a plan writes none', () => {
   assert.ok(!fs.existsSync(path.join(dir, 'AGENTS.md')));
   const fresh = project({ 'package.json': pkg, 'a.test.js': '' });
   assert.match(run('setup', fresh, '--plan').stdout, /=== AGENTS\.md[\s\S]*=== \.github\/workflows\/check\.yml/);
-  assert.deepEqual(names(fresh), ['AGENTS.md', 'CLAUDE.md', ...['feature', 'bug', 'review', 'upkeep'].map((w) => `docs/workflows/${w}.md`), '.gitignore', '.github/workflows/check.yml']);
+  assert.deepEqual(names(fresh), ['AGENTS.md', 'CLAUDE.md', ...['feature', 'bug', 'review', 'upkeep'].map((w) => `docs/workflows/${w}.md`), 'docs/roles.md', ...['lead', 'builder', 'reviewer'].map((r) => `.claude/agents/${r}.md`), '.gitignore', '.github/workflows/check.yml']);
   assert.equal(run('setup', os.homedir()).status, 2);
 });
 

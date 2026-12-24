@@ -317,3 +317,9 @@ test('a passing check row says that the audit did not run the check, and still p
   assert.equal(row(audit(project(complete)), 'self-check').state, 'pass');
   assert.deepEqual(note({ ...complete, 'AGENTS.md': guide.replace(/## [^\n]*(check|verif)[^\n]*/gi, '## Other') }), []);
 });
+
+test('a role that blocks one command loses the whole tool, and the audit says so', () => {
+  const role = (blocked) => `---\nname: r\ndescription: d\ndisallowedTools: ${blocked}\n---\nx\n`;
+  const r = audit(project({ 'AGENTS.md': '# x\n', '.claude/agents/a.md': role('Edit, Bash(git push*)'), '.claude/agents/b.md': role('Edit, Write') }));
+  assert.deepEqual(of(r, 'whole-tool-blocked').map((f) => [f.file, f.line]), [['.claude/agents/a.md', 4]]);
+});

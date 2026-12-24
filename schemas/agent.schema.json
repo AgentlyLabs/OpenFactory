@@ -101,6 +101,7 @@
         "type": "string"
       }
     },
+    "wholeToolOnly": { "type": "string", "description": "The field of an agent file that takes whole tools away, even when an entry names one command" },
     "subagentRequires": {
       "type": "array",
       "items": {

@@ -10,6 +10,7 @@ https://github.com/google-gemini/gemini-cli/tree/main/docs on 2026-12-24.
 | Repeatable jobs | `.agents/skills/<name>/SKILL.md` or `.gemini/skills/` |
 | Safe actions run, risky ones stop | Policies, but only from the person's own `~/.gemini/policies/`: a project's `.gemini/policies/` is switched off. Hooks in `.gemini/settings.json` can refuse. |
 | The team's tools | `mcpServers` in `.gemini/settings.json` |
+| Roles kept apart | `.gemini/agents/<role>.md`. `tools` lists all it may use. |
 | A second agent reviews | Not built in. Run it in CI. |
 | Upkeep on a schedule | Not built in. Run it from a scheduled CI job. |
 | Work with the laptop closed | Not built in. Run it in CI. |
