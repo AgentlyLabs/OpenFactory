@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- **New: `openfactory watch`** compares your own numbers with your own limits, such as how long a check may take. Your job writes the numbers
+  to a file, the limits stand in `.openfactory.json`, and it exits 1 when one needs a look. A number nobody measured, or an old one, never
+  counts as fine. It runs nothing and sends nothing. [How to use it](docs/good-to-know.md#watch-your-own-numbers).
+
 ## 1.2.3
 
 - A shorter README, which says first that this works with any model and any coding agent. The details moved to

@@ -2,7 +2,7 @@
 
 For a coding agent in a project that has a setup already. The goal: what is there is true again. You add nothing new.
 
-`openfactory` below means `npx --yes github:AgentlyLabs/openfactory#v1.2.3`. The rules in `openfactory guide setup` hold here too: ask nothing,
+`openfactory` below means `npx --yes github:AgentlyLabs/openfactory#v1.3.0`. The rules in `openfactory guide setup` hold here too: ask nothing,
 keep what works, commit nothing, never touch the app's code or its tests.
 
 1. Run `openfactory --json` and save it outside the project.

@@ -2,11 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/AgentlyLabs/openfactory/main/schemas/answers.schema.json",
   "title": "OpenFactory answers (.openfactory.json)",
-  "description": "What the team says about rows that the repository can't show. SPEC.md, section 5.",
+  "description": "What the team says about rows that the repository can't show (SPEC.md, section 5), and the limits of its own numbers for `openfactory watch`.",
   "type": "object",
-  "required": [
-    "answers"
-  ],
   "additionalProperties": false,
   "properties": {
     "$schema": {
@@ -58,6 +55,55 @@
           {
             "required": [
               "skip"
+            ]
+          }
+        ]
+      }
+    },
+    "watch": {
+      "type": "object",
+      "description": "Your own numbers and their limits, by id. Your own job writes the numbers to a file.",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "title",
+          "why"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "max": {
+            "type": "number"
+          },
+          "min": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How old a number may be before it counts as not measured. 24 by default."
+          },
+          "why": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The harm it stands for. A number that stops predicting harm should go."
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "max"
+            ]
+          },
+          {
+            "required": [
+              "min"
             ]
           }
         ]

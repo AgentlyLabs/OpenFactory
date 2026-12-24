@@ -4,7 +4,7 @@ What is worth knowing before you rely on it, and what the README leaves out.
 
 - Other projects are called OpenFactory too. This one is `AgentlyLabs/openfactory` on GitHub. Codex could not open the
   GitHub page on its first day and searched its way to another one, so the message to paste carries the whole command.
-- The commands run from this repository and need Git. The same version is on npm, without Git: `npx @agentlylabs/openfactory`.
+- The commands run from this repository and need Git. npm has it too, without Git and sometimes a version behind: `npx @agentlylabs/openfactory`.
 - Its own tests pass on Linux, macOS and Windows, with Node 18 and 22. Whole setups with an agent were tried on a Mac only.
 - You need Node 18 or newer. Without it, the agent does the same tests by reading.
 - The audit can't see what lives in an account, like schedules. It asks, and you can
@@ -49,3 +49,24 @@ For programs there is `--json` ([schema](../schemas/report.schema.json)), and `-
 | [AGENTS.md](https://agents.md) | One file with instructions that many agents read | OpenFactory tests whether the scripts, files and settings it names exist, and whether your agents read it |
 | [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec), by Warp | Describes a factory as code: its agents, machines, workflows and scoring | It says who does the work. This one gets the project ready for them. Not related to us, in spite of the names |
 | Linters and tests | Whether the code is right | Whether the instructions tell an agent how to run them, and don't tell it to skip them |
+
+## Watch your own numbers
+
+You decide what to measure and what is too much. Put the limits in `.openfactory.json`:
+
+```json
+{
+  "watch": {
+    "check-time": { "title": "The check on a change takes", "max": 15, "unit": "min", "why": "agents wait instead of building" }
+  }
+}
+```
+
+Your own job writes what it measured to a file, here `facts.json`:
+
+```json
+{ "facts": [{ "id": "check-time", "value": 22, "at": "2026-12-24T09:00:00Z", "note": "8 checks today" }] }
+```
+
+`openfactory watch --facts facts.json` compares the two and exits 1 when a number needs a look. A number older than 24 hours counts as not
+measured; `hours` changes that. It runs nothing, measures nothing and sends nothing.

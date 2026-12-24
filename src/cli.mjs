@@ -5,13 +5,14 @@ import readline from 'node:readline/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AGENTS, AGENTS_DIR } from './agents.mjs';
-import { audit } from './audit.mjs';
+import { ANSWERS_FILE, audit } from './audit.mjs';
 import { keep, plan, put, tooWide } from './base.mjs';
 import { git, program, readInside } from './read.mjs';
 import { history } from './history.mjs';
 import { clean } from './keys.mjs';
 import { toPage } from './page.mjs';
 import { toBoard, toDiff, toText } from './report.mjs';
+import { limitProblem, toWatch, watch } from './watch.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -38,6 +39,7 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
   ${COMMAND} [folder]          look: what works, what is broken, what is missing
   ${COMMAND} report [folder]   the score and the work in numbers (--html > report.html makes a page)
   ${COMMAND} check [folder]    for CI: exit 1 unless every row passes
+  ${COMMAND} watch [folder]    your own numbers against your own limits: exit 1 when one needs a look (--facts <file>)
 
   ${COMMAND} guide [name]      print the steps for an agent to follow
                               names: ${Object.keys(GUIDES).join(', ')}
@@ -94,6 +96,23 @@ async function handOver(job, dir) {
   if (agent) process.exitCode = spawnSync(agent.file, [ask], { stdio: 'inherit', cwd: dir }).status ?? 1;
 }
 
+// Reads two files, compares and says so. Both are the team's: the limits in the project, the numbers wherever its job wrote them.
+function watched(dir, file, asJson) {
+  const read = (what, get) => { try { return JSON.parse(get()); } catch { fail(`Can't read ${what} as JSON`); return null; } };
+  if (!file) return fail('watch needs --facts <file>: the numbers your own job wrote');
+  const own = read(ANSWERS_FILE, () => readInside(dir, ANSWERS_FILE));
+  const facts = own && read(file, () => fs.readFileSync(file, 'utf8'));
+  if (!facts) return undefined;
+  const limits = Object.entries(own.watch ?? {});
+  if (!limits.length) return fail(`${ANSWERS_FILE} has no "watch" with your limits yet`);
+  const wrong = limits.map(([id, l]) => [id, limitProblem(l)]).find(([, why]) => why);
+  if (wrong) return fail(`${ANSWERS_FILE}: "${wrong[0]}" ${wrong[1]}`);
+  if (!Array.isArray(facts.facts)) return fail(`${file} needs a "facts" list`);
+  const rows = clean(watch(own.watch, facts.facts));
+  if (rows.some((r) => r.state !== 'ok')) process.exitCode = 1;
+  return console.log(asJson ? JSON.stringify({ version: 1, tool: pkg.version, rows }, null, 2) : toWatch(rows, { name: clean(path.basename(path.resolve(dir))), paint }));
+}
+
 const COLOURS = { green: 32, red: 31, yellow: 33, violet: 35, dim: 90 };
 const paint = (s, colour) => (process.stdout.isTTY && !process.env.NO_COLOR ? `\x1b[${COLOURS[colour]}m${s}\x1b[0m` : s);
 
@@ -102,11 +121,12 @@ async function main(argv) {
   if (argv.includes('--version')) return console.log(pkg.version);
   const ci = argv.indexOf('--compare');
   const from = ci >= 0 ? argv[ci + 1] : null;
-  const unknown = argv.find((a) => a.startsWith('-') && !['--json', '--compare', '--only-broken', '--html', '--plan'].includes(a));
+  const unknown = argv.find((a) => a.startsWith('-') && !['--json', '--compare', '--only-broken', '--html', '--plan', '--facts'].includes(a));
   if (unknown) return fail(`Unknown option ${unknown}`);
   if (ci >= 0 && !from) return fail('--compare needs a file');
-  const words = argv.filter((a, i) => !a.startsWith('-') && (ci < 0 || i !== ci + 1));
-  const command = ['audit', 'check', 'guide', 'report', ...Object.keys(JOBS)].includes(words[0]) ? words.shift() : 'audit';
+  const fi = argv.indexOf('--facts');
+  const words = argv.filter((a, i) => !a.startsWith('-') && (ci < 0 || i !== ci + 1) && (fi < 0 || i !== fi + 1));
+  const command = ['audit', 'check', 'guide', 'report', 'watch', ...Object.keys(JOBS)].includes(words[0]) ? words.shift() : 'audit';
 
   if (command === 'guide') {
     const file = GUIDES[words[0] ?? 'setup'];
@@ -116,6 +136,8 @@ async function main(argv) {
   if (words.length > 1) return fail(`One folder at a time: ${words.join(' ')}`);
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return fail(`Not a folder: ${dir}`);
 
+  if (command === 'watch') return watched(dir, fi < 0 ? null : argv[fi + 1], argv.includes('--json'));
+  if (fi >= 0) return fail('--facts goes with watch');
   let earlier;
   if (from) {
     try { earlier = JSON.parse(fs.readFileSync(from, 'utf8')); } catch { /* said below */ }
