@@ -212,8 +212,7 @@ check command the setup had written:
   the one check command, and never tried a feature it had just built. Without that command it ran the app in none.
 - **It doesn't make them right more often, as far as this shows.** What was asked worked about as often without it.
 - **It costs time.** Claude Code took almost four times as long.
-- **Codex follows it only partly:** no second agent reviewed its work, and in our last round it skipped the proof that the check works in
-  all 6 setups.
+- **Codex followed it only partly:** it ran the check, and no second agent reviewed its work.
 
 Pull requests, CI and merging are untested. [All the numbers, and what went wrong](docs/measurements.md).
 
