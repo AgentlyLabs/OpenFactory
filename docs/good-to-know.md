@@ -1,0 +1,51 @@
+# Good to know
+
+What is worth knowing before you rely on it, and what the README leaves out.
+
+- Other projects are called OpenFactory too. This one is `AgentlyLabs/openfactory` on GitHub. Codex could not open the
+  GitHub page on its first day and searched its way to another one, so the message to paste carries the whole command.
+- The commands run from this repository and need Git. The npm package `@agentlylabs/openfactory` is still at 1.0.1, an older version.
+- Its own tests pass on Linux, macOS and Windows, with Node 18 and 22. Whole setups with an agent were tried on a Mac only.
+- You need Node 18 or newer. Without it, the agent does the same tests by reading.
+- The audit can't see what lives in an account, like schedules. It asks, and you can
+  [answer in a file](../STANDARD.md#answering-for-what-the-repo-cant-show). The report marks that as your word, and it expires.
+- It finds evidence by names, headings and **English** wording, so it can be wrong both ways. Instructions in another language or in unusual words can fail a row
+  that is really there: use the headings it names, or answer the row. [Tell us](https://github.com/AgentlyLabs/openfactory/issues)
+  when it is.
+- A row you skip with a reason counts as passed, and the report says so.
+- A pass means the setup is there and nothing found in it is broken. It doesn't mean your tests are good, or that
+  your program runs.
+- In Claude Code there is also a plugin: `/plugin marketplace add AgentlyLabs/openfactory`, then
+  `/plugin install openfactory@agentlylabs`, then `/openfactory:openfactory`.
+
+## A badge
+
+With [this workflow](../templates/openfactory.yml) in `.github/workflows/`, CI runs the check on every pull request and every push to `main`:
+
+```markdown
+[![OpenFactory](https://github.com/OWNER/REPO/actions/workflows/openfactory.yml/badge.svg)](https://github.com/AgentlyLabs/openfactory)
+```
+
+For programs there is `--json` ([schema](../schemas/report.schema.json)), and `--compare <file>` shows what changed since an earlier one.
+
+## Safe to run, in full
+
+- The audit only reads. `new` and `setup` add new files, and never change, replace or delete one. Nothing here runs your code or makes network
+  calls. (`npx` itself downloads the
+  package, and npm follows a project's own `.npmrc`. In a project you don't trust, run it from another folder and name the project.)
+- No dependencies and no install scripts. It hides the keys it recognises from everything it prints.
+- The steps tell your agent to write only the setup's own files, to leave your app's code alone and to commit nothing, so `git diff`
+  shows all of it. Schedules, connected tools and your personal settings each need your own yes. **Nothing enforces this, and an agent can
+  slip:** read `git status` and `git diff` before you commit.
+- A committed setup file that disappears fails the audit, and so does a committed permission rule of Claude Code or Codex, until you
+  commit that as meant.
+
+[What holds each promise, and the test behind it](how-it-works.md#why-it-is-safe-to-run).
+
+## How it compares
+
+| | What it is for | Together with this |
+|---|---|---|
+| [AGENTS.md](https://agents.md) | One file with instructions that many agents read | OpenFactory tests whether the scripts, files and settings it names exist, and whether your agents read it |
+| [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec), by Warp | Describes a factory as code: its agents, machines, workflows and scoring | It says who does the work. This one gets the project ready for them. Not related to us, in spite of the names |
+| Linters and tests | Whether the code is right | Whether the instructions tell an agent how to run them, and don't tell it to skip them |

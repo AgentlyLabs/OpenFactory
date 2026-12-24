@@ -32,4 +32,4 @@ All four, or the job isn't finished, however good the page looks:
 5. **Report** with step 5 of the same guide. Where the code will live online, schedules and a merge rule on the server need the person: give
    the exact step for each.
 
-`openfactory` here means `npx --yes github:AgentlyLabs/openfactory#v1.2.2`.
+`openfactory` here means `npx --yes github:AgentlyLabs/openfactory#v1.2.3`.

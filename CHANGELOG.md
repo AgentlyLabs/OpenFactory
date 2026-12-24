@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.3
+
+- A shorter README, which says first that this works with any model and any coding agent. The details moved to
+  [Good to know](docs/good-to-know.md).
+- A project started from an empty folder without a network also writes down what needs protecting.
+
 ## 1.2.2
 
 - The way of working fits any kind of software: a project names what it protects under "Security", and changes to that get two reviewers. The
