@@ -14,8 +14,9 @@ work, what may ship and who decides. OpenFactory sets the standard for that. It 
 against it, and turns yours into one from a single message. The flows are in place from the first day, and everything on top is yours to
 change.
 
-> **Don't want to host it yourself?** [Try Agently Rooms for free](https://agently.dev/download): put your agents in one room, and a lead
-> hands out the work. On the free plan they run on your Mac, with free models or your own Claude, ChatGPT or OpenCode plan.
+> **Don't want to host it yourself?** [Try Agently Rooms for free](https://agently.dev), or [download it for Mac](https://agently.dev/download/mac): put your
+> agents in one room, and a lead hands out the work. On the free plan they run on your Mac, with free models or your own Claude, ChatGPT or
+> OpenCode plan.
 
 [![Tests](https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml/badge.svg)](https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml)
 [![npm](https://img.shields.io/npm/v/@agentlylabs/openfactory?label=npm)](https://www.npmjs.com/package/@agentlylabs/openfactory)
