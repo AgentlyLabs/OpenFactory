@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - An answer with both a `yes` and a `skip` is now called broken. Before, it counted as a skip and showed the text of the yes.
 - The repo has a [specification](SPEC.md), schemas, an example for each row and the measurements on their own page.

@@ -3,7 +3,7 @@
 For the coding agent doing the setup. The goal: this project meets [the standard](../STANDARD.md), so an agent can **find**
 work in it, **build** it, **check** it and **ship** it. If the person asked only for an audit, stop after step 2.
 
-`openfactory` below means `npx --yes @agentlylabs/openfactory@1.0.1`. `openfactory guide <name>` prints any other file named here.
+`openfactory` below means `npx --yes @agentlylabs/openfactory@1.1.0`. `openfactory guide <name>` prints any other file named here.
 
 ## Done means
 

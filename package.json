@@ -1,6 +1,6 @@
 {
   "name": "@agentlylabs/openfactory",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Turn your repo into a software factory. A standard for projects that any coding agent can build in, and the tool that tests yours against it.",
   "type": "module",
   "license": "MIT",
