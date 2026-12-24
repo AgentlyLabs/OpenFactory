@@ -7,7 +7,12 @@
 
 # OpenFactory
 
-**Turn your repo into a software factory. You paste one message, and your coding agent does the setup.**
+**The open standard for building software with AI agents.**
+
+Agents can write the code now. How to build with them is still made up again in every project: what they need to know, who checks their
+work, what may ship and who decides. OpenFactory sets the standard for that. It defines what a software factory is, tests any project
+against it, and turns yours into one from a single message. The flows are in place from the first day, and everything on top is yours to
+change.
 
 > **Don't want to host it yourself?** [Try Agently Rooms for free](https://agently.dev/download): put your agents in one room, and a lead
 > hands out the work. On the free plan they run on your Mac, with free models or your own Claude, ChatGPT or OpenCode plan.
@@ -17,7 +22,7 @@
 ![No dependencies](https://img.shields.io/badge/dependencies-0-12834A)
 [![MIT](https://img.shields.io/badge/license-MIT-2457E6)](LICENSE)
 
-[Start](#start-here) · [What it finds](#what-it-finds) · [The nine rows](#the-nine-rows) · [How it works](#how-it-works) ·
+[Start](#start-here) · [The standard](#a-standard-to-build-on) · [What it finds](#what-it-finds) · [The nine rows](#the-nine-rows) · [How it works](#how-it-works) ·
 [Measured](#what-we-measured) · [Specification](SPEC.md)
 
 ## Start here
@@ -46,7 +51,7 @@ You don't need to read the rest. If something is unclear, ask your agent.
 <summary><b>For coding agents</b></summary>
 
 <!-- agent-block -->
-**OpenFactory is a standard for projects that coding agents can work in, and a tool that tests a project against it.**
+**OpenFactory is the open standard for building software with AI agents, and the tool that tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
 1. **Audit.** In the project's top folder: `npx --yes @agentlylabs/openfactory@1.0.1`. It only reads. It runs none of the project's code,
@@ -66,6 +71,17 @@ folder each have their own steps, so start with the audit in all three. Without 
 </details>
 
 ---
+
+## A standard to build on
+
+A software factory is a project where agents find the work, build it, check it and ship it, and people decide what matters. OpenFactory
+writes down what that takes, so it no longer depends on who set it up or which agent they like.
+
+| | What you get |
+|---|---|
+| **One definition** | Four stations and [nine rows](#the-nine-rows), each with a test that passes, fails or asks. The [specification](SPEC.md) is precise enough to build your own checker on |
+| **Flows that hold** | The goal and the principles come before the code. The agent tests its own work, a second one reviews it, and what is risky stops for a person |
+| **Room to make it yours** | A row says what must be true, never how. Choose your agents, models, tools and process, put your own rules and stations on top, or fork it all: it is MIT |
 
 ## What it finds
 

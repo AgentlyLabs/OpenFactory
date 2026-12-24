@@ -1,10 +1,12 @@
 # The OpenFactory standard
 
-Version 1. What a project has when any coding agent can find work in it, build it, check it and ship it.
+Version 1. What a software factory is: a project in which any coding agent can find work, build it, check it and ship it, and people
+decide what matters.
 
 There are nine rows under four stations. Each says what the project has, and how to tell. A row **passes** when its test
 passes, **fails** when something is missing or broken, and is **asked** when the answer lives outside the repo, like a
-schedule in someone's account. No row names an agent: [one file per agent](agents/) says how that agent does it.
+schedule in someone's account. A row says what must be true, never how, so your
+tools, your process and your own rules go on top. No row names an agent: [one file per agent](agents/) says how that agent does it.
 
 `npx @agentlylabs/openfactory` tests exactly these rows. It shows the file behind every pass, so you can judge the evidence yourself.
 

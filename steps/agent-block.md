@@ -1,4 +1,4 @@
-**OpenFactory is a standard for projects that coding agents can work in, and a tool that tests a project against it.**
+**OpenFactory is the open standard for building software with AI agents, and the tool that tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
 1. **Audit.** In the project's top folder: `npx --yes @agentlylabs/openfactory@1.0.1`. It only reads. It runs none of the project's code,
