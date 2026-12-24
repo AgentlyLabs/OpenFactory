@@ -39,8 +39,6 @@ Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfac
 
 You decide the risky things: money, access, deleting, production. A project that already has instructions keeps them, and your agent repairs what is wrong.
 
-**In Codex,** set the reasoning effort to high and paste the whole message, not only the link.
-
 ## Works with any CLI
 
 OpenFactory is **model agnostic and CLI agnostic**. If your coding agent can read files and run commands, it can set this up: Claude Code, Codex, Gemini CLI,
@@ -169,8 +167,7 @@ A report of a made-up project. It is made on your computer, and nothing is sent 
 
 ## What we measured
 
-- **Setup takes 1 to 5 minutes.** On small sample projects with code, Claude Code got 5 to 7 of 9 rows to pass. Codex got 7 with more reasoning effort,
-  and often stopped halfway on its default.
+- **Setup takes 1 to 5 minutes.** On small sample projects with code, Claude Code got 5 to 7 of 9 rows to pass.
 - **Agents check their work more.** In a small test with version 1.0.0, Claude Code tried every change in the app and had a second agent review it. Codex ran
   the check in 5 of 6 sessions, and skipped the review.
 - **It takes Claude Code longer,** almost four times in that test, and the results weren't right more often. Codex took about as long as before.
