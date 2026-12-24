@@ -261,7 +261,8 @@ test('command line: exit codes, guides, and the project is left untouched', () =
   const before = list();
   const plain = run(dir);
   assert.equal(plain.status, 0);
-  assert.match(plain.stdout, /Set up this project for coding agents\. Follow https:\/\/github\.com\/AgentlyLabs\/openfactory/);
+  const asked = /^Set up this project for coding agents\..*$/m.exec(fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8'))[0];
+  assert.ok(plain.stdout.includes(asked), 'the tool prints the README\'s sentence');
   assert.equal(run('check', dir).status, 1);
   assert.equal(run('check', dir, '--only-broken').status, 1);
   assert.equal(run('check', gaps).status, 1);

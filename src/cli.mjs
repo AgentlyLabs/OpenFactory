@@ -14,7 +14,8 @@ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 const REPO = pkg.homepage;
 const COMMAND = Object.keys(pkg.bin)[0];
 const GUIDES = { setup: 'steps/setup.md', build: 'steps/build.md', new: 'steps/new-project.md', standard: 'STANDARD.md', ...Object.fromEntries(AGENTS.map((a) => [a.id, `agents/${a.id}.md`])) };
-const ASK = `Set up this project for coding agents. Follow ${REPO}`;
+// It names the package too: an agent that can't open the page searches for the name, and other projects share it.
+const ASK = `Set up this project for coding agents. Run \`npx --yes ${pkg.name} guide\` and follow it. More: ${REPO}`;
 
 const HELP = `${COMMAND} ${pkg.version}
 Tests a project against the OpenFactory standard. Reads only: it changes nothing and sends nothing.
