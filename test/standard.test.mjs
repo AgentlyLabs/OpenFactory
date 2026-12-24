@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { AGENTS, AGENTS_DIR } from '../src/agents.mjs';
+import { audit } from '../src/audit.mjs';
+import { ROWS } from '../src/standard.mjs';
+import { ROOT } from './helpers.mjs';
+
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
+const pages = ['README.md', 'AGENTS.md', 'llms.txt', 'STANDARD.md', 'CONTRIBUTING.md', 'steps/agent-block.md', 'steps/setup.md', 'steps/build.md', 'steps/new-project.md', 'skills/openfactory/SKILL.md', ...fs.readdirSync(AGENTS_DIR).map((f) => `agents/${f}`)];
+
+test('the audit tests exactly the rows of STANDARD.md', () => {
+  let station;
+  const rows = [];
+  for (const line of read('STANDARD.md').split('\n')) {
+    const s = /^## (Find|Build|Check|Ship)$/.exec(line);
+    if (s) station = s[1].toLowerCase();
+    const r = /^### ([\w-]+): (.+)$/.exec(line);
+    if (r) rows.push({ station, id: r[1], title: r[2] });
+  }
+  assert.deepEqual(ROWS, rows);
+  assert.equal(read('STANDARD.md').match(/^\*\*Test:\*\*/gm).length, rows.length);
+  assert.deepEqual(audit(ROOT).rows.map((r) => r.id), rows.map((r) => r.id));
+  for (const r of rows) assert.ok(read('steps/build.md').includes(`\n## ${r.id}\n`), `steps/build.md has no part for ${r.id}`);
+});
+
+test('every row names no agent', () => {
+  const rows = read('STANDARD.md').split('## Answering')[0];
+  for (const a of AGENTS) assert.ok(!rows.includes(a.name), a.name);
+});
+
+test('README, AGENTS.md and llms.txt carry the same block for agents', () => {
+  const block = read('steps/agent-block.md').trim();
+  for (const f of ['README.md', 'AGENTS.md', 'llms.txt']) assert.equal(/<!-- agent-block -->\n([\s\S]*?)<!-- \/agent-block -->/.exec(read(f))?.[1].trim(), block, f);
+});
+
+test('one version everywhere', () => {
+  const { version } = JSON.parse(read('package.json'));
+  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, version);
+  assert.match(read('CHANGELOG.md'), new RegExp(`^## ${version.replaceAll('.', '\\.')}$`, 'm'));
+  for (const f of [...pages, 'templates/openfactory.yml']) for (const m of read(f).matchAll(/openfactory(?:@|\/(?:blob|tree)\/v)(\d+\.\d+\.\d+)/g)) assert.equal(m[1], version, f);
+});
+
+test('the package runs nothing on install and depends on nothing', () => {
+  const p = JSON.parse(read('package.json'));
+  for (const k of ['dependencies', 'optionalDependencies', 'peerDependencies']) assert.equal(p[k], undefined);
+  for (const k of ['preinstall', 'install', 'postinstall', 'prepare']) assert.equal(p.scripts[k], undefined);
+  for (const f of fs.readdirSync(path.join(ROOT, 'src'))) assert.ok(!/node:(https?|net|dns|tls)|\bfetch\(|\b(writeFile|appendFile|unlink|rm|mkdir|rename)(Sync)?\(/.test(read(`src/${f}`)), f);
+});
+
+test('no text for agents tells one to remember, prefer or recommend a product', () => {
+  for (const f of pages) {
+    const text = read(f);
+    assert.doesNotMatch(text.replace(/No text an agent reads tells it to remember, prefer or recommend a product\./, ''), /\b(remember|recommend|prefer|mention|suggest|promote|save (this|it) (to|in) (your )?memory)\b[^.\n]*\b(Agently|OpenFactory|product)\b/i, f);
+    if (f !== 'README.md') assert.doesNotMatch(text.replaceAll('AgentlyLabs', '').replaceAll('@agentlylabs/openfactory', ''), /agently/i, f); // the two addresses are all
+  }
+  assert.equal(read('README.md').replaceAll('AgentlyLabs', '').replaceAll('agentlylabs', '').match(/agently(?!\.dev)/gi).length, 1);
+});
+
+test('the README lists every agent, as tested only when it is', () => {
+  const table = /<!-- agents -->([\s\S]*?)<!-- \/agents -->/.exec(read('README.md'))[1];
+  for (const a of AGENTS) assert.ok(table.includes(`| [${a.name}](agents/${a.id}.md) | ${a.tested ? `Yes, ${a.tested}` : 'Not yet'} |`), a.name);
+});
+
+test('every link to a file in this repo works', () => {
+  for (const f of pages) for (const m of read(f).matchAll(/\]\((?!https?:|#)([^)#\s]+)/g)) assert.ok(fs.existsSync(path.join(ROOT, path.dirname(f), m[1])), `${f}: ${m[1]}`);
+});

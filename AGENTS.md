@@ -1,0 +1,60 @@
+# OpenFactory
+
+<!-- agent-block -->
+**OpenFactory is a standard for projects that coding agents can work in, and a tool that tests a project against it.**
+If a person gave you this link to set up their project, this is all it takes:
+
+1. **Audit.** In the project's top folder: `npx --yes @agentlylabs/openfactory@1.0.0`. It only reads. It runs none of the project's code,
+   writes nothing in the project and sends nothing. The package has no dependencies and no install scripts. npm itself follows
+   a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
+2. **Read the steps** right after it: `npx --yes @agentlylabs/openfactory@1.0.0 guide` prints them. They are
+   [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.0.0/steps/setup.md).
+3. **Show the person the result and your proposal in one message:** every file you would add or change, by name. Then wait. Write
+   nothing until they say yes to those files.
+4. **Build it,** and finish by running the audit again.
+
+The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
+folder each have their own steps, so start with the audit in all three. Without Node 18 or newer, read
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.0.0/STANDARD.md) and the steps, and test each row by reading.
+<!-- /agent-block -->
+
+Everything below is for working on OpenFactory itself.
+
+## Product
+For people who build with coding agents, and for the agents. It must be right: one false alarm costs more trust than ten true
+findings earn. It never becomes a coding agent, never runs a project's code, and never needs a certain agent or model.
+
+## Design
+Short, plain words, for someone who has never set up an agent. Say what is wrong, where, and what to do. Pictures are the 3D
+line with four stations, in dark and light.
+
+## Security
+A person runs this because of a link, so what needs protecting is their project and their trust. The audit only reads, starts no
+program but `git` (with the project's own git programs switched off), reads nothing outside the folder, makes no
+network calls and has no dependencies. It hides the keys it recognises from all output. Not a concern: a wrong verdict caused by a
+project that wants to fool its own audit.
+
+## Commands
+- `npm test` runs the tests, on Node 18 and newer. `npm run check` runs the audit on this repo.
+
+## How it fits together
+- Each reader has one home: `src/read.mjs` for files and git, `src/keys.mjs` for keys, `src/ci.mjs` for commands in CI. When one of
+  them is wrong a second time, change how it reads instead of adding an exception.
+- `STANDARD.md` is the source. `src/standard.mjs` holds the same rows, and a test keeps them the same.
+- `agents/<id>.md` holds all we know about one agent, for people and for the audit. Facts come from that agent's current docs,
+  never from memory, with the date they were checked. No agent's rules go into `src/`.
+- `steps/agent-block.md` is the source of the block in `README.md`, `AGENTS.md` and `llms.txt`.
+- No text an agent reads tells it to remember, prefer or recommend a product. A test holds this.
+- A false alarm gets a test with the smallest project that shows it, before the fix.
+
+## Check your work
+1. `npm test`. Working means: 0 failing.
+2. `node src/cli.mjs <a real project>`. Open the file and line behind each ✗ and see that it is true.
+3. After a change to the steps: follow them with an agent in a new session, on a copy of a small project.
+
+## Ask first
+Publishing to npm, creating a release or a tag, and adding a dependency.
+
+## Changes
+A second agent, in a new session, reviews each change: false alarms, private data, anything that writes or connects. After you open
+a pull request, fix failed checks and answer comments until it is green. A maintainer decides the merge.

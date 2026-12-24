@@ -1,0 +1,318 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { audit } from '../src/audit.mjs';
+import { frontmatter, scriptOf } from '../src/read.mjs';
+import { toDiff, toText } from '../src/report.mjs';
+import { CLI, commit, complete, guide, ids, of, pkg, project, row, today } from './helpers.mjs';
+
+test('reads the script name out of a command', () => {
+  const name = (c) => scriptOf(c)?.name ?? null;
+  assert.equal(name('npm run build'), 'build');
+  assert.equal(name('npm test'), 'test');
+  assert.equal(name('CI=1 pnpm --filter @a/b run test:unit --watch'), 'test:unit');
+  assert.equal(name('pnpm -w lint'), 'lint');
+  assert.equal(name('yarn workspace web dev'), 'dev');
+  assert.equal(name('make -j4 build'), 'build');
+  assert.equal(name('just fmt'), 'fmt');
+  for (const c of ['npm install', 'npm ci', 'pnpm add zod', 'yarn', 'bun run src/x.ts', 'bun test', 'npx tsc', 'make -C sub all', 'npm run <name>', 'git push']) assert.equal(name(c), null, c);
+});
+
+test('picks the starting point: a setup, code without one, or an empty folder', () => {
+  const start = (files, o) => audit(project(files, o)).facts.start;
+  assert.equal(start({}, { git: false }), 'empty');
+  assert.equal(start({ 'README.md': '# Hi', LICENSE: '', '.gitignore': '' }), 'empty');
+  assert.equal(start({ 'package.json': pkg }), 'code');
+  assert.equal(start({ 'main.py': '' }), 'code');
+  assert.equal(start({ 'main.py': '', 'AGENTS.md': '# x' }), 'setup');
+  assert.equal(start({ 'main.py': '', '.codex/config.toml': '' }), 'setup');
+  assert.equal(start({ 'main.py': '', '.claude/skills/openfactory/SKILL.md': '---\nname: x\n---' }), 'code');
+});
+
+test('a project that meets the standard passes every row, for any agent', () => {
+  const r = audit(project(complete, { remote: true }));
+  assert.deepEqual(r.findings.filter((f) => f.level === 'problem' || f.level === 'missing'), []);
+  assert.equal(r.meets, true, toText(r));
+  assert.deepEqual(r.facts.agents, []);
+  assert.equal(row(r, 'tools').state, 'skip');
+  assert.match(toText(r), /9 of 9 rows pass, 2 of them on the team's word[\s\S]*Said by the team on \d{4}-\d\d-\d\d, not checked here: Weekly dead code task/);
+});
+
+test('each row fails when its own part is taken away', () => {
+  const without = (words) => ({ ...complete, 'AGENTS.md': guide.replace(words, 'x') });
+  const cases = {
+    principles: without('## Security'), safety: without('## Ask first'), 'self-check': without('## Check your work'),
+    'second-review': without('A second agent reviews each change.'), merge: without('A person decides the merge.'),
+    instructions: without('npm run build', 'x') && { ...complete, 'AGENTS.md': guide.replace('npm run build', 'npm run gone') },
+    'fresh-copy': { ...complete, '.github/workflows/ci.yml': 'jobs:\n  t:\n    steps:\n      - run: echo hi\n' },
+    upkeep: { ...complete, '.openfactory.json': { answers: { tools: { skip: 'Nothing runs, so nothing to see', on: today } } } },
+    tools: { ...complete, '.openfactory.json': { answers: { upkeep: { yes: 'Weekly dead code task', on: today } } } },
+  };
+  for (const [id, files] of Object.entries(cases)) {
+    const r = audit(project(files, { remote: true }));
+    assert.deepEqual(r.rows.filter((x) => !['pass', 'skip'].includes(x.state)).map((x) => x.id), [id], id);
+  }
+});
+
+test('an answer fills a gap, never hides something broken, and must say something', () => {
+  const broken = audit(project({ ...complete, '.mcp.json': '{ bad', '.openfactory.json': { answers: { tools: { skip: 'We do not need any tools', on: today } } } }));
+  assert.equal(row(broken, 'tools').state, 'fail');
+  assert.equal(row(audit(project({ ...complete, '.openfactory.json': { answers: { upkeep: { yes: '' } } } })), 'upkeep').state, 'fail');
+  assert.ok(ids(audit(project({ ...complete, '.openfactory.json': { answers: { nope: { yes: 'something here' } } } }))).includes('bad-answer'));
+});
+
+test('an answer needs its day, and expires', () => {
+  const at = (on, now) => row(audit(project({ '.openfactory.json': { answers: { upkeep: { yes: 'Weekly dead code task', ...(on ? { on } : {}) } } } }), { today: new Date(now) }), 'upkeep').state;
+  assert.equal(at('2026-01-01', '2026-03-01'), 'pass');
+  assert.equal(at('2026-01-01', '2026-09-01'), 'ask');
+  assert.equal(at('2027-01-01', '2026-01-01'), 'fail');
+  assert.equal(at(undefined, '2026-01-01'), 'fail');
+});
+
+test('finds commands that do not exist, with the line', () => {
+  const dead = of(audit(project({ 'package.json': pkg, 'AGENTS.md': '# X\n- Run `npm run lint` first.\n- Then `npm run build`.\n' })), 'dead-command');
+  assert.deepEqual(dead.map((f) => [f.file, f.line, f.level]), [['AGENTS.md', 2, 'problem']]);
+});
+
+test('commands that are fine: in a workspace package, from a dependency, or warned against', () => {
+  const quiet = (files) => assert.ok(!ids(audit(project(files))).includes('dead-command'));
+  quiet({ 'package.json': pkg, 'apps/web/package.json': { scripts: { dev: 'vite' } }, 'AGENTS.md': '`pnpm --filter web dev`' });
+  quiet({ 'package.json': { ...pkg, devDependencies: { vitest: '1' } }, 'AGENTS.md': '`pnpm vitest run`' });
+  quiet({ 'package.json': pkg, 'AGENTS.md': 'Never use `npm run nope`.' });
+  quiet({ Makefile: 'include other.mk\ncheck:\n\techo\n', 'AGENTS.md': '`make ship`' });
+  quiet({ justfile: 'fmt arg="x":\n  echo\n', 'AGENTS.md': '`just fmt`' });
+});
+
+test('knows Makefile targets', () => {
+  assert.equal(of(audit(project({ Makefile: 'check: deps\n\techo\n', 'AGENTS.md': '`make check` and `make ship`' })), 'dead-command').length, 1);
+});
+
+test('finds paths that are gone, not examples, ignored files or other repos', () => {
+  const r = audit(project({ '.gitignore': 'src/gen/\n', 'src/a.ts': '', 'AGENTS.md': ['Money is in `src/money.ts`.', 'Start at `src/a.ts`.', 'For example `src/foo.ts`.', 'Built into `src/gen/api.ts`.', 'See `other/repo/file.ts`.'].join('\n') }));
+  assert.deepEqual(of(r, 'dead-path').map((f) => f.line), [1]);
+});
+
+test('finds imports that point nowhere, and ignores code and package names', () => {
+  const r = audit(project({ 'docs/a.md': '', 'CLAUDE.md': '@docs/a.md\n@docs/b.md\n`@docs/c.md`\nUse @scope/pkg and me@x.md\n```\n@docs/d.md\n```\n' }));
+  assert.deepEqual(of(r, 'dead-import').map((f) => f.line), [2]);
+});
+
+test('templates and subpackages are not the project: their pages and lockfiles are not evidence', () => {
+  const r = audit(project({
+    'package.json': pkg, 'pnpm-lock.yaml': '', 'AGENTS.md': 'Run `pnpm test`.',
+    'templates/starter/package-lock.json': '{}', 'templates/starter/DESIGN.md': '', 'packages/a/docs/SECURITY.md': '', 'vendor-src/lib/PRODUCT.md': '',
+    'templates/starter/AGENTS.md': 'Run `npm test`.',
+  }));
+  assert.equal(r.facts.packageManager, 'pnpm');
+  assert.deepEqual(r.facts.principles, []);
+  assert.ok(!ids(r).includes('wrong-manager') && !ids(r).includes('many-lockfiles'));
+});
+
+test('an agent that never sees AGENTS.md is found, for each agent that needs an import', () => {
+  const flagged = (files) => ids(audit(project({ 'AGENTS.md': '# rules', ...files }))).includes('agents-ignored');
+  assert.equal(flagged({ 'CLAUDE.md': '# hi' }), true);
+  assert.equal(flagged({ 'CLAUDE.md': '@AGENTS.md' }), false);
+  assert.equal(flagged({ 'CLAUDE.md': '# hi', 'AGENTS.md': 'Read CLAUDE.md' }), false);
+  assert.equal(flagged({ 'GEMINI.md': '# hi' }), true);
+  assert.equal(flagged({ '.gemini/settings.json': {} }), true);
+  assert.equal(flagged({ '.gemini/settings.json': { context: { fileName: ['AGENTS.md'] } } }), false);
+  assert.equal(flagged({ '.codex/config.toml': '' }), false);
+  assert.equal(flagged({}), false);
+});
+
+test('instructions an agent cuts off or cannot read', () => {
+  assert.ok(ids(audit(project({ 'AGENTS.md': 'x'.repeat(33000), '.codex/config.toml': '' }))).includes('cut-off'));
+  assert.ok(!ids(audit(project({ 'AGENTS.md': 'x'.repeat(33000) }))).includes('cut-off'));
+  assert.ok(ids(audit(project({ 'CLAUDE.md': '# x', '.codex/config.toml': '' }))).includes('no-shared-file'));
+  assert.ok(!ids(audit(project({ 'CLAUDE.md': '# x', 'opencode.json': {} }))).includes('no-shared-file'));
+});
+
+test('one file under two names is reported once', { skip: process.platform === 'win32' }, () => {
+  const dir = project({ 'package.json': pkg, 'AGENTS.md': '`npm run gone`' }, { git: false });
+  fs.symlinkSync('AGENTS.md', path.join(dir, 'CLAUDE.md'));
+  spawnSync('git', ['-C', dir, 'init', '-q']);
+  const r = audit(dir);
+  assert.equal(of(r, 'dead-command').length, 1);
+  assert.ok(!ids(r).includes('agents-ignored'));
+});
+
+test('settings and hooks: values that are ignored, unknown events, missing scripts, broken JSON', () => {
+  const hook = (c) => [{ hooks: [{ type: 'command', command: c }] }];
+  const r = audit(project({ '.claude/hooks/ok.sh': '', '.claude/settings.json': { permissions: { defaultMode: 'auto', allow: ['Bash(*)'] }, hooks: { PreTool: hook('x'), PostToolUse: hook('"$CLAUDE_PROJECT_DIR"/.claude/hooks/gone.sh'), Stop: hook('${CLAUDE_PROJECT_DIR}/.claude/hooks/ok.sh') } } }));
+  for (const id of ['ignored-setting', 'unknown-hook', 'dead-hook', 'wide-allow']) assert.equal(of(r, id).length, 1, id);
+  assert.ok(ids(audit(project({ '.claude/settings.json': '{ "a": 1, }' }))).includes('bad-json'));
+  assert.equal(of(audit(project({ '.codex/hooks.json': { hooks: { PreTool: hook('x'), Stop: hook('"$(git rev-parse --show-toplevel)/.codex/hooks/gone.py"') } } })), 'dead-hook').length, 1);
+  assert.equal(of(audit(project({ '.cursor/hooks.json': { version: 1, hooks: { afterFileEdit: [{ command: '.cursor/hooks/gone.sh' }] } } })), 'dead-hook').length, 1);
+});
+
+test('a lost setup file or permission rule fails the audit until someone commits it', () => {
+  const settings = { permissions: { defaultMode: 'auto', allow: ['Bash(npm test)', 'Bash(*)'], deny: ['Read(.env)'] }, hooks: {} };
+  const start = () => commit(project({ 'package.json': pkg, 'AGENTS.md': '# x', 'CLAUDE.md': '@AGENTS.md', 'src/a.js': '', '.claude/settings.json': settings, '.codex/rules/git.rules': 'prefix_rule(pattern=["git","push"], decision="prompt")\n' }));
+  const put = (dir, f, x) => fs.writeFileSync(path.join(dir, f), typeof x === 'string' ? x : JSON.stringify(x));
+  const lost = (dir) => audit(dir).findings.filter((f) => ['deleted', 'lost-rule'].includes(f.id));
+
+  let dir = start();
+  assert.deepEqual(lost(dir), []);
+  put(dir, '.claude/settings.json', { permissions: { allow: ['Bash(npm test)', 'Bash(ls *)'], deny: ['Read(.env)'] } }); // only what is broken went
+  assert.deepEqual(lost(dir), []);
+  fs.unlinkSync(path.join(dir, 'src/a.js')); // the app is not the setup
+  assert.deepEqual(lost(dir), []);
+
+  put(dir, '.claude/settings.json', { permissions: { allow: ['Bash(npm test)'] } });
+  assert.match(lost(dir)[0].message, /^A rule in the last commit is gone/);
+  assert.equal(row(audit(dir), 'safety').state, 'fail');
+  commit(dir);
+  assert.deepEqual(lost(dir), []);
+
+  for (const f of ['.claude/settings.json', '.codex/rules/git.rules', 'CLAUDE.md', 'AGENTS.md']) {
+    dir = start();
+    fs.unlinkSync(path.join(dir, f));
+    assert.deepEqual(lost(dir).map((x) => [x.level, x.file]), [['problem', f]]);
+  }
+  dir = start();
+  put(dir, '.codex/rules/git.rules', '# later\n');
+  assert.equal(lost(dir)[0].id, 'lost-rule');
+});
+
+test('a hook that runs a script that does nothing is reported', () => {
+  const hook = (body) => ids(audit(project({ 'scripts/f.sh': body, '.claude/settings.json': { hooks: { PostToolUse: [{ hooks: [{ command: './scripts/f.sh' }] }] } } }))).includes('empty-hook');
+  assert.ok(hook('#!/bin/sh\n# No formatter yet.\nset -e\nexit 0\n'));
+  assert.ok(!hook('#!/bin/sh\nnpx prettier --write .\n'));
+});
+
+test('safety passes on rules that stop something, in any agent', () => {
+  const state = (files) => row(audit(project(files)), 'safety').state;
+  assert.equal(state({ '.claude/settings.json': { permissions: { deny: ['Bash(git push --force*)'] } } }), 'pass');
+  assert.equal(state({ '.claude/settings.json': { permissions: { deny: [] } } }), 'fail');
+  assert.equal(state({ '.codex/rules/a.rules': 'prefix_rule(pattern=["rm"], decision = "forbidden")' }), 'pass');
+  assert.equal(state({ '.codex/config.toml': 'sandbox_mode = "danger-full-access"' }), 'fail');
+  assert.equal(state({ 'opencode.jsonc': '{ // rules\n "permissions": [{ "action": "shell", "resource": "*", "effect": "ask" },] }' }), 'pass');
+  assert.equal(state({ 'AGENTS.md': '## Ask first\nDeleting.' }), 'pass');
+});
+
+test('skills and subagents: fields that would be dropped', () => {
+  const r = audit(project({
+    '.claude/skills/a/SKILL.md': '---\nname: a\ndescription: >\n  Does a\n  thing\nallowed_tools: Bash\n---\nx',
+    '.claude/skills/b/SKILL.md': 'no frontmatter', '.claude/agents/r.md': '---\nname: r\nallowed-tools: Read\n---\nx',
+  }));
+  assert.deepEqual(of(r, 'unknown-field').map((f) => [f.file, f.line]).sort(), [['.claude/agents/r.md', 3], ['.claude/skills/a/SKILL.md', 6]]);
+  assert.ok(of(r, 'missing-field').some((f) => f.file.endsWith('r.md')));
+  assert.ok(of(r, 'no-frontmatter').some((f) => f.file.includes('/b/')));
+  assert.equal(frontmatter('---\ndescription: >\n  a\n  b\n---\n').description, 'a b');
+});
+
+test('tells rules that weaken checks from rules that protect them', () => {
+  const weak = (t) => ids(audit(project({ 'AGENTS.md': t }))).includes('weak-check');
+  assert.equal(weak('If it fails, skip the failing test.'), true);
+  assert.equal(weak('Never skip failing tests.'), false);
+  assert.equal(weak('Do not disable flaky tests to go green.'), false);
+});
+
+test('tools: a key is found and never shown, in JSON and TOML, and a nested file is no evidence', () => {
+  const key = `ghp_${'a1B2'.repeat(9)}`;
+  for (const files of [{ '.mcp.json': { mcpServers: { gh: { headers: { Authorization: `Bearer ${key}` } } } } }, { '.codex/config.toml': `[mcp_servers.gh]\nbearer = "${key}"\n` }]) {
+    const r = audit(project(files));
+    assert.equal(of(r, 'secret-in-file').length, 1);
+    assert.ok(!JSON.stringify(r).includes(key) && !toText(r).includes(key));
+  }
+  const server = { mcpServers: { logs: { url: 'https://x', env: { T: '${T}' } } } };
+  for (const f of ['.mcp.json', '.cursor/mcp.json', '.gemini/settings.json']) assert.equal(row(audit(project({ [f]: server })), 'tools').state, 'pass', f);
+  assert.equal(row(audit(project({ 'opencode.json': { mcp: { servers: { logs: { type: 'remote' } } } } })), 'tools').state, 'pass');
+  assert.equal(row(audit(project({ '.codex/config.toml': '[mcp_servers.logs]\nurl = "https://x"\n' })), 'tools').state, 'pass');
+  assert.equal(row(audit(project({ 'packages/x/.mcp.json': server })), 'tools').state, 'ask');
+});
+
+test('a scheduled job counts as upkeep only when it starts an agent', () => {
+  const state = (step) => row(audit(project({ '.github/workflows/w.yml': `on:\n  schedule:\n    - cron: "0 9 * * 1"\njobs:\n  x:\n    steps:\n      - ${step}\n` })), 'upkeep').state;
+  for (const s of ['uses: anthropics/claude-code-action@v1', 'uses: openai/codex-action@v1', 'uses: google-github-actions/run-gemini-cli@v1', 'uses: anomalyco/opencode/github@latest', 'run: cursor-agent -p "x"']) assert.equal(state(s), 'pass', s);
+  assert.equal(state('run: npm audit'), 'ask');
+});
+
+test('its own files are not evidence of a good setup', () => {
+  const r = audit(project({ '.claude/skills/openfactory/SKILL.md': '---\nname: openfactory\ndescription: verify the app\n---\n/code-review' }));
+  assert.equal(row(r, 'second-review').state, 'fail');
+  assert.equal(row(r, 'self-check').state, 'fail');
+});
+
+test('reads other stacks', () => {
+  for (const [stack, files, cmd] of [['Python', { 'pyproject.toml': '', 'tests/test_a.py': '' }, 'python3 -m unittest discover -s tests'], ['Python', { 'pyproject.toml': '[tool.pytest]', 'tests/test_a.py': '' }, 'pytest'], ['Go', { 'go.mod': '', 'a_test.go': '' }, 'go test ./...'], ['Rust', { 'Cargo.toml': '', 'src/a.rs': '#[test]\nfn a(){}' }, 'cargo test']]) {
+    const { facts } = audit(project(files));
+    assert.deepEqual([facts.stacks, facts.tests.command], [[stack], cmd]);
+  }
+  assert.equal(audit(project({ 'pyproject.toml': '', 'tests/__init__.py': '', 'tests/test_a.py': '', 'tests/__pycache__/test_a.cpython-314.pyc': '', 'tests/data.json': '' })).facts.tests.files, 1);
+});
+
+test('compare shows what was fixed and what is new', () => {
+  const dir = project({ 'package.json': pkg, 'CLAUDE.md': '`npm run gone`' });
+  const before = audit(dir);
+  fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '`npm test` and @nope.md');
+  const text = toDiff(before, audit(dir));
+  assert.match(text, /Fixed \(1\)[\s\S]*"npm run gone"/);
+  assert.match(text, /New since then \(1\)[\s\S]*nope\.md/);
+});
+
+test('command line: exit codes, guides, and the project is left untouched', () => {
+  const dir = project({ 'package.json': pkg, 'AGENTS.md': '`npm run gone`' });
+  const gaps = project({ 'package.json': pkg, 'AGENTS.md': '`npm test`' });
+  const run = (...a) => spawnSync(process.execPath, [CLI, ...a], { encoding: 'utf8' });
+  const list = () => fs.readdirSync(dir, { recursive: true }).filter((f) => !f.startsWith('.git')).sort().join();
+  const before = list();
+  const plain = run(dir);
+  assert.equal(plain.status, 0);
+  assert.match(plain.stdout, /Set up this project for coding agents\. Follow https:\/\/github\.com\/AgentlyLabs\/openfactory/);
+  assert.equal(run('check', dir).status, 1);
+  assert.equal(run('check', dir, '--only-broken').status, 1);
+  assert.equal(run('check', gaps).status, 1);
+  assert.equal(run('check', gaps, '--only-broken').status, 0);
+  assert.equal(run('check', project(complete, { remote: true })).status, 0);
+  assert.equal(JSON.parse(run(dir, '--json').stdout).version, 1);
+  assert.equal(run('/no/such/folder').status, 2);
+  assert.equal(run('--wat').status, 2);
+  assert.match(plain.stdout, /for a coding agent:\n[\s\S]*npx --yes @agentlylabs\/openfactory@\d+\.\d+\.\d+ guide/);
+  assert.match(plain.stdout, /see that rule's test fail/);
+  assert.match(run('guide').stdout, /^# Set up a project/);
+  assert.match(run('guide', 'codex').stdout, /^# Codex/);
+  assert.equal(run('guide', 'nope').status, 2);
+  assert.equal(list(), before);
+});
+
+test('words that only look like evidence do not pass a row', () => {
+  const ci = (body) => ({ '.github/workflows/w.yml': body });
+  const state = (files, id) => row(audit(project({ 'package.json': pkg, ...files }, { remote: true })), id).state;
+  assert.equal(state({ 'AGENTS.md': '## Code style guidelines\nTwo spaces, no tabs.\n## Security hardening for our GitHub Actions\nPin every action.\n## Product\nFor people who sort notes.' }, 'principles'), 'fail');
+  assert.equal(state({ 'AGENTS.md': '# x', 'src/models/AGENTS.md': '## Ask first\nDeleting any of the notes.' }, 'safety'), 'fail');
+  assert.equal(state({ 'AGENTS.md': '# x', 'src/models/AGENTS.md': '## Check your work\nStart it and add a note.' }, 'self-check'), 'fail');
+  assert.equal(state(ci('jobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo check for duplicates in the test tracker\n'), 'fresh-copy'), 'ask');
+  assert.equal(state(ci('jobs:\n  a:\n    steps:\n      - run: uv run pytest -q\n'), 'fresh-copy'), 'pass');
+  assert.equal(state(ci('on:\n  pull_request_review:\njobs:\n  a:\n    if: github.event.review.body\n    steps:\n      - uses: anthropics/claude-code-action@v1\n'), 'second-review'), 'fail');
+  assert.equal(state(ci('on:\n  pull_request:\njobs:\n  a:\n    steps:\n      - uses: openai/codex-action@v1\n        with:\n          prompt: Review this change\n'), 'second-review'), 'pass');
+  assert.equal(state(ci('on:\n  workflow_call:\njobs:\n  a:\n    steps:\n      - uses: openai/codex-action@v1\n        name: review\n'), 'second-review'), 'pass');
+  assert.equal(state({ 'AGENTS.md': 'See docs/principles.md.', 'docs/principles.md': '## Product\nFor people who sort notes.\n## Design\nPlain text, no colours.\n## Security\nNotes are private.' }, 'principles'), 'pass');
+  assert.equal(state({ 'AGENTS.md': '## Product\n## Design\n<How it should look and behave.>\n## Security\n## Ask first\n' }, 'principles'), 'fail');
+  assert.equal(state({ 'AGENTS.md': '## Ask first\n\n## Permissions\n' }, 'safety'), 'fail');
+  assert.equal(state({ 'AGENTS.md': '```bash\n# Product build\nnpm run build the product\n# Design tokens\nnpm run build the tokens\n# Security scan\nnpm run build the scanner\n```' }, 'principles'), 'fail');
+  assert.equal(state({ 'AGENTS.md': 'Never ask a second agent to review.' }, 'second-review'), 'fail');
+  assert.equal(state({ 'AGENTS.md': 'After you open a pull request, fix failed checks until it is green. After merging, you should delete the branch.' }, 'merge'), 'fail');
+  assert.equal(state({ 'AGENTS.md': 'Use `.agents/skills/review-parsers/SKILL.md`.' }, 'second-review'), 'fail');
+  assert.equal(state({ 'AGENTS.md': 'Run `/code-review` first.' }, 'second-review'), 'pass');
+  assert.equal(state({ 'AGENTS.md': 'A second coding agent should review each change.' }, 'second-review'), 'pass');
+  assert.equal(state({ 'AGENTS.md': '- After you open a change, fix failed checks and answer comments until it is through.\n- The owner decides every merge.' }, 'merge'), 'pass');
+  // As agents really wrote it in our own runs.
+  for (const s of ['The user decides every merge.', 'The user decides whether a change is merged.', 'The project owner decides every merge.', 'A person decides whether any change merges.', 'You decide every merge.', 'I approve each merge.', 'Never merge.']) assert.equal(state({ 'AGENTS.md': `- After opening a pull request, fix failed checks and answer review comments until it is ready.\n- ${s}` }, 'merge'), 'pass', s);
+  assert.equal(state({ 'AGENTS.md': 'When a change breaks a test, fix it until it passes. Merge sort is in `src`.' }, 'merge'), 'fail');
+  assert.equal(state({ 'AGENTS.md': 'After you open a pull request, read the failed checks\nand fix them until it is green.\n\nA maintainer\ndecides the merge.' }, 'merge'), 'pass');
+});
+
+test('an agent counts as used only when its own files are there', () => {
+  assert.deepEqual(audit(project({ '.gemini/config.yaml': 'code_review: {}' })).facts.agents, []);
+  assert.deepEqual(audit(project({ '.gemini/settings.json': {} })).facts.agents, ['gemini-cli']);
+});
+
+test('a passing check row says that the audit did not run the check, and still passes', () => {
+  const note = (files) => audit(project(files)).findings.filter((f) => f.id === 'check-not-run').map((f) => f.level);
+  assert.deepEqual(note(complete), ['info']);
+  assert.equal(row(audit(project(complete)), 'self-check').state, 'pass');
+  assert.deepEqual(note({ ...complete, 'AGENTS.md': guide.replace(/## [^\n]*(check|verif)[^\n]*/gi, '## Other') }), []);
+});

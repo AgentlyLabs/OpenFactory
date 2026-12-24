@@ -1,0 +1,17 @@
+# Tests the project against the OpenFactory standard, so the setup stays true.
+name: OpenFactory
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  standard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npx --yes @agentlylabs/openfactory@1.0.0 check

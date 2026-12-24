@@ -1,0 +1,41 @@
+# Grok Build (with Cursor)
+
+How Grok Build does what [the standard](../STANDARD.md) asks. Cursor's docs now lead here, and the product still reads
+`.cursor/`. Checked against https://docs.grok.com/build on 2026-12-24.
+
+| The standard asks for | In Grok Build |
+|---|---|
+| Instructions | `AGENTS.md`. The terminal reads `CLAUDE.md` too. |
+| Rules for one part of the code | `.cursor/rules/<topic>.mdc` with `globs`, or an `AGENTS.md` in that folder. The app ignores a plain `.md` in `.cursor/rules/`. |
+| Repeatable jobs | `.agents/skills/` or `.cursor/skills/` in the app, `.grok/skills/` in the terminal |
+| Safe actions run, risky ones stop | `.cursor/permissions.json` lists what runs without a click. Hooks in `.cursor/hooks.json` can refuse. The terminal's default mode works only from the person's own `~/.grok/config.toml`. |
+| The team's tools | `.cursor/mcp.json`. The terminal reads it too. |
+| A second agent reviews | Bugbot, switched on per repo in the dashboard. Its rules go in `.cursor/BUGBOT.md`. |
+| Upkeep on a schedule | Automations, at https://cursor.com/automations. They don't show in the repo. |
+| Work with the laptop closed | Cloud agents, set up in `.cursor/environment.json` |
+
+## What the audit reads
+
+```json
+{
+  "id": "grok-build",
+  "name": "Grok Build",
+  "command": "cursor-agent",
+  "docs": "https://docs.grok.com/build/",
+  "uses": ["(^|/)\\.(cursor|grok)/", "^\\.cursorrules$"],
+  "instructions": ["AGENTS.md"],
+  "alsoReads": ["CLAUDE.md"],
+  "sharesAgentsMd": "native",
+  "rules": "(^|/)\\.cursor/rules/.+\\.mdc$",
+  "skills": "(^|/)\\.(agents|cursor|grok)/skills/[^/]+/SKILL\\.md$",
+  "stops": [
+    { "file": "(^|/)\\.cursor/permissions\\.json$", "text": "terminalAllowlist|autoRun" },
+    { "file": "(^|/)\\.cursor/hooks\\.json$", "text": "beforeShellExecution|preToolUse|beforeMCPExecution" }
+  ],
+  "hooks": "(^|/)\\.cursor/hooks\\.json$",
+  "tools": [{ "file": "(^|/)\\.cursor/mcp\\.json$", "key": "mcpServers" }, { "file": "(^|/)\\.grok/config\\.toml$", "key": "mcp_servers" }],
+  "ci": "\\bcursor-agent\\b|cursor\\.com/install|\\bgrok\\s+-p\\b",
+  "review": "bugbot run|cursor review",
+  "reviewRules": [".cursor/BUGBOT.md"]
+}
+```

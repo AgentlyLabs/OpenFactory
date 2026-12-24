@@ -1,0 +1,15 @@
+name: The audit got something wrong
+description: It reported a problem that isn't one, or passed a row it shouldn't.
+body:
+  - type: textarea
+    attributes:
+      label: What it printed
+      description: The line from the report. Take out anything private first.
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: What is true
+      description: The text or file it read, and why the verdict is wrong.
+    validations: { required: true }
+  - type: input
+    attributes: { label: Version, description: From openfactory --version }

@@ -1,0 +1,9 @@
+name: An agent's facts are out of date, or an agent is missing
+description: Something in agents/ no longer matches that agent's docs.
+body:
+  - type: input
+    attributes: { label: Agent and its version }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What is different, description: With a link to the agent's own docs. }
+    validations: { required: true }

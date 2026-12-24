@@ -1,0 +1,6 @@
+{
+  "answers": {
+    "upkeep": { "skip": "New and small. The facts in agents/ go out of date first, and an issue or a release starts that check", "on": "2026-12-24" },
+    "tools": { "skip": "Nothing runs on a server, so there are no errors or data to see. Issues are on GitHub", "on": "2026-12-24" }
+  }
+}
