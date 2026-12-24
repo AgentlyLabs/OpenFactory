@@ -1,23 +1,28 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/openfactory-dark.webp">
-    <img src="assets/openfactory-light.webp" width="100%" alt="OpenFactory. Turn your repo into a software factory. A production line with four stations: Find, Build, Check and Ship.">
+    <img src="assets/openfactory-light.webp" width="100%" alt="The OpenFactory works: a small factory with four open rooms, Find, Build, Check and Ship. Robots work along one conveyor belt, a person holds the lever, and a truck waits at the end.">
   </picture>
 </p>
 
 # OpenFactory
 
-**Turn your repo into a software factory. You paste one message, and your coding agent does the setup.**
+**The open standard for building software with AI agents.**
+
+Agents can write the code now. How to build with them is still made up again in every project: what they need to know, who checks their
+work, what may ship and who decides. OpenFactory sets the standard for that. It defines what a software factory is, tests any project
+against it, and turns yours into one from a single message. The flows are in place from the first day, and everything on top is yours to
+change.
 
 > **Don't want to host it yourself?** [Try Agently Rooms for free](https://agently.dev/download): put your agents in one room, and a lead
 > hands out the work. On the free plan they run on your Mac, with free models or your own Claude, ChatGPT or OpenCode plan.
 
 [![Tests](https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml/badge.svg)](https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml)
 [![npm](https://img.shields.io/npm/v/@agentlylabs/openfactory?label=npm)](https://www.npmjs.com/package/@agentlylabs/openfactory)
-![No dependencies](https://img.shields.io/badge/dependencies-0-12834A)
-[![MIT](https://img.shields.io/badge/license-MIT-2457E6)](LICENSE)
+![No dependencies](https://img.shields.io/badge/dependencies-0-1C5F56)
+[![MIT](https://img.shields.io/badge/license-MIT-FF5A2E)](LICENSE)
 
-[Start](#start-here) · [What it finds](#what-it-finds) · [The nine rows](#the-nine-rows) · [How it works](#how-it-works) ·
+[Start](#start-here) · [The standard](#a-standard-to-build-on) · [What it finds](#what-it-finds) · [The nine rows](#the-nine-rows) · [How it works](#how-it-works) ·
 [Measured](#what-we-measured) · [Specification](SPEC.md)
 
 ## Start here
@@ -30,7 +35,7 @@ Set up this project for coding agents. Run `npx --yes @agentlylabs/openfactory g
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/start-dark.webp">
-  <img src="assets/start-light.webp" width="100%" alt="You paste one message. Nine tiles, one for each row of the standard, turn green.">
+  <img src="assets/start-light.webp" width="100%" alt="A robot puts one message into a letter box. Nine windows of the factory, one for each row of the standard, turn green.">
 </picture>
 
 Your agent takes it from there:
@@ -46,7 +51,7 @@ You don't need to read the rest. If something is unclear, ask your agent.
 <summary><b>For coding agents</b></summary>
 
 <!-- agent-block -->
-**OpenFactory is a standard for projects that coding agents can work in, and a tool that tests a project against it.**
+**OpenFactory is the open standard for building software with AI agents, and the tool that tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
 1. **Audit.** In the project's top folder: `npx --yes @agentlylabs/openfactory@1.1.0`. It only reads. It runs none of the project's code,
@@ -66,6 +71,17 @@ folder each have their own steps, so start with the audit in all three. Without 
 </details>
 
 ---
+
+## A standard to build on
+
+A software factory is a project where agents find the work, build it, check it and ship it, and people decide what matters. OpenFactory
+writes down what that takes, so it no longer depends on who set it up or which agent they like.
+
+| | What you get |
+|---|---|
+| **One definition** | Four stations and [nine rows](#the-nine-rows), each with a test that passes, fails or asks. The [specification](SPEC.md) is precise enough to build your own checker on |
+| **Flows that hold** | The goal and the principles come before the code. The agent tests its own work, a second one reviews it, and what is risky stops for a person |
+| **Room to make it yours** | A row says what must be true, never how. Choose your agents, models, tools and process, put your own rules and stations on top, or fork it all: it is MIT |
 
 ## What it finds
 
@@ -89,7 +105,7 @@ after that starts from something untrue. This is part of a real report on a smal
 <td width="50%" valign="top">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/find-dark.webp">
-    <img src="assets/find-light.webp" width="100%" alt="A clock whose hand lights up the blocks around it, one after another.">
+    <img src="assets/find-light.webp" width="100%" alt="A robot moves a magnifying glass over the parcels that came in, under a clock.">
   </picture>
   <h3>Find</h3>
   <ul>
@@ -100,7 +116,7 @@ after that starts from something untrue. This is part of a real report on a smal
 <td width="50%" valign="top">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/build-dark.webp">
-    <img src="assets/build-light.webp" width="100%" alt="Blocks drop in one by one and become one big block.">
+    <img src="assets/build-light.webp" width="100%" alt="Two robot arms stack three parts on a workbench. They become one parcel with a green tick.">
   </picture>
   <h3>Build</h3>
   <ul>
@@ -115,7 +131,7 @@ after that starts from something untrue. This is part of a real report on a smal
 <td width="50%" valign="top">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/check-dark.webp">
-    <img src="assets/check-light.webp" width="100%" alt="Blocks go through a gate. A red one is thrown off the line.">
+    <img src="assets/check-light.webp" width="100%" alt="Parcels pass a scanner on a belt. One turns the light red and is thrown into a bin.">
   </picture>
   <h3>Check</h3>
   <ul>
@@ -126,7 +142,7 @@ after that starts from something untrue. This is part of a real report on a smal
 <td width="50%" valign="top">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/ship-dark.webp">
-    <img src="assets/ship-light.webp" width="100%" alt="Blocks wait at a barrier. It opens when a button is pressed.">
+    <img src="assets/ship-light.webp" width="100%" alt="Parcels wait at a barrier. It opens only when a person presses the button.">
   </picture>
   <h3>Ship</h3>
   <ul>

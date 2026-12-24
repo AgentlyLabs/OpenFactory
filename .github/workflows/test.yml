@@ -10,7 +10,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Every pull request and so every release runs on all three. GitHub often has no Mac free and cancels the job, which
+        # would turn the badge of main red without a failed test, so a push to main runs on the other two.
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
         node: [18, 22]
     runs-on: ${{ matrix.os }}
     steps:

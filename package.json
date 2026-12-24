@@ -1,7 +1,7 @@
 {
   "name": "@agentlylabs/openfactory",
   "version": "1.1.0",
-  "description": "Turn your repo into a software factory. A standard for projects that any coding agent can build in, and the tool that tests yours against it.",
+  "description": "The open standard for building software with AI agents. It defines what a software factory is, tests your project against it and sets yours up, and everything on top is yours to change.",
   "type": "module",
   "license": "MIT",
   "author": "Agently (https://agently.dev)",
