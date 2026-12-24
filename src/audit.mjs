@@ -434,9 +434,9 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date() } 
   if (has(ANSWERS_FILE)) {
     answers = parse(ANSWERS_FILE, 'instructions', 'OpenFactory')?.answers ?? {};
     for (const [id, a] of Object.entries(answers)) {
-      const text = a?.yes ?? a?.skip;
+      const text = a && 'yes' in Object(a) && 'skip' in Object(a) ? null : a?.yes ?? a?.skip;
       if (!evidence[id]) add('instructions', 'problem', 'bad-answer', `Answers for "${id}", which isn't a row of the standard.`, { file: ANSWERS_FILE });
-      else if (typeof text !== 'string' || text.trim().length < 10) { add(id, 'problem', 'bad-answer', 'The answer needs a "yes" with where it is, or a "skip" with the reason.', { file: ANSWERS_FILE }); delete answers[id]; }
+      else if (typeof text !== 'string' || text.trim().length < 10) { add(id, 'problem', 'bad-answer', 'The answer needs either a "yes" with where it is, or a "skip" with the reason, of 10 characters or more.', { file: ANSWERS_FILE }); delete answers[id]; }
       else if (!/^\d{4}-\d\d-\d\d$/.test(a.on ?? '') || !(age(a.on) >= -1)) { add(id, 'problem', 'bad-answer', 'The answer needs "on", the day someone last checked it, like "2026-12-24".', { file: ANSWERS_FILE }); delete answers[id]; }
       else if (age(a.on) > ANSWER_DAYS) { add(id, 'ask', 'old-answer', `The answer is from ${a.on}. After ${ANSWER_DAYS} days someone has to look again and put the new day in "on".`, { file: ANSWERS_FILE }); delete answers[id]; }
     }

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/AgentlyLabs/openfactory/main/schemas/answers.schema.json",
+  "title": "OpenFactory answers (.openfactory.json)",
+  "description": "What the team says about rows that the repository can't show. SPEC.md, section 5.",
+  "type": "object",
+  "required": [
+    "answers"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "answers": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "upkeep",
+          "tools",
+          "principles",
+          "instructions",
+          "safety",
+          "fresh-copy",
+          "self-check",
+          "second-review",
+          "merge"
+        ]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "on"
+        ],
+        "properties": {
+          "yes": {
+            "type": "string",
+            "pattern": "^\\s*\\S[\\s\\S]{8,}\\S\\s*$",
+            "description": "Where the thing really is. At least 10 characters."
+          },
+          "skip": {
+            "type": "string",
+            "pattern": "^\\s*\\S[\\s\\S]{8,}\\S\\s*$",
+            "description": "Why it isn't worth having here. At least 10 characters."
+          },
+          "on": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+            "description": "The day someone last looked. It counts for 180 days."
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "yes"
+            ]
+          },
+          {
+            "required": [
+              "skip"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

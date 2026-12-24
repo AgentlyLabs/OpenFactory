@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/AgentlyLabs/openfactory/main/schemas/report.schema.json",
+  "title": "OpenFactory report (openfactory --json)",
+  "description": "SPEC.md, section 6.",
+  "type": "object",
+  "required": [
+    "version",
+    "tool",
+    "root",
+    "facts",
+    "rows",
+    "findings",
+    "met",
+    "onWord",
+    "meets"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The version of the specification."
+    },
+    "tool": {
+      "type": "string",
+      "description": "The version of the checker."
+    },
+    "root": {
+      "type": "string",
+      "description": "The folder that was read."
+    },
+    "facts": {
+      "type": "object",
+      "required": [
+        "stacks",
+        "packageManager",
+        "agents",
+        "instructions",
+        "start",
+        "principles",
+        "tools",
+        "ci",
+        "tests"
+      ],
+      "properties": {
+        "stacks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "packageManager": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "instructions": {
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "rules": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "skills": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "commands": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "subagents": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "start": {
+          "enum": [
+            "setup",
+            "code",
+            "empty"
+          ],
+          "description": "The starting point: an agent setup, code without one, or an empty folder."
+        },
+        "principles": {
+          "type": "array"
+        },
+        "tools": {
+          "type": "array"
+        },
+        "ci": {
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "runsTests": {
+              "type": "boolean"
+            }
+          }
+        },
+        "tests": {
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "command": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "rows": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "required": [
+          "station",
+          "id",
+          "title",
+          "state",
+          "evidence"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "station": {
+            "enum": [
+              "find",
+              "build",
+              "check",
+              "ship"
+            ]
+          },
+          "id": {
+            "enum": [
+              "upkeep",
+              "tools",
+              "principles",
+              "instructions",
+              "safety",
+              "fresh-copy",
+              "self-check",
+              "second-review",
+              "merge"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "pass",
+              "fail",
+              "ask",
+              "skip"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "what"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "what": {
+                  "type": "string"
+                },
+                "file": {
+                  "type": "string",
+                  "description": "Path from the project's top folder."
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "said": {
+            "type": "string",
+            "description": "The team's answer, when the verdict rests on it."
+          },
+          "on": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\d$",
+            "description": "The day of that answer."
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "row",
+          "level",
+          "id",
+          "message"
+        ],
+        "properties": {
+          "row": {
+            "enum": [
+              "upkeep",
+              "tools",
+              "principles",
+              "instructions",
+              "safety",
+              "fresh-copy",
+              "self-check",
+              "second-review",
+              "merge"
+            ]
+          },
+          "level": {
+            "enum": [
+              "problem",
+              "missing",
+              "ask",
+              "warn",
+              "info"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z-]*$"
+          },
+          "message": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string",
+            "description": "Path from the project's top folder."
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "met": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "onWord": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "meets": {
+      "type": "boolean"
+    }
+  }
+}

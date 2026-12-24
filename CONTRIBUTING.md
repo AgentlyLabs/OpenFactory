@@ -13,3 +13,10 @@ in a new session, and says so in the pull request.
 
 ## Change the standard
 Open an issue first. A row needs a test a script can run, and must hold for every agent.
+
+## The check asks for `upkeep` or `tools`
+The answers in `.openfactory.json` are older than 180 days. Look whether they still hold, then change the text or the day.
+
+## Change a page or a picture
+Examples in [docs/rows.md](docs/rows.md) and [docs/example.md](docs/example.md) are run by the tests, so change them like code. The diagrams come from one file:
+change `docs/diagrams/build.mjs`, then run `node docs/diagrams/build.mjs`.

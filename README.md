@@ -9,6 +9,14 @@
 
 **Turn your repo into a software factory. You paste one message, and your coding agent does the setup.**
 
+[![Tests](https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml/badge.svg)](https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml)
+[![npm](https://img.shields.io/npm/v/@agentlylabs/openfactory?label=npm)](https://www.npmjs.com/package/@agentlylabs/openfactory)
+![No dependencies](https://img.shields.io/badge/dependencies-0-12834A)
+[![MIT](https://img.shields.io/badge/license-MIT-2457E6)](LICENSE)
+
+[Start](#start-here) · [What it finds](#what-it-finds) · [The nine rows](#the-nine-rows) · [How it works](#how-it-works) ·
+[Measured](#what-we-measured) · [Specification](SPEC.md)
+
 ## Start here
 
 Open your project in the coding agent you already use and paste this:
@@ -52,34 +60,40 @@ folder each have their own steps, so start with the audit in all three. Without 
 
 </details>
 
-**What we measured,** on one small app ([all numbers](#does-later-work-go-through-the-factory)):
+---
 
-- **Claude Code:** later work went through the factory as far as we could test it. Every change was tried in the app and reviewed by a second
-  agent. It took almost four times as long.
-- **Codex:** only partly. It ran the project's check, but no second agent reviewed its work and it wrote no test for a new feature. A check that
-  starts a server needs your permission to use the network.
-- What was asked worked about as often without the setup. Pull requests, CI and merging are untested.
-- **The setup itself, with the published version** (one small project each, 24 December 2026): Claude Code went from 0 to 8 of 9 rows and left the
-  ninth, its settings file, to the person. Codex went from 0 to 9 of 9, but skipped breaking the rules to prove its check, and said so.
+## What it finds
 
-## What you get
+A setup for agents rots without a sound. A script gets renamed, a hook loses its file, a rule lands where the agent never looks, and every session
+after that starts from something untrue. This is part of a real report on a small sample project, whose setup looked fine:
 
-A project where an agent can do a job from start to finish. [The standard](STANDARD.md) is one page with nine rows, each with a
-test that passes, fails or asks you:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/report-dark.svg">
+  <img src="docs/diagrams/report-light.svg" width="100%" alt="Part of a real report. Before: 0 of 9 rows pass, with a dead lint command, an agent that never sees AGENTS.md, a hook without its script and an instruction to skip failing tests. After the setup: 8 of 9 rows pass, 3 of them on the team’s word.">
+</picture>
 
-| Station | Your project has |
-|---|---|
-| **Find** | Upkeep that runs on a schedule and finds its own work |
-| | Agents that see what your team sees: errors, data, chat |
-| **Build** | Product, design and security principles in the repo |
-| | Instructions that are true, and give goals |
-| | Safe actions that run without a click, and risky ones that stop |
-| | A fresh copy that installs and passes, so work can run with your laptop closed |
-| **Check** | A way for the agent to test its own work from end to end |
-| | A second agent that reviews every change |
-| **Ship** | An agent that follows a change to the end, and people's rules that decide the merge |
+**Its most important rule stood in a file that Claude Code never read.** The three on the team's word are rows it chose to skip, with a reason.
+[See every setup file before and after](docs/example.md).
 
-## Start from where you are
+## The nine rows
+
+[The standard](STANDARD.md) is one page. Each row has a test that passes, fails or asks you:
+
+| Station | Row | Your project has |
+|---|---|---|
+| **Find** | [`upkeep`](docs/rows.md#upkeep) | Upkeep that runs on a schedule and finds its own work |
+| | [`tools`](docs/rows.md#tools) | Agents that see what your team sees: errors, data, chat |
+| **Build** | [`principles`](docs/rows.md#principles) | Product, design and security principles in the repo |
+| | [`instructions`](docs/rows.md#instructions) | Instructions that are true, and give goals |
+| | [`safety`](docs/rows.md#safety) | Safe actions that run without a click, and risky ones that stop |
+| | [`fresh-copy`](docs/rows.md#fresh-copy) | A fresh copy that installs and passes, so work can run with your laptop closed |
+| **Check** | [`self-check`](docs/rows.md#self-check) | A way for the agent to test its own work from end to end |
+| | [`second-review`](docs/rows.md#second-review) | A second agent that reviews every change |
+| **Ship** | [`merge`](docs/rows.md#merge) | An agent that follows a change to the end, and people's rules that decide the merge |
+
+[Every row with an example that fails and one that passes](docs/rows.md) · [The exact rules](SPEC.md)
+
+It starts from where you are:
 
 | You have | It |
 |---|---|
@@ -87,30 +101,81 @@ test that passes, fails or asks you:
 | **Code, but no setup** | Proposes a first setup that fits the project's size, with commands it is told to run first |
 | **An empty folder** | Asks what you're building, then writes the smallest starter that runs, with one real test |
 
+## How it works
+
+**Facts come from a program. Judgment comes from your agent.** The program is small, has no dependencies and only reads:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/how-it-works-dark.svg">
+  <img src="docs/diagrams/how-it-works-light.svg" width="100%" alt="The audit lists the files of your project with git, reads them as text, judges nine rows and reports. It runs none of your code, sends nothing and writes nothing.">
+</picture>
+
+What a repo can't show, such as a schedule in someone's account, it asks. Your answer counts, and it is never mixed up with proof:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/verdicts-dark.svg">
+  <img src="docs/diagrams/verdicts-light.svg" width="100%" alt="How a row gets its verdict. Broken: fail, and no answer hides it. Proved: pass. Answered by the team in the last 180 days: pass or skip, counted apart. Otherwise fail or ask.">
+</picture>
+
+Your agent does the rest, in this order:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/setup-dark.svg">
+  <img src="docs/diagrams/setup-light.svg" width="100%" alt="You paste one message. Your agent runs the audit, tries your app in a copy, shows the result with every file it wants to change, and waits. After your yes it builds, breaks each rule in a copy to see the check fail, audits again and reports.">
+</picture>
+
+**The step that matters most is the breaking.** A check that always passes looks exactly like one that works. So the agent gets a rule wrong on purpose, in a
+copy, and looks whether the check goes red. [The design in detail](docs/how-it-works.md).
+
+## What we measured
+
+Each agent first set up a small web app. Then 12 fresh sessions per agent worked on that agent's app, half of them without the instructions and without the
+check command the setup had written:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/results-dark.svg">
+  <img src="docs/diagrams/results-light.svg" width="100%" alt="With the setup, Claude Code ran the app in 6 of 6 sessions and had a second review in 6 of 6; without it 4 and 0. Codex ran the app in 5 of 6 and had no second review; without it 0 and 0. What was asked worked in 6 and 6 for Claude Code, 4 and 5 for Codex.">
+</picture>
+
+- **It changes how agents work.** Claude Code tried every change in the app and had a second agent review it. Codex ran the app in 5 of 6 sessions, always through
+  the one check command, and never tried a feature it had just built. Without that command it ran the app in none.
+- **It doesn't make them right more often, as far as this shows.** What was asked worked about as often without it.
+- **It costs time.** Claude Code took almost four times as long.
+- **Codex follows it only partly:** no second agent reviewed its work, and in our last round it skipped the proof that the check works in
+  all 6 setups.
+
+Pull requests, CI and merging are untested. [All the numbers, and what went wrong](docs/measurements.md).
+
 ## Only want the check?
 
 ```bash
 npx @agentlylabs/openfactory
 ```
 
-The check changes nothing. Every pass shows the file behind it, or says that it is your word, so you can judge the evidence yourself.
-In a terminal, a check that fails then offers to open your agent; press Enter to stop.
+It changes nothing. Every pass shows the file behind it, or says that it is your word, so you can judge the evidence yourself.
+In a terminal, `openfactory` then offers to open your agent when a row fails; press Enter to stop.
 
-## Keep it true
+| Command | Does |
+|---|---|
+| `openfactory` | The report |
+| `openfactory check` | The same, and exit code 1 when a row fails or asks. For CI |
+| `openfactory check --only-broken` | Exit code 1 only for what is broken, not for what is missing |
+| `openfactory --json` | The report for programs ([schema](schemas/report.schema.json)) |
+| `openfactory --compare <file>` | What changed since an earlier `--json` |
+
+### Keep it true
 
 A setup goes out of date as the code changes. Copy [this workflow](templates/openfactory.yml) into `.github/workflows/`, and CI
-runs `openfactory check` on every pull request and every push to `main`. Its badge is green only when the check is:
+runs the check on every pull request and every push to `main`. Its badge is green only when the check is:
 
 ```markdown
 [![OpenFactory](https://github.com/OWNER/REPO/actions/workflows/openfactory.yml/badge.svg)](https://github.com/AgentlyLabs/openfactory)
 ```
 
-Not there yet? `openfactory check --only-broken` fails only on what is broken, not on what is missing.
-
 ## Which agents
 
 The standard names no agent and no model. [One file per agent](agents/) says how that agent does each row, from its own docs, and
-the audit reads the same file.
+the audit reads the same file. So a new agent is a new file, and hardly ever new code.
 
 <!-- agents -->
 | Agent | Tried on all three starting points |
@@ -122,59 +187,20 @@ the audit reads the same file.
 | [OpenCode](agents/opencode.md) | Not yet |
 <!-- /agents -->
 
-"Yes" means an existing setup, code without one and an empty folder, each on a small sample project, with scripted answers that
-said yes to the proposal. In the last round on this version, 24 December 2026:
-
-| | Setups | Finished | Broke each rule in the program and saw the check fail |
-|---|---|---|---|
-| Claude Code, on Sonnet 5.6 | 3 | 2, and 1 waited for a click | 3 |
-| Codex, on `gpt-6-luna` | 6 | 6 | **0** |
-
-"Finished" means the agreed files are there and the tests pass. A GitHub repo was still open, and in Codex's empty folders
-so was `git init`.
-
-### Does later work go through the factory?
-
-With Claude Code it did in this test. **With Codex only partly.** Each set up an empty folder with a small web app. Then 24 fresh sessions got
-one sentence each: a feature, a planted bug or an Excel download. Half of them worked on the same app without the instructions and without
-the check the setup wrote. Claude Code's still had its unit tests then, Codex's had no tests.
-
-| Out of 6 sessions each | Claude Code with | without | Codex with | without |
-|---|---|---|---|---|
-| Ran the app, with the check command or by hand | 6 | 4 | 5 | 0 |
-| A second agent reviewed the change | 6 | 0 | **0** | 0 |
-| Added a test for a new feature (of 4) | 4 | 4 | **0** | 0 |
-| What was asked works | 6 | 6 | **4** | 5 |
-| Time for all six | 571 s | 150 s | 261 s | 253 s |
-
-- **Claude Code:** the setup added the review, and a test command that starts the app. It took almost four times as long, and all 12
-  results worked, with the setup and without.
-- **Codex:** it runs the one check command, and that is what the setup changed. It never tried a feature it had just built. Nobody reviewed its
-  work, and it didn't say so: its setup had left out the line that asks for that.
-- **4 against 5 is within chance.** Each side delivered one Excel file that doesn't open. With the setup the check stayed green on it. The
-  other miss changed nothing and said so.
-- **Planted faults:** both projects' checks caught both, but Codex's first check missed one, until we asked again for the proof. With that
-  fault in, its check prints the error and then hangs. Its app also has a wrong date late in the evening, and its check doesn't see it.
-- This is one small app and two sessions per case. Pull requests, CI and merging are not tested.
-
-### What to know
-
-- **Claude Code** needs your click before it changes `.claude/settings.json`. Without it, that one file stays as it was, and you get the
-  text to put there yourself.
-- **Codex skips the proof.** In projects that had code already, its check was still only the old tests: 4 of 4. Ask for one command that starts
-  the program and for each rule broken once in a temporary copy, and look for the failing output. Asking once was often not enough.
-- **Codex's sandbox** lets no program open a port while network access is off, which is the default. A check that starts a server fails there
-  until you allow that command. Our tests ran with network access on.
-- **Codex can leave a file out of its proposal,** and in one earlier run it wrote before it had proposed anything. Say yes only to a list of
-  files you have seen. In an empty folder it may leave `git init` to you.
-- **Codex can stop halfway,** in one earlier run even with a file deleted for a while. Ask it to run the audit again and go on: the audit names
-  a committed setup file that is gone. Start with everything committed, so Git still has it.
-- **A second "yes" after the setup** can be taken as the go for the first job the agent proposed, and that one changes your code. Both have done
-  that once.
-- "Not yet" means there is a guide from that agent's docs, and nobody has tried it.
+"Yes" means an existing setup, code without one and an empty folder, each on a small sample project with scripted answers.
+"Not yet" means there is a guide from that agent's docs, and nobody has tried it. [What to know about each](docs/measurements.md#what-to-know-about-each-agent)
+before you start, above all with Codex.
 
 Yours isn't here? The steps still work with any agent that reads files and runs commands, and
 [adding one](CONTRIBUTING.md#add-an-agent) takes one file.
+
+## How it compares
+
+| | What it is for | Together with this |
+|---|---|---|
+| [AGENTS.md](https://agents.md) | One file with instructions that many agents read | OpenFactory tests whether the scripts, files and settings it names exist, and whether your agents read it |
+| [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec), by Warp | Describes a factory as code: its agents, machines, workflows and scoring | It says who does the work. This one gets the project ready for them. Not related to us, in spite of the names |
+| Linters and tests | Whether the code is right | Whether the instructions tell an agent how to run them, and don't tell it to skip them |
 
 ## Safe to run
 
@@ -187,6 +213,8 @@ Yours isn't here? The steps still work with any agent that reads files and runs 
 - A committed setup file that disappears fails the audit, and so does a committed permission rule of Claude Code or Codex, until you
   commit that as meant.
 
+[What holds each promise, and the test behind it](docs/how-it-works.md#why-it-is-safe-to-run).
+
 ## Good to know
 
 - Other projects are called OpenFactory too. This one is `AgentlyLabs/openfactory` on GitHub and `@agentlylabs/openfactory` on npm. Codex
@@ -195,7 +223,8 @@ Yours isn't here? The steps still work with any agent that reads files and runs 
 - You need Node 18 or newer. Without it, the agent does the same tests by reading.
 - The audit can't see what lives in an account, like schedules. It asks, and you can
   [answer in a file](STANDARD.md#answering-for-what-the-repo-cant-show). The report marks that as your word, and it expires.
-- It finds evidence by names, headings and wording, so it can be wrong both ways. [Tell us](https://github.com/AgentlyLabs/openfactory/issues)
+- It finds evidence by names, headings and **English** wording, so it can be wrong both ways. Instructions in another language or in unusual words can fail a row
+  that is really there: use the headings it names, or answer the row. [Tell us](https://github.com/AgentlyLabs/openfactory/issues)
   when it is.
 - A row you skip with a reason counts as passed, and the report says so.
 - A pass means the setup is there and nothing found in it is broken. It doesn't mean your tests are good, or that
@@ -208,7 +237,6 @@ Yours isn't here? The steps still work with any agent that reads files and runs 
 The ideas are [Boris Cherny's](https://x.com/bcherny/status/2135821781680509089), from his tips on building with Claude Code. The
 translation to any agent and any model is ours, and it is unofficial: neither he nor Anthropic wrote, reviewed or endorsed it.
 
-OpenFactory is not part of Warp's [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec), which describes the agents,
-machines and workflows of a factory. This one gets the project ready for them.
+Found something wrong, or have an agent to add? [CONTRIBUTING.md](CONTRIBUTING.md) is short. False alarms are the most useful thing you can send.
 
 MIT licensed. Made by [Agently](https://agently.dev).

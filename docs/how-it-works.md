@@ -1,0 +1,93 @@
+# How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/how-it-works-dark.svg">
+  <img src="diagrams/how-it-works-light.svg" width="100%" alt="The audit lists the files of your project with git, reads them as text, judges nine rows and reports. It never runs your code, never uses the network and never writes.">
+</picture>
+
+OpenFactory has two parts, and it matters which one does what:
+
+| | The audit | The setup |
+|---|---|---|
+| **Who does it** | A small program, `openfactory` | Your own coding agent, following [the steps](../steps/setup.md) |
+| **What it can know** | What stands in files: a command exists, a setting is ignored, a rule is gone | Whether it is any good: it runs the app, breaks a rule, asks you |
+| **May it change things** | Never | Told to, only after your yes, and only the files it named |
+| **Same input, same result** | Yes, on the same day and git state | No, it is an agent |
+
+Keeping them apart is the main decision here. Facts come from a program that can be tested. Judgment comes from an agent that has to show what it saw.
+
+## The audit
+
+1. **List.** `git ls-files` gives the files, so ignored and generated ones are left out. A link that leads out of the project is never followed, and is named when it is a setup file.
+2. **Read.** Files are read as text, up to 2 MB each. Known forms of keys are hidden before anything is printed.
+3. **Judge.** Nine rows turn what was read into findings. Each has a level, a stable `id` and the file and line where there is one.
+4. **Report.** Text for people and agents, JSON for programs, an exit code for CI.
+
+### What each agent reads is data
+
+Agents differ: one reads `CLAUDE.md`, another `AGENTS.md`; one ignores a setting that another needs. All of that lives in
+[one file per agent](../agents/) with a JSON block that the audit loads. **A new agent is a new file, and hardly ever new code.** So the rows stay the same for every
+agent, and nobody has to read the program to correct a fact.
+
+### What a verdict means
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/verdicts-dark.svg">
+  <img src="diagrams/verdicts-light.svg" width="100%" alt="How a row gets its verdict: broken things fail and no answer hides them; proved things pass; answered things pass or skip on the team's word; the rest fails or asks.">
+</picture>
+
+Some of a good setup doesn't live in the repo, such as a schedule in someone's account. The audit could ignore that or believe everything. Instead it asks,
+writes down what was said and when, and **counts it apart**: "8 of 9 rows pass, 3 of them on the team's word". After 180 days the answer no longer counts.
+
+### Why false alarms come first
+
+One untrue warning costs more trust than ten true ones earn. So the audit calls something **broken** only when it read the broken thing, and only warns when it isn't sure. Something it can't find
+counts as **missing** and fails the row, also when it is there in unusual words or in another language than English: use the headings it looks for, or answer the row. Each false alarm we find becomes a
+test with the smallest project that shows it. When a reader is wrong a second time, we change how it reads and add no exception.
+
+## The setup
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/setup-dark.svg">
+  <img src="diagrams/setup-light.svg" width="100%" alt="You paste one message. Your agent audits, proposes and waits. After your yes it builds, breaks each rule in a copy to see the check fail, audits again and reports.">
+</picture>
+
+**The step that matters most is the breaking.** A check that always passes looks exactly like a check that works. So the agent copies the project, changes one line of the
+*program* so that it gets a rule wrong, and looks whether the check goes red. If it stays green, no test holds that rule.
+
+These are instructions to an agent, and agents don't always follow them. [What we measured](measurements.md) says where they didn't.
+
+## Why it is safe to run
+
+You run this because of a link, on a project you care about. What holds each promise:
+
+| Promise | How | Test |
+|---|---|---|
+| Runs none of your code | It starts one program, `git`, found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
+| Sends nothing | There is no network code in the source | `the package runs nothing on install and depends on nothing` |
+| Writes nothing | There is no code that writes, renames or deletes | `the package runs nothing on install and depends on nothing` |
+| Stays in the folder | Every path is resolved before it is read | `nothing outside the project is read, and nothing endless` |
+| Shows no keys it recognises | Values are hidden in every output, JSON too | `a key is never printed, wherever it stands` |
+| Can't trick your terminal | Control codes are taken out | `no terminal codes reach the screen` |
+| Brings nothing along | No dependencies, no install scripts | `the package runs nothing on install and depends on nothing` |
+
+In a terminal, an audit that fails also offers to open your coding agent. That happens only when you pick one.
+
+One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a project you don't trust, run it from another folder and add the path.
+
+## The source
+
+Under 1,000 lines of plain JavaScript, with no build step.
+
+| File | Holds |
+|---|---|
+| [`src/cli.mjs`](../src/cli.mjs) | The commands and exit codes |
+| [`src/audit.mjs`](../src/audit.mjs) | The rows: what counts as evidence and as a finding |
+| [`src/read.mjs`](../src/read.mjs) | Files and git, and everything that keeps reading safe |
+| [`src/ci.mjs`](../src/ci.mjs) | What a CI job really runs |
+| [`src/keys.mjs`](../src/keys.mjs) | Finding and hiding keys |
+| [`src/report.mjs`](../src/report.mjs) | The report as text, and before against after |
+| [`src/agents.mjs`](../src/agents.mjs) | Loads `agents/*.md` |
+| [`src/standard.mjs`](../src/standard.mjs) | The nine rows, held to [STANDARD.md](../STANDARD.md) by a test |
+
+The exact rules are in [the specification](../SPEC.md).
