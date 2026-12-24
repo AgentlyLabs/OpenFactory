@@ -8,7 +8,7 @@
 2. **Find the cause,** not the place where it shows. Look for the same mistake elsewhere.
 3. **Fix the cause** with the smallest change that removes it. Is it the second problem of this kind? Change the design that keeps
    producing it.
-4. **The check and [the review](review.md),** then merge.
+4. **The check and [the review](review.md),** then merge as `AGENTS.md` allows.
 5. **Look where it broke** that it works now. Only then is it closed.
 
 **When people can't work because of it:** first undo the change that caused it, or make the smallest safe repair. The full fix and its test come

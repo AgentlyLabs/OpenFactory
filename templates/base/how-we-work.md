@@ -6,7 +6,7 @@
 - **Fix the cause.** A bug fix comes with a test that failed before it. When the same kind of problem shows up twice, change the design
   instead of patching it again. Never skip, delete or loosen a test to make it pass.
 - **A second agent, in a fresh session that didn't write the change, reviews it before it merges,** a small fix included. It looks for what
-  breaks, not for style. Money, sign-in, access and personal data get two reviewers.
+  breaks, not for style. A change to what "Security" protects gets two reviewers.
 - **After you open a pull request,** read failed checks and comments, fix the cause, and go on until it is through.
 - **The agent merges by itself** once the check is green and the review has nothing open. A person decides the merge when the change touches
   something under "Ask first", and as long as no check uses the real program.

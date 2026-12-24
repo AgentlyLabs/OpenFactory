@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2
+
+- The way of working fits any kind of software: a project names what it protects under "Security", and changes to that get two reviewers. The
+  list of areas that stood there before fitted some products and not others.
+- The workflow pages say who merges, as `AGENTS.md` does.
+
 ## 1.2.1
 
 - **`setup` and `new` put the building blocks in place themselves,** before the agent does anything: `AGENTS.md`, the file that points Claude
