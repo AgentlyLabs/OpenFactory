@@ -25,6 +25,11 @@ Open your project in the coding agent you already use and paste this:
 Set up this project for coding agents. Run `npx --yes @agentlylabs/openfactory guide` and follow it. More: https://github.com/AgentlyLabs/openfactory
 ```
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/start-dark.webp">
+  <img src="assets/start-light.webp" width="100%" alt="You paste one message. Nine tiles, one for each row of the standard, turn green.">
+</picture>
+
 Your agent takes it from there:
 
 1. **It tests your project** and shows you what is broken or missing, bugs it runs into included.
@@ -79,17 +84,57 @@ after that starts from something untrue. This is part of a real report on a smal
 
 [The standard](STANDARD.md) is one page. Each row has a test that passes, fails or asks you:
 
-| Station | Row | Your project has |
-|---|---|---|
-| **Find** | [`upkeep`](docs/rows.md#upkeep) | Upkeep that runs on a schedule and finds its own work |
-| | [`tools`](docs/rows.md#tools) | Agents that see what your team sees: errors, data, chat |
-| **Build** | [`principles`](docs/rows.md#principles) | Product, design and security principles in the repo |
-| | [`instructions`](docs/rows.md#instructions) | Instructions that are true, and give goals |
-| | [`safety`](docs/rows.md#safety) | Safe actions that run without a click, and risky ones that stop |
-| | [`fresh-copy`](docs/rows.md#fresh-copy) | A fresh copy that installs and passes, so work can run with your laptop closed |
-| **Check** | [`self-check`](docs/rows.md#self-check) | A way for the agent to test its own work from end to end |
-| | [`second-review`](docs/rows.md#second-review) | A second agent that reviews every change |
-| **Ship** | [`merge`](docs/rows.md#merge) | An agent that follows a change to the end, and people's rules that decide the merge |
+<table>
+<tr>
+<td width="50%" valign="top">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/find-dark.webp">
+    <img src="assets/find-light.webp" width="100%" alt="A clock whose hand lights up the blocks around it, one after another.">
+  </picture>
+  <h3>Find</h3>
+  <ul>
+    <li><a href="docs/rows.md#upkeep"><code>upkeep</code></a>: upkeep runs on a schedule and finds its own work</li>
+    <li><a href="docs/rows.md#tools"><code>tools</code></a>: agents see what your team sees: errors, data, chat</li>
+  </ul>
+</td>
+<td width="50%" valign="top">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/build-dark.webp">
+    <img src="assets/build-light.webp" width="100%" alt="Blocks drop in one by one and become one big block.">
+  </picture>
+  <h3>Build</h3>
+  <ul>
+    <li><a href="docs/rows.md#principles"><code>principles</code></a>: product, design and security principles are in the repo</li>
+    <li><a href="docs/rows.md#instructions"><code>instructions</code></a>: the instructions are true, and give goals</li>
+    <li><a href="docs/rows.md#safety"><code>safety</code></a>: safe actions run without a click, risky ones stop</li>
+    <li><a href="docs/rows.md#fresh-copy"><code>fresh-copy</code></a>: a fresh copy installs and passes, so work can run with your laptop closed</li>
+  </ul>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/check-dark.webp">
+    <img src="assets/check-light.webp" width="100%" alt="Blocks go through a gate. A red one is thrown off the line.">
+  </picture>
+  <h3>Check</h3>
+  <ul>
+    <li><a href="docs/rows.md#self-check"><code>self-check</code></a>: the agent can test its own work from end to end</li>
+    <li><a href="docs/rows.md#second-review"><code>second-review</code></a>: a second agent reviews every change</li>
+  </ul>
+</td>
+<td width="50%" valign="top">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/ship-dark.webp">
+    <img src="assets/ship-light.webp" width="100%" alt="Blocks wait at a barrier. It opens when a button is pressed.">
+  </picture>
+  <h3>Ship</h3>
+  <ul>
+    <li><a href="docs/rows.md#merge"><code>merge</code></a>: an agent follows a change to the end, and people's rules decide the merge</li>
+  </ul>
+</td>
+</tr>
+</table>
 
 [Every row with an example that fails and one that passes](docs/rows.md) · [The exact rules](SPEC.md)
 

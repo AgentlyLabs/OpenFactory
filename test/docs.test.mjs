@@ -176,10 +176,11 @@ test('the promises in docs/how-it-works.md name tests that exist', () => {
   assert.ok(lines < 1000, `src/ has ${lines} lines, and the page says under 1,000`);
 });
 
-test('links to a heading lead to one', () => {
+test('every picture is there, and links to a heading lead to one', () => {
   const pages = ['README.md', 'SPEC.md', 'STANDARD.md', 'CONTRIBUTING.md', ...fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
   const anchors = (f) => [...read(f).replace(/^```[\s\S]*?^```/gm, '').matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\w\- ]/g, '').trim().replace(/ /g, '-'));
-  for (const f of pages) for (const m of read(f).matchAll(/\]\((?!https?:)([^)#\s]*)#([^)\s]+)\)/g)) {
+  for (const f of pages) for (const m of read(f).matchAll(/ (?:src|srcset|href)="(?!https?:)([^"#]+)/g)) assert.ok(fs.existsSync(path.join(ROOT, path.dirname(f), m[1])), `${f}: ${m[1]}`);
+  for (const f of pages) for (const m of read(f).matchAll(/(?:\]\(|href=")(?!https?:)([^)"#\s]*)#([^)"\s]+)[)"]/g)) {
     const to = m[1] ? path.posix.join(path.posix.dirname(f), m[1]) : f;
     assert.ok(anchors(to).includes(m[2]), `${f}: ${m[0]}`);
   }
