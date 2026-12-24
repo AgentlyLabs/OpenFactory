@@ -4,7 +4,7 @@ What is worth knowing before you rely on it, and what the README leaves out.
 
 - Other projects are called OpenFactory too. This one is `AgentlyLabs/openfactory` on GitHub. Codex could not open the
   GitHub page on its first day and searched its way to another one, so the message to paste carries the whole command.
-- The commands run from this repository and need Git. The npm package `@agentlylabs/openfactory` is still at 1.0.1, an older version.
+- The commands run from this repository and need Git. The same version is on npm, without Git: `npx @agentlylabs/openfactory`.
 - Its own tests pass on Linux, macOS and Windows, with Node 18 and 22. Whole setups with an agent were tried on a Mac only.
 - You need Node 18 or newer. Without it, the agent does the same tests by reading.
 - The audit can't see what lives in an account, like schedules. It asks, and you can
