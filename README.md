@@ -7,21 +7,24 @@
 
 # OpenFactory
 
-**Turn your repo into a software factory.** Paste this into the coding agent you already use, inside your project:
+**Turn your repo into a software factory. You paste one message, and your coding agent does the setup.**
+
+## Start here
+
+Open your project in the coding agent you already use and paste this:
 
 ```
 Set up this project for coding agents. Run `npx --yes @agentlylabs/openfactory guide` and follow it. More: https://github.com/AgentlyLabs/openfactory
 ```
 
-It tests your project, shows you what is broken or missing, fixes what you approve, and tests again.
+That's all you do by hand. Your agent takes it from there:
 
-**What we measured,** on one small app ([all numbers](#does-later-work-go-through-the-factory)):
+1. **It tests your project** and shows you what is broken or missing, bugs it runs into included.
+2. **It asks you what only you know,** like who decides a merge, and lists every file it wants to add or change.
+3. **You answer and say yes,** to all of it or a part. It is told to write nothing before that.
+4. **It builds the setup, tests again** and tells you what is done, what it couldn't check and what still needs you.
 
-- **Claude Code:** later work went through the factory as far as we could test it. Every change was tried in the app and reviewed by a second
-  agent. It took almost four times as long.
-- **Codex:** only partly. It ran the project's check, but no second agent reviewed its work and it wrote no test for a new feature. A check that
-  starts a server needs your permission to use the network.
-- What was asked worked about as often without the setup. Pull requests, CI and merging are untested.
+You don't need to read the rest. If something is unclear, ask your agent.
 
 <details open>
 <summary><b>For coding agents</b></summary>
@@ -45,6 +48,16 @@ folder each have their own steps, so start with the audit in all three. Without 
 <!-- /agent-block -->
 
 </details>
+
+**What we measured,** on one small app ([all numbers](#does-later-work-go-through-the-factory)):
+
+- **Claude Code:** later work went through the factory as far as we could test it. Every change was tried in the app and reviewed by a second
+  agent. It took almost four times as long.
+- **Codex:** only partly. It ran the project's check, but no second agent reviewed its work and it wrote no test for a new feature. A check that
+  starts a server needs your permission to use the network.
+- What was asked worked about as often without the setup. Pull requests, CI and merging are untested.
+- **The setup itself, from this public page** (one small project each, 24 December 2026): Claude Code went from 0 to 8 of 9 rows and left the
+  ninth, its settings file, to the person. Codex went from 0 to 9 of 9, but skipped breaking the rules to prove its check, and said so.
 
 ## What you get
 
