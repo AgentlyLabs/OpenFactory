@@ -34,8 +34,8 @@ For programs there is `--json` ([schema](../schemas/report.schema.json)), and `-
   calls. (`npx` itself downloads the
   package, and npm follows a project's own `.npmrc`. In a project you don't trust, run it from another folder and name the project.)
 - No dependencies and no install scripts. It hides the keys it recognises from everything it prints.
-- The steps tell your agent to write only the setup's own files, to leave your app's code alone and to commit nothing, so `git diff`
-  shows all of it. Schedules, connected tools and your personal settings each need your own yes. **Nothing enforces this, and an agent can
+- The steps tell your agent to write only the setup's own files, to leave your app's code alone and to commit nothing, so `git status` and
+  `git diff` together show all of it. Schedules, connected tools and your personal settings each need your own yes. **Nothing enforces this, and an agent can
   slip:** read `git status` and `git diff` before you commit.
 - A committed setup file that disappears fails the audit, and so does a committed permission rule of Claude Code or Codex, until you
   commit that as meant.

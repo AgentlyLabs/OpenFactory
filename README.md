@@ -35,14 +35,16 @@ Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfac
 
 1. **The building blocks appear in seconds:** how agents work here, four workflows and, for common stacks, a CI job that runs your tests.
 2. **Your agent makes them fit.** No questions, no changes to your app's code, nothing committed.
-3. **You say what to build.** Your agent takes it from there.
+3. **You say what to build.** Your agent builds it, checks it, has a second agent review it, and merges by itself once both are clean.
+
+You decide the risky things: money, access, deleting, production. A project that already has instructions keeps them, and your agent repairs what is wrong.
 
 **In Codex,** set the reasoning effort to high and paste the whole message, not only the link.
 
 ## Works with your setup
 
-OpenFactory is **model agnostic and CLI agnostic**. The standard names no model, no agent and no vendor. What it sets up is plain files in your repo,
-so you can switch agents, or use several, and keep the same factory.
+OpenFactory is **model agnostic and CLI agnostic**. No row of the standard names a model, an agent or a vendor. What it sets up is plain files in your repo,
+so the instructions and workflows stay when you switch agents or use several. Settings and connected tools are set per agent.
 
 <!-- agents -->
 | Agent | Tried on all three starting points |
@@ -159,7 +161,7 @@ Each one starts with `npx github:AgentlyLabs/openfactory`:
 | `setup` | Set up a project that has code. With `--plan` it shows the files and writes none |
 | `fix` | Repair a setup that is no longer true |
 | nothing | See what works, what is broken and what is missing |
-| `report` | See the score and the work in numbers. With `--html` it is a page to share |
+| `report` | See the score and the work in numbers. With `--html > report.html` it is a page to share |
 | `check` | Hold it on every change, [in CI](templates/openfactory.yml) |
 
 <picture>
@@ -173,8 +175,10 @@ A report of a made-up project. It is made on your computer, and nothing is sent 
 
 - **Setup takes 1 to 5 minutes.** On small sample projects with code, Claude Code got 5 to 7 of 9 rows to pass. Codex got 7 with more reasoning effort,
   and often stopped halfway on its default.
-- **Agents check their work more.** Claude Code tried every change in the app and had a second agent review it. Codex ran the check, and skipped the review.
-- **It takes longer, and the results weren't right more often** in our small test, made with version 1.0.0. Merging is untested.
+- **Agents check their work more.** In a small test with version 1.0.0, Claude Code tried every change in the app and had a second agent review it. Codex ran
+  the check in 5 of 6 sessions, and skipped the review.
+- **It takes Claude Code longer,** almost four times in that test, and the results weren't right more often. Codex took about as long as before.
+- Pull requests, CI and merging are untested.
 
 [All the numbers, and what went wrong](docs/measurements.md).
 
@@ -182,7 +186,7 @@ A report of a made-up project. It is made on your computer, and nothing is sent 
 
 - **The command only adds files.** It never changes, replaces or deletes one, and runs none of your code. Repairs are your agent's work.
 - **No dependencies, no install scripts, nothing sent.**
-- **Your agent is told to commit nothing.** Nothing enforces that, so read `git diff` before you commit.
+- **Your agent is told to leave your app's code alone and commit nothing.** Nothing enforces that, so read `git status` and `git diff` before you commit.
 
 It needs Git and Node 18 or newer. [What holds each promise](docs/how-it-works.md#why-it-is-safe-to-run) · [Good to know](docs/good-to-know.md)
 
