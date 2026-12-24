@@ -1,27 +1,39 @@
 # Start from an empty folder
 
-For the coding agent doing the setup, when the audit found an empty folder. The rules in `openfactory guide setup` hold here
-too. This is the one case where you write app code: the smallest starter that runs, with one command that checks it.
+For the coding agent doing the setup, when the audit found an empty folder. The rules in `openfactory guide setup` hold here too: ask
+nothing, make nothing up. You set up how the work goes. The program comes with the first job, once the person says what they want.
 
-1. **Ask what they are building,** in one message, with your best guess for each:
-   - What is it, and who is it for?
-   - Which stack? Suggest one that fits, and say why in a sentence.
-   - Which rules must never be wrong, what must it never do, and what needs protecting?
-   - Where will the code live, for example a new GitHub repo? You can't create it without their yes.
-2. **Propose,** in your very next message after their answers, the files, each with a few words: the starter, its check,
-   `AGENTS.md` with the principles, the CI job, `.gitignore`, Git itself as the last step, and `.openfactory.json` for the rows that don't fit
-   yet. Wait for the yes.
-3. **Write the starter.** One thing that works from start to finish, made with the stack's own usual tool and layout. No
-   features they didn't ask for. Pin the versions with a lockfile when there are packages. Add a `.gitignore`.
-   If it has a port or saves data, both can be set from outside, so the check can use its own. Two kinds of rules have a trap:
-   - **Dates:** "today" is the day in the person's time zone, not in UTC. Let the test set the time and the zone, and try 23:30 and 00:30.
-   - **Limits:** two requests at the same moment must not both get the last place. Test it by sending several at once.
-4. **Write the setup** with `openfactory guide build`, CI job included: it waits there for the day the project gets
-   a remote. `AGENTS.md` names only commands you have run. The principles come from their answers: mark what you guessed as
-   *(guess)*.
-5. **Prove it** with step 5 of `openfactory guide setup`. Run the check, then break each rule in a temporary copy of the program
-   and see the check fail. An audit that passes doesn't show that the program is there and runs: only this does.
-6. **Then `git init`,** as a command of its own, when the folder isn't in git. Some sandboxes refuse it. That stops nothing else:
-   every file is written by then, and the person runs this one command.
+1. **Write `AGENTS.md`** with these four parts. Leave nothing in angle brackets. An agent that reads another file imports it, for
+   example a `CLAUDE.md` with the one line `@AGENTS.md`.
 
-A remote, a schedule and a merge rule on the server need the person. Give the exact step for each.
+   ```markdown
+   # <the folder's name>
+
+   ## First job
+   There is no program here yet. When the person says what they want to build, run `npx --yes @agentlylabs/openfactory@1.1.0 guide first-job`
+   and follow it. Without that command: ask what you must know in one message, with your best guess for each, then build the smallest version that
+   runs from start to finish, with one command that checks it, and write down here what it is for and how to check it. Then take out this part, from its heading to the next one. The rest of this file stays.
+
+   ## How we work
+   - The agent the person talks to leads. It asks what it needs, cuts the work into pieces, hands them on where that helps, and answers for
+     the result.
+   - A second agent, in a fresh session that didn't write the change, reviews it before it merges, a small fix included.
+   - The last message about every change ends with one of these lines: `Reviewed by: <which agent, and what it found>` or `Not reviewed`.
+   - After you open a pull request, read failed checks and comments, fix the cause, and go on until it is through.
+   - The person decides the merge.
+   - When a person corrects you, a review finds a real problem, or a check fails for a reason you should have known, add the missing
+     fact to the file it belongs in, in the same pull request.
+
+   ## Ask first
+   Reading, tests, builds and edits in this folder go without asking. Ask before you delete data, send a message, spend money, touch
+   production, or change who has access.
+   ```
+
+   The words `<which agent, and what it found>` stay as they are: that is the form of the line.
+2. **Write a `.gitignore`** that keeps `.env` files, installed packages and build output out.
+3. **Run `git init`,** as a command of its own, when the folder isn't in Git. Some sandboxes refuse it. That stops nothing else: the
+   person runs this one command.
+4. **Run the audit.** The rows that need a program fail until the first job is done. That is right: leave them, and write no answer
+   and no empty file to make them pass.
+5. **Report in a few lines:** what is there now, how many rows pass, that the rest come with the program, and anything that waits on them. End with:
+   **"What do you want to build?"**

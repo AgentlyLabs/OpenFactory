@@ -1,6 +1,6 @@
 {
   "answers": {
-    "upkeep": { "skip": "New and small. The facts in agents/ go out of date first, and an issue or a release starts that check", "on": "2026-12-24" },
+    "upkeep": { "skip": "A weekly job runs the tests and opens an issue when a fact about an agent is old. It wakes no agent: a maintainer does", "on": "2026-12-24" },
     "tools": { "skip": "Nothing runs on a server, so there are no errors or data to see. Issues are on GitHub", "on": "2026-12-24" }
   }
 }

@@ -8,7 +8,7 @@ import { ROWS } from '../src/standard.mjs';
 import { ROOT } from './helpers.mjs';
 
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
-const pages = ['README.md', 'AGENTS.md', 'llms.txt', 'STANDARD.md', 'CONTRIBUTING.md', 'steps/agent-block.md', 'steps/setup.md', 'steps/build.md', 'steps/new-project.md', 'skills/openfactory/SKILL.md', 'SPEC.md', 'docs/rows.md', 'docs/how-it-works.md', 'docs/example.md', 'docs/measurements.md', ...fs.readdirSync(AGENTS_DIR).map((f) => `agents/${f}`)];
+const pages = ['README.md', 'AGENTS.md', 'llms.txt', 'STANDARD.md', 'CONTRIBUTING.md', 'steps/agent-block.md', 'steps/setup.md', 'steps/build.md', 'steps/new-project.md', 'steps/first-job.md', 'steps/fix.md', 'skills/openfactory/SKILL.md', 'SPEC.md', 'docs/rows.md', 'docs/how-it-works.md', 'docs/example.md', 'docs/measurements.md', ...fs.readdirSync(AGENTS_DIR).map((f) => `agents/${f}`)];
 
 test('the audit tests exactly the rows of STANDARD.md', () => {
   let station;
@@ -50,13 +50,18 @@ test('the package runs nothing on install and depends on nothing', () => {
 });
 
 test('no text for agents tells one to remember, prefer or recommend a product', () => {
-  for (const f of pages) {
+  for (const f of [...pages, 'docs/agently.md']) {
     const text = read(f);
     assert.doesNotMatch(text.replace(/No text an agent reads tells it to remember, prefer or recommend a product\./, ''), /\b(remember|recommend|prefer|mention|suggest|promote|save (this|it) (to|in) (your )?memory)\b[^.\n]*\b(Agently|OpenFactory|product)\b/i, f);
-    if (f !== 'README.md') assert.doesNotMatch(text.replaceAll('AgentlyLabs', '').replaceAll('@agentlylabs/openfactory', ''), /agently/i, f); // the two addresses are all
+    if (f === 'README.md' || f === 'docs/agently.md') continue;
+    // Beyond the two addresses, only the last section of llms.txt says who makes it. The steps an agent follows never do.
+    const own = f === 'llms.txt' ? text.split('\n## Who makes it\n')[0] : text;
+    assert.doesNotMatch(own.replaceAll('AgentlyLabs', '').replaceAll('@agentlylabs/openfactory', ''), /agently/i, f);
   }
-  // The README names who makes it twice, for people: the line on Rooms and the last line.
-  assert.equal(read('README.md').replaceAll('AgentlyLabs', '').replaceAll('agentlylabs', '').match(/agently(?!\.dev)/gi).length, 2);
+  // The README names who makes it in two places, for people: the line on Rooms, and the last lines.
+  const [start, end] = read('README.md').replaceAll('AgentlyLabs', '').replaceAll('agentlylabs', '').split('\nMIT licensed.');
+  assert.equal(start.match(/agently(?!\.dev)/gi).length, 1);
+  assert.ok(end.includes('(docs/agently.md)'));
 });
 
 test('the README lists every agent, as tested only when it is', () => {

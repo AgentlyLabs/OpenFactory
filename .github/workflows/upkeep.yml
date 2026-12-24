@@ -1,0 +1,38 @@
+name: upkeep
+# GitHub switches a schedule off after 60 days without activity in the repo, so AGENT_DAYS stays well under that.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  upkeep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - id: test
+        continue-on-error: true
+        run: npm test
+      - name: Open one issue when something needs a person
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTS: ${{ steps.test.outcome }}
+        run: |
+          npm run --silent upkeep > due.md
+          if [ "$TESTS" != success ]; then echo "- The tests fail on main." >> due.md; fi
+          # Only this job's own issue: anyone can open one with the same words in its title.
+          open=$(gh issue list --app github-actions --state open --json number,title --jq '[.[] | select(.title == "Weekly upkeep")][0].number // empty')
+          if [ ! -s due.md ]; then
+            echo 'Nothing is due.'
+            if [ -n "$open" ]; then gh issue close "$open" --comment 'Nothing is due any more.'; fi
+          elif [ -z "$open" ]; then
+            gh issue create --title 'Weekly upkeep' --body-file due.md
+          elif [ "$(gh issue view "$open" --json body --jq .body)" != "$(cat due.md)" ]; then
+            gh issue edit "$open" --body-file due.md
+            gh issue comment "$open" --body 'The list above changed.'
+          fi

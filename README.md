@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/openfactory-dark.webp">
-    <img src="assets/openfactory-light.webp" width="100%" alt="The OpenFactory works: a small factory with four open rooms, Find, Build, Check and Ship. Robots work along one conveyor belt, a person holds the lever, and a truck waits at the end.">
+    <img src="assets/openfactory-light.webp" width="100%" alt="Four characters work along one conveyor belt: a magnifying glass at Find, a pencil at Build, a shield at Check and a truck at Ship. Plain grey blocks come in on the left and leave on the right with a green tick.">
   </picture>
 </p>
 
@@ -14,13 +14,14 @@ work, what may ship and who decides. OpenFactory sets the standard for that. It 
 against it, and turns yours into one from a single message. The flows are in place from the first day, and everything on top is yours to
 change.
 
-> **Don't want to host it yourself?** [Try Agently Rooms for free](https://agently.dev/download): put your agents in one room, and a lead
-> hands out the work. On the free plan they run on your Mac, with free models or your own Claude, ChatGPT or OpenCode plan.
+> **Don't want to host it yourself?** [Try Agently Rooms for free](https://agently.dev), or [download it for Mac](https://agently.dev/download/mac): put your
+> agents in one room, and a lead hands out the work. On the free plan they run on your Mac, with free models or your own Claude, ChatGPT or
+> OpenCode plan.
 
 [![Tests](https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml/badge.svg)](https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml)
 [![npm](https://img.shields.io/npm/v/@agentlylabs/openfactory?label=npm)](https://www.npmjs.com/package/@agentlylabs/openfactory)
-![No dependencies](https://img.shields.io/badge/dependencies-0-1C5F56)
-[![MIT](https://img.shields.io/badge/license-MIT-FF5A2E)](LICENSE)
+![No dependencies](https://img.shields.io/badge/dependencies-0-1A7A42)
+[![MIT](https://img.shields.io/badge/license-MIT-6550B5)](LICENSE)
 
 [Start](#start-here) · [The standard](#a-standard-to-build-on) · [What it finds](#what-it-finds) · [The nine rows](#the-nine-rows) · [How it works](#how-it-works) ·
 [Measured](#what-we-measured) · [Specification](SPEC.md)
@@ -30,20 +31,23 @@ change.
 Open your project in the coding agent you already use and paste this:
 
 ```
-Set up this project for coding agents. Run `npx --yes @agentlylabs/openfactory guide` and follow it. More: https://github.com/AgentlyLabs/openfactory
+Set up this project for coding agents. Run `npx --yes @agentlylabs/openfactory guide` and follow it to the end, without asking me anything. More: https://github.com/AgentlyLabs/openfactory
 ```
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/start-dark.webp">
-  <img src="assets/start-light.webp" width="100%" alt="A robot puts one message into a letter box. Nine windows of the factory, one for each row of the standard, turn green.">
+  <img src="assets/start-light.webp" width="100%" alt="A small terminal window with eyes takes in one message. Nine blocks beside it, one for each row of the standard, get a green tick one after another.">
 </picture>
 
 Your agent takes it from there:
 
-1. **It tests your project** and shows you what is broken or missing, bugs it runs into included.
-2. **It asks you what only you know,** like who decides a merge, and lists every file it wants to add or change.
-3. **You answer and say yes,** to all of it or a part. It is told to write nothing before that.
-4. **It builds the setup, tests again** and tells you what is done, what it couldn't check and what still needs you.
+1. **It tests your project** and finds what is broken or missing.
+2. **It sets everything up, without a single question.** It leaves your app's code alone and commits nothing, so you can look at every change.
+3. **It proves it works** and tells you what it added, which bugs it ran into, and what still needs you.
+4. **You say what you want to build.** From there your agent leads: it asks what it needs to know, builds, checks and gets a second
+   agent to review. You decide what goes in.
+
+Want to see the plan before it writes anything? Add "show me the plan first".
 
 You don't need to read the rest. If something is unclear, ask your agent.
 
@@ -59,9 +63,11 @@ If a person gave you this link to set up their project, this is all it takes:
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
 2. **Read the steps** right after it: `npx --yes @agentlylabs/openfactory@1.1.0 guide` prints them. They are
    [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.1.0/steps/setup.md).
-3. **Show the person the result and your proposal in one message:** every file you would add or change, by name. Then wait. Write
-   nothing until they say yes to those files.
-4. **Build it,** and finish by running the audit again.
+3. **Set it up, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
+   nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Only if they
+   asked to see a plan first, show it and wait.
+4. **Prove it and report** in one message: the audit before and after, what you added, what you couldn't check and what waits on them. Then
+   ask what they want to build.
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, so start with the audit in all three. Without Node 18 or newer, read
@@ -90,11 +96,11 @@ after that starts from something untrue. This is part of a real report on a smal
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/report-dark.svg">
-  <img src="docs/diagrams/report-light.svg" width="100%" alt="Part of a real report. Before: 0 of 9 rows pass, with a dead lint command, an agent that never sees AGENTS.md, a hook without its script and an instruction to skip failing tests. After the setup: 8 of 9 rows pass, 3 of them on the team’s word.">
+  <img src="docs/diagrams/report-light.svg" width="100%" alt="Part of a real report. Before: 0 of 9 rows pass, with a dead lint command, an agent that never sees AGENTS.md, a hook without its script and an instruction to skip failing tests. After the setup: 7 of 9 rows pass, and two wait for a person.">
 </picture>
 
-**Its most important rule stood in a file that Claude Code never read.** The three on the team's word are rows it chose to skip, with a reason.
-[See every setup file before and after](docs/example.md).
+**Its most important rule stood in a file that Claude Code never read.** One message fixed it, without a question. The two open rows
+are ones only a person can answer. [See every setup file before and after](docs/example.md).
 
 ## The nine rows
 
@@ -105,7 +111,7 @@ after that starts from something untrue. This is part of a real report on a smal
 <td width="50%" valign="top">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/find-dark.webp">
-    <img src="assets/find-light.webp" width="100%" alt="A robot moves a magnifying glass over the parcels that came in, under a clock.">
+    <img src="assets/find-light.webp" width="100%" alt="A magnifying glass with eyes looks over the grey blocks that come in on the belt.">
   </picture>
   <h3>Find</h3>
   <ul>
@@ -116,7 +122,7 @@ after that starts from something untrue. This is part of a real report on a smal
 <td width="50%" valign="top">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/build-dark.webp">
-    <img src="assets/build-light.webp" width="100%" alt="Two robot arms stack three parts on a workbench. They become one parcel with a green tick.">
+    <img src="assets/build-light.webp" width="100%" alt="A pencil with eyes works on the belt and turns grey blocks into white ones.">
   </picture>
   <h3>Build</h3>
   <ul>
@@ -131,7 +137,7 @@ after that starts from something untrue. This is part of a real report on a smal
 <td width="50%" valign="top">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/check-dark.webp">
-    <img src="assets/check-light.webp" width="100%" alt="Parcels pass a scanner on a belt. One turns the light red and is thrown into a bin.">
+    <img src="assets/check-light.webp" width="100%" alt="A shield with eyes checks each block. Good ones get a green tick, and a broken one turns red.">
   </picture>
   <h3>Check</h3>
   <ul>
@@ -142,7 +148,7 @@ after that starts from something untrue. This is part of a real report on a smal
 <td width="50%" valign="top">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/ship-dark.webp">
-    <img src="assets/ship-light.webp" width="100%" alt="Parcels wait at a barrier. It opens only when a person presses the button.">
+    <img src="assets/ship-light.webp" width="100%" alt="A truck with eyes waits beside ticked blocks until a person presses Approve.">
   </picture>
   <h3>Ship</h3>
   <ul>
@@ -159,30 +165,30 @@ It starts from where you are:
 | You have | It |
 |---|---|
 | **A setup already** | Finds what is broken in it: commands and files that don't exist, settings an agent ignores, hooks that never run, instructions an agent never reads |
-| **Code, but no setup** | Proposes a first setup that fits the project's size, with commands it is told to run first |
-| **An empty folder** | Asks what you're building, then writes the smallest starter that runs, with one real test |
+| **Code, but no setup** | Writes a first setup that fits the project's size, with commands it is told to run first |
+| **An empty folder** | Sets up how the work goes. Then you say what you want, and it builds the smallest version that runs, with a real check |
 
 ## How it works
 
 **Facts come from a program. Judgment comes from your agent.** The program is small, has no dependencies and only reads:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/how-it-works-dark.svg">
-  <img src="docs/diagrams/how-it-works-light.svg" width="100%" alt="The audit lists the files of your project with git, reads them as text, judges nine rows and reports. It runs none of your code, sends nothing and writes nothing.">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-dark.webp">
+  <img src="assets/how-it-works-light.webp" width="100%" alt="A magnifying glass with eyes reads the files of your project, nine rows get their ticks, and a report comes out. It only reads.">
 </picture>
 
 What a repo can't show, such as a schedule in someone's account, it asks. Your answer counts, and it is never mixed up with proof:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/verdicts-dark.svg">
-  <img src="docs/diagrams/verdicts-light.svg" width="100%" alt="How a row gets its verdict. Broken: fail, and no answer hides it. Proved: pass. Answered by the team in the last 180 days: pass or skip, counted apart. Otherwise fail or ask.">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/verdicts-dark.webp">
+  <img src="assets/verdicts-light.webp" width="100%" alt="A shield with eyes puts each row in one of four places. Broken: fails. Proved: passes. Your team's word: counted apart. Not known: asks.">
 </picture>
 
 Your agent does the rest, in this order:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/setup-dark.svg">
-  <img src="docs/diagrams/setup-light.svg" width="100%" alt="You paste one message. Your agent runs the audit, tries your app in a copy, shows the result with every file it wants to change, and waits. After your yes it builds, breaks each rule in a copy to see the check fail, audits again and reports.">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/setup-dark.webp">
+  <img src="assets/setup-light.webp" width="100%" alt="The setup in five steps: paste one message, audit, build the setup, break a rule and check again, say what to build.">
 </picture>
 
 **The step that matters most is the breaking.** A check that always passes looks exactly like one that works. So the agent gets a rule wrong on purpose, in a
@@ -190,7 +196,11 @@ copy, and looks whether the check goes red. [The design in detail](docs/how-it-w
 
 ## What we measured
 
-Each agent first set up a small web app. Then 12 fresh sessions per agent worked on that agent's app, half of them without the instructions and without the
+**One message sets up a project, in 1 to 5 minutes.** On two small projects with code, Claude Code got 5 to 7 of 9 rows to pass in all 4 runs. Codex got
+7 of 9 in all 4 runs with a model or effort that thinks longer. Left on its default, it stopped halfway in 8 of 12:
+[start it like this](docs/measurements.md#what-to-know-about-each-agent).
+
+**Does the work change afterwards?** We measured that with version 1.0.0, whose setup still proposed first. Each agent first set up a small web app. Then 12 fresh sessions per agent worked on that agent's app, half of them without the instructions and without the
 check command the setup had written:
 
 <picture>
@@ -207,22 +217,35 @@ check command the setup had written:
 
 Pull requests, CI and merging are untested. [All the numbers, and what went wrong](docs/measurements.md).
 
-## Only want the check?
+## One command for what you need
+
+| You want to | Command |
+|---|---|
+| **Start a project** in an empty folder | `npx @agentlylabs/openfactory new` |
+| **Set up** a project that has code | `npx @agentlylabs/openfactory setup` |
+| **Repair** a setup that is no longer true | `npx @agentlylabs/openfactory fix` |
+| **Look** at what works, what is broken and what is missing | `npx @agentlylabs/openfactory` |
+| **See the score and the work in numbers** | `npx @agentlylabs/openfactory report` |
+| **Hold it** on every change, in CI | `npx @agentlylabs/openfactory check` |
+
+The first three hand the work to the coding agent you pick. The others only read, and change nothing. For programs there is `--json`
+([schema](schemas/report.schema.json)), and `--compare <file>` shows what changed since an earlier one.
+
+### See how it is doing
+
+`report` shows the nine rows, what to do next, and the work from your Git history: commits each week, how many were written with an agent, how
+much code came with a test, what was undone, and how old your instructions are. As a page to keep or share:
 
 ```bash
-npx @agentlylabs/openfactory
+npx @agentlylabs/openfactory report --html > report.html
 ```
 
-It changes nothing. Every pass shows the file behind it, or says that it is your word, so you can judge the evidence yourself.
-In a terminal, `openfactory` then offers to open your agent when a row fails; press Enter to stop.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/report-dark.png">
+  <img src="docs/report-light.png" width="100%" alt="A report page: nine blocks in a line, four cards for Find, Build, Check and Ship, a chart of commits each week, and tiles for commits, work done with an agent, code with a test and what was undone.">
+</picture>
 
-| Command | Does |
-|---|---|
-| `openfactory` | The report |
-| `openfactory check` | The same, and exit code 1 when a row fails or asks. For CI |
-| `openfactory check --only-broken` | Exit code 1 only for what is broken, not for what is missing |
-| `openfactory --json` | The report for programs ([schema](schemas/report.schema.json)) |
-| `openfactory --compare <file>` | What changed since an earlier `--json` |
+The picture shows a made-up project. A report is made on your computer from what is there. Nothing is sent anywhere, and the page names no person.
 
 ### Keep it true
 
@@ -248,7 +271,7 @@ the audit reads the same file. So a new agent is a new file, and hardly ever new
 | [OpenCode](agents/opencode.md) | Not yet |
 <!-- /agents -->
 
-"Yes" means an existing setup, code without one and an empty folder, each on a small sample project with scripted answers.
+"Yes" means an existing setup, code without one and an empty folder, each on a small sample project.
 "Not yet" means there is a guide from that agent's docs, and nobody has tried it. [What to know about each](docs/measurements.md#what-to-know-about-each-agent)
 before you start, above all with Codex.
 
@@ -268,8 +291,8 @@ Yours isn't here? The steps still work with any agent that reads files and runs 
 - The audit reads. It runs none of your code, writes nothing in your project and makes no network calls. (`npx` itself downloads the
   package, and npm follows a project's own `.npmrc`. In a project you don't trust, run it from another folder and name the project.)
 - No dependencies and no install scripts. It hides the keys it recognises from everything it prints.
-- The steps tell your agent to propose first, to change only the files you said yes to, to leave your app's code alone and to commit
-  nothing. Schedules, connected tools and your personal settings each need their own yes. **Nothing enforces this, and an agent can
+- The steps tell your agent to write only the setup's own files, to leave your app's code alone and to commit nothing, so `git diff`
+  shows all of it. Schedules, connected tools and your personal settings each need your own yes. **Nothing enforces this, and an agent can
   slip:** read `git status` and `git diff` before you commit.
 - A committed setup file that disappears fails the audit, and so does a committed permission rule of Claude Code or Codex, until you
   commit that as meant.
@@ -293,6 +316,12 @@ Yours isn't here? The steps still work with any agent that reads files and runs 
 - In Claude Code there is also a plugin: `/plugin marketplace add AgentlyLabs/openfactory`, then
   `/plugin install openfactory@agentlylabs`, then `/openfactory:openfactory`.
 
+## Where it is going
+
+We build our own software by this standard and maintain it in the open, so it grows in the order we need it ourselves. Next come your own
+checks beside the nine rows, and a watch on the work itself: what waits, what got slower, what keeps failing. See
+[the roadmap](ROADMAP.md) and [how the standard changes](MAINTAINING.md). Found a security problem? [Tell us in private](SECURITY.md).
+
 ## Where it comes from
 
 The ideas are [Boris Cherny's](https://x.com/bcherny/status/2135821781680509089), from his tips on building with Claude Code. The
@@ -300,4 +329,5 @@ translation to any agent and any model is ours, and it is unofficial: neither he
 
 Found something wrong, or have an agent to add? [CONTRIBUTING.md](CONTRIBUTING.md) is short. False alarms are the most useful thing you can send.
 
-MIT licensed. Made by [Agently](https://agently.dev).
+MIT licensed. Made by [Agently](https://agently.dev): AI agents for teams that each do one job, work from one shared memory of the company, and
+bring people only the decisions. [What Agently is and does](docs/agently.md).

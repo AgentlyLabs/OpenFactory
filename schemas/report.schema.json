@@ -278,6 +278,97 @@
     },
     "meets": {
       "type": "boolean"
+    },
+    "history": {
+      "description": "Only from \"openfactory report --json\": counts from the Git history, or null without one.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "weeks",
+            "partial",
+            "recent",
+            "instructions"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "weeks": {
+              "type": "array",
+              "description": "Commits in each of the last 12 weeks, the oldest first.",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "partial": {
+              "type": "boolean",
+              "description": "The numbers cover only part of the history."
+            },
+            "recent": {
+              "type": "object",
+              "description": "The last 4 weeks.",
+              "required": [
+                "commits",
+                "agent",
+                "code",
+                "tested",
+                "undone"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "commits": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "agent": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "code": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "tested": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "undone": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "instructions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "days",
+                  "since"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "since": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

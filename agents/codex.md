@@ -18,7 +18,7 @@ How Codex does what [the standard](../STANDARD.md) asks. Checked against https:/
   their review before it runs.
 - Its sandbox can refuse `git init` (seen on 2026-12-24). Then the person runs that one command, and everything else goes on.
 - Its sandbox lets no program open a port while network access is off, which is the default (seen on 2026-12-24: `listen EPERM`). A check that
-  starts a server fails there, and that says nothing about the project. Ask the person to let that one command run outside the sandbox.
+  starts a server fails there, and that says nothing about the project. Put it under "Waiting on you": they can let that one command run outside the sandbox.
   Never make the check skip that part, and never switch network access on without their yes.
 
 ## What the audit reads

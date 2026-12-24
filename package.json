@@ -15,6 +15,7 @@
   "files": ["src", "agents", "steps", "templates", "skills", ".claude-plugin", "STANDARD.md", "CHANGELOG.md"],
   "scripts": {
     "test": "node --test",
-    "check": "node src/cli.mjs check"
+    "check": "node src/cli.mjs check",
+    "upkeep": "node scripts/upkeep.mjs"
   }
 }

@@ -2,14 +2,14 @@
 import { clean } from './keys.mjs';
 import { ROWS } from './standard.mjs';
 
-const STATE = { pass: 'Pass', fail: 'Fail', ask: 'Ask', skip: 'Skip' };
-const MARK = { problem: '✗', missing: '+', warn: '!', ask: '?', info: 'i' };
+export const STATE = { pass: 'Pass', fail: 'Fail', ask: 'Ask', skip: 'Skip' };
+export const MARK = { problem: '✗', missing: '+', warn: '!', ask: '?', info: 'i' };
 const START = { setup: 'a project with an agent setup', code: 'code with no agent setup yet', empty: 'an empty folder' };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const where = (f) => (f.file ? `${f.file}${f.line ? `:${f.line}` : ''}` : '');
 
 // What the audit proved and what it was told are never one number.
-const score = (r) => `${r.met} of ${r.rows.length} rows pass${r.onWord ? `, ${r.onWord} of them on the team's word` : ''}`;
+export const score = (r) => `${r.met} of ${r.rows.length} rows pass${r.onWord ? `, ${r.onWord} of them on the team's word` : ''}`;
 
 export function toText(r) {
   const about = [START[r.facts.start], r.facts.stacks.join(', '), r.facts.packageManager, r.facts.tests.files && `${r.facts.tests.files} test file${r.facts.tests.files === 1 ? '' : 's'}`, r.facts.agents.length && `set up for ${r.facts.agents.join(', ')}`].filter(Boolean);
@@ -26,6 +26,34 @@ export function toText(r) {
     }
   }
   out.push('', "✗ broken   + missing   ? the repo can't show it   ! worth a look, doesn't fail   i note");
+  return out.join('\n');
+}
+
+export const AFTER = 'Nothing is open. Build something, and run this again next week.';
+export const percent = (n, of) => (of ? Math.floor((n / of) * 100) : 0); // so 100% means all of them
+export const ago = (days) => (days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
+// What keeps a row from passing, what is broken first.
+export const next = (r, most = 8) => ['problem', 'missing', 'ask'].flatMap((level) => r.findings.filter((f) => f.level === level && ['fail', 'ask'].includes(r.rows.find((x) => x.id === f.row)?.state))).slice(0, most);
+
+// The same facts as the page, for a terminal. `paint` colours a word, or leaves it.
+export function toBoard(r, h, { name, paint = (s) => s }) {
+  const state = { pass: ['✓', 'green'], skip: ['–', 'dim'], ask: ['?', 'yellow'], fail: ['✗', 'red'] };
+  const bar = (share) => paint('█'.repeat(Math.round(share / 5)), 'violet') + paint('░'.repeat(20 - Math.round(share / 5)), 'dim');
+  const out = [`${name}: ${score(r)}`, '', `  ${r.rows.map((x) => paint('███', state[x.state][1])).join(' ')}`, ''];
+  for (const s of [...new Set(ROWS.map((x) => x.station))]) out.push(`  ${s.toUpperCase().padEnd(7)}${r.rows.filter((x) => x.station === s).map((x) => `${paint(state[x.state][0], state[x.state][1])} ${x.id}`).join('   ')}`);
+  if (h) {
+    const max = Math.max(...h.weeks, 1);
+    const { commits, agent, code, tested, undone } = h.recent;
+    out.push('', `COMMITS EACH WEEK, ${h.weeks.length} WEEKS`, `  ${paint(h.weeks.map((n) => (n ? '▁▂▃▄▅▆▇█'[Math.min(7, Math.floor((n / max) * 7.99))] : '·')).join(' '), 'violet')}   most ${Math.max(...h.weeks)}, this week ${h.weeks.at(-1)}`);
+    out.push('', 'THE LAST 4 WEEKS', `  Commits                     ${commits}`);
+    if (commits) out.push(`  Written with an agent       ${bar(percent(agent, commits))} ${percent(agent, commits)}%  (${agent} of ${commits})`);
+    if (code) out.push(`  Code that came with a test  ${bar(percent(tested, code))} ${percent(tested, code)}%  (${tested} of ${code})`);
+    out.push(`  Undone again                ${undone}`);
+    if (h.partial) out.push("  This counts only part of the history, so the real numbers can be higher.");
+    if (h.instructions.length) out.push('', 'INSTRUCTIONS', ...h.instructions.map((f) => `  ${f.file}: last changed ${ago(f.days)}, ${f.since} commit${f.since === 1 ? '' : 's'} since`));
+  } else out.push('', 'No numbers of the work: Git shows no history here. They start with the first commit.');
+  const todo = next(r, 5);
+  out.push('', 'NEXT', ...(todo.length ? todo.map((f) => `  ${MARK[f.level]} ${where(f) ? `${where(f)}  ` : ''}${f.message}`) : [`  ${AFTER}`]));
   return out.join('\n');
 }
 

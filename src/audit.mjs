@@ -6,7 +6,7 @@ import { AGENTS } from './agents.mjs';
 import { ROWS } from './standard.mjs';
 import { testLineIn } from './ci.mjs';
 import { clean, keyIn, tomlTables } from './keys.mjs';
-import { NEGATED, PATHLIKE, SKIP_DIRS, codeIn, frontmatter, git, listFiles, place, readInside, scriptOf, sections } from './read.mjs';
+import { NEGATED, PATHLIKE, SKIP_DIRS, codeIn, frontmatter, git, listFiles, place, readInside, scriptOf, sections, TEST_FILE } from './read.mjs';
 
 export const ANSWERS_FILE = '.openfactory.json';
 export const ANSWER_DAYS = 180;
@@ -370,10 +370,9 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date() } 
   if (managers.length > 1) add('fresh-copy', 'warn', 'many-lockfiles', `Has lockfiles for ${managers.join(' and ')}. Nobody can tell which one is real.`);
 
   // --- Check -----------------------------------------------------------------------------------------------------------
-  const isTest = /(^|\/)(tests?|specs?|__tests__|e2e|cypress)\/|[._-](test|spec)\.[a-z]+$|_test\.(go|py|rb|exs)$|(^|\/)tests?\.py$|(^|\/)test_[^/]+\.py$|Tests?\.(java|kt|swift|cs)$/;
-  const testCount = files.filter((f) => isTest.test(f) && !/(^|\/)(__init__|conftest)\.py$/.test(f) && /\.[a-z]+$/i.test(f) && !/\.(pyc|pyo|class|snap|json|ya?ml|md|txt|png|svg|csv|html|lock)$/i.test(f)).length + files.filter((f) => /\.rs$/.test(f) && /#\[(tokio::)?test\]/.test(read(f))).length;
+  const testCount = files.filter((f) => TEST_FILE.test(f) && !/(^|\/)(__init__|conftest)\.py$/.test(f) && /\.[a-z]+$/i.test(f) && !/\.(pyc|pyo|class|snap|json|ya?ml|md|txt|png|svg|csv|html|lock)$/i.test(f)).length + files.filter((f) => /\.rs$/.test(f) && /#\[(tokio::)?test\]/.test(read(f))).length;
   const usesPytest = find(/(^|\/)(pytest\.ini|conftest\.py)$/).length > 0 || find(/(^|\/)(pyproject\.toml|requirements[^/]*\.txt|setup\.(py|cfg)|tox\.ini)$/).some((f) => /pytest/.test(read(f)));
-  const pyTests = files.find((f) => isTest.test(f) && /(^|\/)test_[^/]+\.py$/.test(f));
+  const pyTests = files.find((f) => TEST_FILE.test(f) && /(^|\/)test_[^/]+\.py$/.test(f));
   const pyDir = pyTests && path.posix.dirname(pyTests); // unittest looks into a folder by itself only when it is a package
   const unittest = `python3 -m unittest${/^\w+$/.test(pyDir ?? '') && !set.has(`${pyDir}/__init__.py`) ? ` discover -s ${pyDir}` : ''}`;
   const testCommand = top?.scripts?.test ? `${facts.packageManager ?? 'npm'} test` : targets.make.has('test') ? 'make test' : targets.just.has('test') ? 'just test' : { Go: 'go test ./...', Rust: 'cargo test', Python: usesPytest ? 'pytest' : unittest, '.NET': 'dotnet test', Swift: 'swift test', Elixir: 'mix test' }[stacks.find((s) => s !== 'Node')] ?? (pyTests ? unittest : null);

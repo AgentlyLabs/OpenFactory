@@ -1,8 +1,8 @@
 # How it works
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="diagrams/how-it-works-dark.svg">
-  <img src="diagrams/how-it-works-light.svg" width="100%" alt="The audit lists the files of your project with git, reads them as text, judges nine rows and reports. It never runs your code, never uses the network and never writes.">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/how-it-works-dark.webp">
+  <img src="../assets/how-it-works-light.webp" width="100%" alt="The audit lists the files of your project with git, reads them as text, judges nine rows and reports. It never runs your code, never uses the network and never writes.">
 </picture>
 
 OpenFactory has two parts, and it matters which one does what:
@@ -32,8 +32,8 @@ agent, and nobody has to read the program to correct a fact.
 ### What a verdict means
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="diagrams/verdicts-dark.svg">
-  <img src="diagrams/verdicts-light.svg" width="100%" alt="How a row gets its verdict: broken things fail and no answer hides them; proved things pass; answered things pass or skip on the team's word; the rest fails or asks.">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/verdicts-dark.webp">
+  <img src="../assets/verdicts-light.webp" width="100%" alt="How a row gets its verdict: broken things fail and no answer hides them; proved things pass; answered things pass or skip on the team's word; the rest fails or asks.">
 </picture>
 
 Some of a good setup doesn't live in the repo, such as a schedule in someone's account. The audit could ignore that or believe everything. Instead it asks,
@@ -48,8 +48,8 @@ test with the smallest project that shows it. When a reader is wrong a second ti
 ## The setup
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="diagrams/setup-dark.svg">
-  <img src="diagrams/setup-light.svg" width="100%" alt="You paste one message. Your agent audits, proposes and waits. After your yes it builds, breaks each rule in a copy to see the check fail, audits again and reports.">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/setup-dark.webp">
+  <img src="../assets/setup-light.webp" width="100%" alt="You paste one message. Your agent audits, builds the setup, breaks each rule in a copy to see the check fail, audits again and reports. Then you say what to build.">
 </picture>
 
 **The step that matters most is the breaking.** A check that always passes looks exactly like a check that works. So the agent copies the project, changes one line of the
@@ -71,13 +71,13 @@ You run this because of a link, on a project you care about. What holds each pro
 | Can't trick your terminal | Control codes are taken out | `no terminal codes reach the screen` |
 | Brings nothing along | No dependencies, no install scripts | `the package runs nothing on install and depends on nothing` |
 
-In a terminal, an audit that fails also offers to open your coding agent. That happens only when you pick one.
+In a terminal, an audit that fails offers to open your coding agent, and so do `new`, `setup` and `fix`. That happens only when you pick one.
 
 One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a project you don't trust, run it from another folder and add the path.
 
 ## The source
 
-Under 1,000 lines of plain JavaScript, with no build step.
+Under 1,200 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -87,6 +87,8 @@ Under 1,000 lines of plain JavaScript, with no build step.
 | [`src/ci.mjs`](../src/ci.mjs) | What a CI job really runs |
 | [`src/keys.mjs`](../src/keys.mjs) | Finding and hiding keys |
 | [`src/report.mjs`](../src/report.mjs) | The report as text, and before against after |
+| [`src/history.mjs`](../src/history.mjs) | Counts from the Git history, for `report` |
+| [`src/page.mjs`](../src/page.mjs) | The report as one HTML page |
 | [`src/agents.mjs`](../src/agents.mjs) | Loads `agents/*.md` |
 | [`src/standard.mjs`](../src/standard.mjs) | The nine rows, held to [STANDARD.md](../STANDARD.md) by a test |
 

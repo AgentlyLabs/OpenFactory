@@ -15,7 +15,7 @@ How Claude Code does what [the standard](../STANDARD.md) asks. Checked against h
 
 **Good to know**
 - It asks the person before writing in `.claude/` and to a few files like `.mcp.json`, and project settings can't turn that
-  off. Tell the person before the first one. *"Yes, and allow Claude to edit files in this project's .claude folder for
+  off. Nobody there to click? Go on with everything else, and put the file's text under "Waiting on you". *"Yes, and allow Claude to edit files in this project's .claude folder for
   this session"* answers it once.
 - Hooks point to scripts with `"$CLAUDE_PROJECT_DIR"/.claude/hooks/...`, so they run from any folder.
 - Changing `~/.claude/settings.json` affects every project on that machine. Say so, and do it only on a yes to that.

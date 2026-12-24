@@ -9,9 +9,11 @@ If a person gave you this link to set up their project, this is all it takes:
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
 2. **Read the steps** right after it: `npx --yes @agentlylabs/openfactory@1.1.0 guide` prints them. They are
    [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.1.0/steps/setup.md).
-3. **Show the person the result and your proposal in one message:** every file you would add or change, by name. Then wait. Write
-   nothing until they say yes to those files.
-4. **Build it,** and finish by running the audit again.
+3. **Set it up, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
+   nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Only if they
+   asked to see a plan first, show it and wait.
+4. **Prove it and report** in one message: the audit before and after, what you added, what you couldn't check and what waits on them. Then
+   ask what they want to build.
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, so start with the audit in all three. Without Node 18 or newer, read
@@ -35,7 +37,8 @@ network calls and has no dependencies. It hides the keys it recognises from all 
 project that wants to fool its own audit.
 
 ## Commands
-- `npm test` runs the tests, on Node 18 and newer. `npm run check` runs the audit on this repo.
+- `npm test` runs the tests, on Node 18 and newer. `npm run check` runs the audit on this repo. `npm run upkeep` names facts that
+  got old.
 
 ## How it fits together
 - Each reader has one home: `src/read.mjs` for files and git, `src/keys.mjs` for keys, `src/ci.mjs` for commands in CI. When one of
@@ -53,7 +56,7 @@ project that wants to fool its own audit.
 3. After a change to the steps: follow them with an agent in a new session, on a copy of a small project.
 
 ## Ask first
-Publishing to npm, creating a release or a tag, and adding a dependency.
+Changing a row or a verdict ([MAINTAINING.md](MAINTAINING.md) says how the standard changes), publishing to npm, creating a release or a tag, and adding a dependency.
 
 ## Changes
 A second agent, in a new session, reviews each change: false alarms, private data, anything that writes or connects. After you open

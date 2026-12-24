@@ -58,7 +58,7 @@ test('the example has the scores its page says', () => {
     const r = audit(project(setup, remote));
     assert.equal(new RegExp(`^## ${part}: (\\d) of 9$`, 'm').exec(example)[1], String(r.met), toText(r));
   }
-  assert.equal(audit(project(after, remote)).onWord, 3);
+  assert.equal(audit(project(after, remote)).onWord, 0);
 });
 
 test('what the report diagram shows is what the audit prints', () => {
@@ -113,9 +113,11 @@ test('reports, answers and agent files fit their schemas', () => {
   for (const dir of [ROOT, project(before, remote), project(after, remote), project({}, { git: false })]) {
     const out = JSON.parse(spawnSync(process.execPath, [CLI, dir, '--json'], { encoding: 'utf8' }).stdout);
     assert.deepEqual(faults(report, out), [], dir);
+    const board = JSON.parse(spawnSync(process.execPath, [CLI, 'report', dir, '--json'], { encoding: 'utf8' }).stdout);
+    assert.deepEqual(faults(report, board), [], `report ${dir}`);
   }
   const answers = json('schemas/answers.schema.json');
-  for (const body of [read('.openfactory.json'), after['.openfactory.json'], blocks(read('SPEC.md')).find((b) => b.lang === 'json').body]) assert.deepEqual(faults(answers, JSON.parse(body)), []);
+  for (const body of [read('.openfactory.json'), blocks(read('SPEC.md')).find((b) => b.lang === 'json').body]) assert.deepEqual(faults(answers, JSON.parse(body)), []);
   const agent = json('schemas/agent.schema.json');
   for (const f of fs.readdirSync(AGENTS_DIR)) assert.deepEqual(faults(agent, JSON.parse(blocks(read(`agents/${f}`).split('## What the audit reads')[1])[0].body)), [], f);
 });
@@ -173,7 +175,7 @@ test('the promises in docs/how-it-works.md name tests that exist', () => {
   assert.ok(named.length >= 7);
   for (const t of named) assert.ok(tests.includes(`test('${t}'`), t);
   const lines = fs.readdirSync(path.join(ROOT, 'src')).reduce((n, f) => n + read(`src/${f}`).split('\n').length, 0);
-  assert.ok(lines < 1000, `src/ has ${lines} lines, and the page says under 1,000`);
+  assert.ok(lines < 1200, `src/ has ${lines} lines, and the page says under 1,200`);
 });
 
 test('every picture is there, and links to a heading lead to one', () => {

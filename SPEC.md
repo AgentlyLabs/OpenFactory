@@ -67,8 +67,8 @@ message MUST say what it looked for.
 ## 4. Verdicts
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/verdicts-dark.svg">
-  <img src="docs/diagrams/verdicts-light.svg" width="100%" alt="How a row gets its verdict. The rules are in the block below.">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/verdicts-dark.webp">
+  <img src="assets/verdicts-light.webp" width="100%" alt="How a row gets its verdict. The rules are in the block below.">
 </picture>
 
 The verdict of a row is one of `pass`, `fail`, `ask` and `skip`. A checker MUST take it from the row's findings in this order:
@@ -130,7 +130,7 @@ SHOULD read the `id`.
 | `1` | With `check` only: it doesn't |
 | `2` | The command itself was wrong |
 
-In a terminal, `openfactory` offers to open a coding agent when a row fails. After that the exit code is the agent's.
+In a terminal, `openfactory` offers to open a coding agent when a row fails, and `new`, `setup` and `fix` always do. After that the exit code is the agent's.
 
 ## 7. Agent files
 
@@ -165,7 +165,7 @@ People run a checker because a link told them to. So it:
   report that fits the schema (6) and keeps every rule in 8. It MAY find more or less than `openfactory` within a row.
 
 This version passes on form where form is all a file can show: that a check is named, not that it is good. A checker MUST say so where it matters, and
-[the setup](steps/setup.md#5-prove-it) covers the rest by breaking the program in a copy.
+[the setup](steps/setup.md#4-prove-it) covers the rest by breaking the program in a copy.
 
 ## 10. Versions
 

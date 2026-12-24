@@ -53,13 +53,14 @@ The other rows are a CI job that runs the tests (`fresh-copy`), and `upkeep` and
 That goes in `.openfactory.json` in the top folder. Use `yes` instead of `skip` for something that really runs elsewhere, and say
 where.
 
-Look before you write an answer: the project's docs and history may name schedules and tools the person forgot. Point to the place
+Only the person's own words, or a place in the project that says it, make an answer. The docs and history may name schedules and tools. Point to the place
 that already lists them and give facts with a date ("it opened a change on 20 December"). Never write "the only one" or "is
 switched on": nobody updates that line when it stops being true.
 
 ## upkeep
 
-Only after the check passes in a fresh copy. Start with **one** job, picked from what the audit found:
+Only after the check passes in a fresh copy, and only once the person said yes to it. In a setup, put it under "Waiting on you": **one** job, picked
+from what the audit found:
 
 | Job | Prompt |
 |---|---|
@@ -76,9 +77,9 @@ It runs on the person's own plan and under their name. Say so, and get a yes to 
 
 ## tools
 
-Ask where the answers are when something breaks: errors, logs, data, chat, documents. Suggest one or two, read-only where the
-tool allows it. A shared connection goes in the repo with a variable in place of any key. If the project has nothing running,
-answer the row with a `skip`, as shown above.
+Where are the answers when something breaks: errors, logs, data, chat, documents? Name one or two worth connecting, read-only where the
+tool allows it, under "Waiting on you". A shared connection goes in the repo with a variable in place of any key. Something that runs nowhere, like a
+library, needs none: say what shows that, and give them the `skip` from above.
 
 ## principles
 
@@ -88,7 +89,7 @@ Three short pages, or three headings in `AGENTS.md` for a small project, only wh
 - **Design:** how it should look, read and behave. For a library, that is its interface.
 - **Security:** what needs protecting, from whom, and which risks are accepted. Say what is *not* a concern too.
 
-Draft from the README and the code. Mark every guess *(guess)*, and ask the person to correct those lines. Say in `AGENTS.md`
+Draft from the README and the code, and mark every guess *(guess)*. Name those lines in your report, so the person can correct them. Say in `AGENTS.md`
 when to read each page: a page no agent is told about may as well not exist.
 
 ## instructions
@@ -97,7 +98,7 @@ when to read each page: a page no agent is told about may as well not exist.
   what the file should do. Never add an empty file so the audit passes, and never delete a settings file
   because some of its lines are wrong. A wrong command costs more than a missing one.
 - What every agent needs goes in `AGENTS.md`. An agent that reads another file imports it, for example a `CLAUDE.md` with the
-  one line `@AGENTS.md`. When a project already keeps everything in `CLAUDE.md`, ask before moving it.
+  one line `@AGENTS.md`. When a project already keeps everything in `CLAUDE.md`, leave it there.
 - It holds what the code can't show: commands, traps, decisions. Leave out folder listings and dependency lists. Aim for under
   200 lines, and put what one part of the code needs next to that part.
 - Turn recipes into the result wanted: "Find the cause, fix it, add a test that failed before".
@@ -111,15 +112,16 @@ when to read each page: a page no agent is told about may as well not exist.
 Two lists. **Goes without asking:** reading, tests, builds, edits inside the project. **Ask first:** deleting data, sending
 messages, spending money, touching production, changing who has access. Write the second as an "Ask first" heading in
 `AGENTS.md`, with this project's own examples, and put what must never happen in the agent's own rules, which can refuse.
-Test each such rule by causing it. Never suggest turning permissions off.
+Test each such rule by causing it. Never suggest turning permissions off. A rule that lets
+more run without a click is theirs to add: give them the text.
 
 ## fresh-copy
 
 Clone the project to a temporary folder, follow the README and run the check. What was missing is the work: a setup step, a
-variable, a file that is only on one machine. Commit the lockfile, and have CI run the tests.
+variable, a file that is only on one machine. Add the lockfile if there is none (the commit is theirs), and have CI run the tests.
 
-The CI job for a first setup runs the one check command and nothing else. To keep the standard in CI too, offer the person
-`openfactory check` as its own job, once every row passes: before that it fails on every change. The file to copy is
+The CI job for a first setup runs the one check command and nothing else. To keep the standard in CI too, name
+`openfactory check` in your report as its own job, once every row passes: before that it fails on every change. The file to copy is
 https://github.com/AgentlyLabs/openfactory/blob/v1.1.0/templates/openfactory.yml. The badge is that job's own, so it is only
 green when the check is:
 

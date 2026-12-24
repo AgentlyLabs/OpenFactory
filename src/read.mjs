@@ -34,6 +34,8 @@ export function git(root, args, options = {}) {
   return spawnSync(file, [...SAFE_GIT, '-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, ...SAFE_ENV }, ...options });
 }
 
+export const TEST_FILE = /(^|\/)(tests?|specs?|__tests__|e2e|cypress)\/|[._-](test|spec)\.[a-z]+$|_test\.(go|py|rb|exs)$|(^|\/)tests?\.py$|(^|\/)test_[^/]+\.py$|Tests?\.(java|kt|swift|cs)$/;
+
 // 'inside', 'outside' or 'missing'. A path or a link that leaves the project is never followed to its content.
 export function place(root, file) {
   const top = fs.realpathSync(root);

@@ -5,25 +5,27 @@ that your project gets better. Did you try it on yours? [Tell us what happened](
 
 ## Does the setup itself work?
 
-"Tried" in the README means an existing setup, code without one and an empty folder, each on a small sample project, with scripted answers that
-said yes to the proposal. In the last round before the first release, 24 December 2026:
+"Tried" in the README means an existing setup, code without one and an empty folder, each on a small sample project. With version 1.1.0, 24 December
+2026: one pasted message, no answer from anyone, and the audit run by us afterwards.
 
-| | Setups | Finished | Broke each rule in the program and saw the check fail |
-|---|---|---|---|
-| Claude Code, on Sonnet 5.6 | 3 | 2, and 1 waited for a click | 3 |
-| Codex, on `gpt-6-luna` | 6 | 6 | **0** |
+| | Broken setup | Code, no setup | Empty folder | Time |
+|---|---|---|---|---|
+| Claude Code, on Sonnet 5.6 | 6 and 5 of 9 | 7 and 7 of 9 | 4 and 4 of 9 | 25 to 82 s |
+| Codex, on `gpt-6-luna` with high effort | 7 of 9 | 7 of 9 | 4 of 9 | 48 to 216 s |
+| Codex, on `gpt-5.6-terra` | 7 of 9 | 7 of 9, one of them on the team's word | 4 of 9 | 64 to 310 s |
+| Codex, left on its defaults | 5 or more in 2 of 6 | 5 or more in 2 of 6 | 4 or 5 of 9 in 3 of 3 | 14 to 207 s |
 
-"Finished" means the agreed files are there and the tests pass. A GitHub repo was still open, and in Codex's empty folders
-so was `git init`.
-
-**With version 1.0.0 from npm, one small project each,** 24 December 2026:
-
-- **Claude Code:** from 0 to 8 of 9 rows, 3 of them on the team's word. It left the ninth, its settings file, to the person
-  ([the files](example.md)).
-- **Codex:** from 0 to 9 of 9 rows, 2 of them on the team's word, after we told it twice more to go on. It put its new test into an existing test file, which the steps
-  forbid. It skipped breaking the rules to prove its check, and said so.
+- **What stays open is mostly the person's:** whether work runs on a schedule, and which tools are connected. An empty folder has no program yet, so
+  the rows about checking one come with the first job.
+- **Claude Code** left its settings file to the person in both broken setups, and once wrote no CI file.
+- **Codex on its default** read the steps, then ended its turn with a plan or a question in 8 of 12 projects with code. We changed the wording between
+  those runs, and it still happened. Once it reported files it had never written: look at `git status`, not only at the report.
+- **Codex on `gpt-5.6-terra`** answered one row for the team, which the steps forbid.
+- We read the reports of three of the four longer Codex runs. All three say that they broke rules in a copy and saw the check fail.
 
 ## Does later work go through the factory?
+
+Measured with version 1.0.0, whose setup still showed a proposal first.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/results-dark.svg">
@@ -56,14 +58,11 @@ the check the setup wrote. Claude Code's still had its unit tests then, Codex's 
 
 - **Claude Code** needs your click before it changes `.claude/settings.json`. Without it, that one file stays as it was, and you get the
   text to put there yourself.
-- **Codex skips the proof.** In projects that had code already, its check was still only the old tests: 4 of 4. Ask for one command that starts
-  the program and for each rule broken once in a temporary copy, and look for the failing output. Asking once was often not enough.
+- **Give Codex time to think.** Start it with `codex -c model_reasoning_effort="high"`, or choose the effort with `/model`. On its default it often stops
+  before it has written anything. Then say "go on".
 - **Codex's sandbox** lets no program open a port while network access is off, which is the default. A check that starts a server fails there
   until you allow that command. Our tests ran with network access on.
-- **Codex can leave a file out of its proposal,** and in one earlier run it wrote before it had proposed anything. Say yes only to a list of
-  files you have seen. In an empty folder it may leave `git init` to you.
-- **Codex can stop halfway,** in one earlier run even with a file deleted for a while. Ask it to run the audit again and go on: the audit names
-  a committed setup file that is gone. Start with everything committed, so Git still has it.
-- **A second "yes" after the setup** can be taken as the go for the first job the agent proposed, and that one changes your code. Both have done
-  that once.
+- **Codex's sandbox can refuse `git init`** in an empty folder. Then that one command is yours.
+- **Start with everything committed,** so Git can bring back any line. One earlier Codex run had a file deleted for a while.
+- **The first job starts with questions.** After the setup, say what you want to build. The agent answers with its best guesses, and "yes" starts the work.
 - "Not yet" means there is a guide from that agent's docs, and nobody has tried it.
