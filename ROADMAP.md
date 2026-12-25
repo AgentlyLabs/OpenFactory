@@ -26,7 +26,8 @@ Planned, not built yet. Each week the biggest waste, in hours lost, will become 
 will be read again, and if the fix didn't help, the report will say so.
 
 ## More factories
-A factory is the same pillars, set up for one kind of work: roles, workflows, checks, limits, a standard and numbers. Today the audit still
+An AI factory is the same six building blocks, set up for one kind of work: roles, workflows, checks, limits, a standard and numbers.
+Software is the one we put our weight behind, because we work in it every day. Today the audit still
 looks for tests, Git and CI, so it judges software only. A second factory comes when it can prove its work is good without them.
 
 ## What it won't become

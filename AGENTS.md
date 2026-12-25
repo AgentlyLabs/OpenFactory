@@ -1,7 +1,7 @@
 # OpenFactory
 
 <!-- agent-block -->
-**OpenFactory is the open standard for building software with AI agents, and the tool that tests a project against it.**
+**OpenFactory is the open standard for AI factories. Its tool sets up the first one, a software factory, and tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
 1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.9.0 setup`. It adds the building blocks that are

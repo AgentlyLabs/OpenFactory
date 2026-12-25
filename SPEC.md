@@ -1,6 +1,6 @@
 # OpenFactory specification
 
-**Version 1.** OpenFactory is the open standard for building software with AI agents: what a software factory must have, and how to tell. It
+**Version 1.** OpenFactory is the open standard for AI factories. This is its first one, the software factory: what it must have, and how to tell. It
 fixes what must be true and leaves how to each team. This page is for people who build tools on the standard, or who want to know exactly what a verdict means. To set up a
 project you need only the [README](README.md); for the nine rows in plain words, read [STANDARD.md](STANDARD.md).
 

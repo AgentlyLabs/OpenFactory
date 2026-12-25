@@ -1,7 +1,7 @@
 {
   "name": "@agentlylabs/openfactory",
   "version": "1.9.0",
-  "description": "The open standard for building software with AI agents. It defines what a software factory is, tests your project against it and sets yours up, and everything on top is yours to change.",
+  "description": "The open standard for AI factories: roles, workflows, checks, limits, a standard and numbers. It starts with software: sets up your software factory, tests it and shows how it runs.",
   "type": "module",
   "license": "MIT",
   "author": "Agently (https://agently.dev)",

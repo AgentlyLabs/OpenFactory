@@ -1,6 +1,6 @@
 # The OpenFactory standard
 
-Version 1. What a software factory is: a project in which any coding agent can find work, build it, check it and ship it, and people
+Version 1. The standard of the [software factory](factories/software), the first of the [AI factories](README.md#what-an-ai-factory-is): a project in which any coding agent can find work, build it, check it and ship it, and people
 decide what matters.
 
 There are nine rows under four stations. Each says what the project has, and how to tell. A row **passes** when its test

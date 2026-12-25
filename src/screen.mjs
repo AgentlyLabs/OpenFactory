@@ -172,10 +172,10 @@ const maker = (t) => `${ink('Made by', mix('base', 'dim', t))} ${bold(ink('Agent
 /** The first seconds: the name lights up and the builder works while the factories are read. */
 export function opening({ factories, status = {}, tick = 0 }, t, dims) {
   const rows = factories.slice(0, 4).map((f) => { const s = status[f.folder]; return pad(`${s ? ink('✓', 'good') : spinner(tick)} ${s ? cut(f.name, 28) : dim(cut(f.name, 28))}`, 30); });
-  return centred([...(small(dims) ? [bold('OpenFactory')] : [...belt(tick, dims.width - 4), '', ...name(Math.min(1, t / 0.55))]), '', dim('The open standard for software factories'), maker((t - 0.55) / 0.2), '', ...rows], dims);
+  return centred([...(small(dims) ? [bold('OpenFactory')] : [...belt(tick, dims.width - 4), '', ...name(Math.min(1, t / 0.55))]), '', dim('The open standard for AI factories'), maker((t - 0.55) / 0.2), '', ...rows], dims);
 }
 /** No factory yet: what this is, and one key to begin. */
 export function welcome({ folder, tick = 0, wide = false }, dims) {
-  return centred([...(small(dims) ? [bold('OpenFactory')] : [...belt(tick, dims.width - 4), '', ...name(1)]), '', bold('See how well your software factory runs'), dim('What ships, how fast, who works on it, and what waits for you'), maker(1), '',
+  return centred([...(small(dims) ? [bold('OpenFactory')] : [...belt(tick, dims.width - 4), '', ...name(1)]), '', bold('See how well your factory runs'), dim('What ships, how fast, who works on it, and what waits for you'), maker(1), '',
     ...(wide ? [cut('Go to the folder of a project, and start openfactory there', dims.width - 2)] : [`${pill('Enter', 'pink')}  add ${bold(cut(folder, 40))}`, '', dim('It only reads your project')]), '', `${ink('q', 'pink')} ${dim('quit')}`], dims);
 }

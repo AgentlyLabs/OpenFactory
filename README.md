@@ -4,7 +4,7 @@
 
 <h1 align="center">OpenFactory</h1>
 
-<p align="center"><b>The open standard for software factories run by AI agents.</b><br>Any model. Any coding agent. Your own team and rules.</p>
+<p align="center"><b>The open standard for AI factories.</b><br>Six building blocks for work that agents do and people decide on. Software comes first.</p>
 
 <p align="center">
   <a href="https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml"><img src="https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
@@ -13,10 +13,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6550B5" alt="MIT"></a>
 </p>
 
-Agents do good work when the place they work in is set up well: clear roles, a way for work to move, checks that can fail, and limits on what
-they decide alone. **OpenFactory gives you that place, as plain files you own.**
+**An AI factory is a place where AI agents do the work and people make the decisions.** It needs clear roles, a way for work to move, checks that
+can fail, and limits on what agents decide alone. OpenFactory gives you these building blocks, as plain files you own.
 
-One message turns your project into a software factory: agents build, check, review and ship, and you decide what matters.
+**The software factory is the first one, and the one we're doubling down on.** One message sets it up in your project: agents build, check, review and
+ship, with any model and any coding agent.
 
 > ### Don't want to host it yourself? Use Agently Rooms
 >
@@ -41,6 +42,35 @@ Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfac
 3. **You say what to build.** Your agent builds it, checks it, has a second agent review it, and merges by itself once both are clean.
 
 You decide the risky things: money, access, deleting, production. A project that already has instructions keeps them, and your agent repairs what is wrong.
+
+## What an AI factory is
+
+**Six building blocks, the same in every factory.** What you put in them makes it a factory for software, or for something else. Here is what the software
+factory puts in them:
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="assets/pillar-roles.webp" width="100%" alt="A person made of pink blocks"><br><b>Roles</b><br>A lead, a builder, a reviewer</td>
+<td width="33%" valign="top"><img src="assets/pillar-flows.webp" width="100%" alt="Three blue blocks, each leading to the next"><br><b>Workflows</b><br>Feature, bug, review, upkeep</td>
+<td width="33%" valign="top"><img src="assets/pillar-checks.webp" width="100%" alt="A green tick made of blocks"><br><b>Checks</b><br>Tests, a real try, a second agent</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="assets/pillar-limits.webp" width="100%" alt="A yellow padlock made of blocks"><br><b>Limits</b><br>Money, access, deleting, production wait for you</td>
+<td width="33%" valign="top"><img src="assets/pillar-standard.webp" width="100%" alt="A list with three green boxes"><br><b>Standard</b><br><a href="#the-nine-rows">Nine rows</a>, one test for each</td>
+<td width="33%" valign="top"><img src="assets/pillar-numbers.webp" width="100%" alt="Three violet bars, each higher than the last"><br><b>Numbers</b><br>What shipped, how fast, what broke</td>
+</tr>
+</table>
+
+| Factory | Where it stands |
+|---|---|
+| **[Software](factories/software)** | Ready. We hold our own engineering to it, and it gets most of our work |
+| **Other kinds of work** | Next. Each one still needs checks that prove its work is good. [Roadmap](ROADMAP.md#more-factories) |
+
+## The software factory
+
+Work comes in on one side and leaves checked on the other.
+
+<img src="assets/factory.webp" width="100%" alt="Four block characters work along one conveyor belt: Find, Build, Check and Ship. Grey blocks come in on the left, turn white at Build, and leave with a green tick after Check.">
 
 ## See how it runs
 
@@ -81,27 +111,6 @@ Agently is free to start, without a card, on a Mac with Apple silicon: with free
 
 **[Try Agently Rooms for free](https://agently.dev)** or [download it for Mac](https://agently.dev/download/mac).
 
-## What a factory is
-
-<img src="assets/factory.webp" width="100%" alt="Four block characters work along one conveyor belt: Find, Build, Check and Ship. Grey blocks come in on the left, turn white at Build, and leave with a green tick after Check.">
-
-**Six pillars, the same in every factory.** What you put in them makes it yours.
-
-<table>
-<tr>
-<td width="33%" valign="top"><img src="assets/pillar-roles.webp" width="100%" alt="A person made of pink blocks"><br><b>Roles</b><br>A lead, a builder, a reviewer</td>
-<td width="33%" valign="top"><img src="assets/pillar-flows.webp" width="100%" alt="Three blue blocks, each leading to the next"><br><b>Workflows</b><br>Feature, bug, review, upkeep</td>
-<td width="33%" valign="top"><img src="assets/pillar-checks.webp" width="100%" alt="A green tick made of blocks"><br><b>Checks</b><br>Tests, a real try, a second agent</td>
-</tr>
-<tr>
-<td width="33%" valign="top"><img src="assets/pillar-limits.webp" width="100%" alt="A yellow padlock made of blocks"><br><b>Limits</b><br>Money, access, deleting, production wait for you</td>
-<td width="33%" valign="top"><img src="assets/pillar-standard.webp" width="100%" alt="A list with three green boxes"><br><b>Standard</b><br><a href="#the-nine-rows">Nine rows</a>, one test for each</td>
-<td width="33%" valign="top"><img src="assets/pillar-numbers.webp" width="100%" alt="Three violet bars, each higher than the last"><br><b>Numbers</b><br>What shipped, how fast, what broke</td>
-</tr>
-</table>
-
-Software is [the default](factories/software), and the only factory that is ready. [What comes next](ROADMAP.md#more-factories)
-
 ## Make it yours
 
 Tell your agent what you want. It changes a page, not code.
@@ -115,7 +124,7 @@ Tell your agent what you want. It changes a page, not code.
 
 ## The nine rows
 
-A setup for agents breaks without a sound: a renamed script, a hook without its file. These nine rows catch it.
+What the software factory is held to. A setup for agents breaks without a sound: a renamed script, a hook without its file. These nine rows catch it.
 
 <img src="assets/setup-page.webp" width="100%" alt="The Setup page of the screen for a small sample project. Before the setup, 0 of 9 rows hold: a lint command that does not exist, an agent that never sees AGENTS.md, a hook without its script, an instruction to skip failing tests. After it, 7 of 9 hold, and two wait for a person.">
 
@@ -185,7 +194,7 @@ almost four times as long and wasn't right more often. Codex skipped the review.
 <summary><b>For coding agents: the exact steps</b></summary>
 
 <!-- agent-block -->
-**OpenFactory is the open standard for building software with AI agents, and the tool that tests a project against it.**
+**OpenFactory is the open standard for AI factories. Its tool sets up the first one, a software factory, and tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
 1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.9.0 setup`. It adds the building blocks that are
