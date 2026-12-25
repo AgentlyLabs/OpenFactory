@@ -63,9 +63,9 @@ You run this because of a link, on a project you care about. What holds each pro
 
 | Promise | How | Test |
 |---|---|---|
-| Runs none of your code | It starts one program, `git`, found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
+| Runs none of your code | Apart from `run`, it starts one program, `git`, found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
 | Sends nothing | There is no network code in the source | `the package runs nothing on install and depends on nothing` |
-| The audit writes nothing | One file, `src/base.mjs`, can make files, and only `new` and `setup` use it. No code renames or deletes | `the package runs nothing on install and depends on nothing` |
+| The audit writes nothing | Only `new` and `setup` make files in a project. `run` keeps its notes in your home folder, and its work in a worktree there. No code renames or deletes | `the package runs nothing on install and depends on nothing` |
 | A setup changes no file of yours | It opens each file as a new one, which fails when one is there, and follows no link out of the project | `the building blocks never replace a file or leave the project` |
 | Stays in the folder | Every path is resolved before it is read | `nothing outside the project is read, and nothing endless` |
 | Shows no keys it recognises | Values are hidden in every output, JSON too | `a key is never printed, wherever it stands` |
@@ -73,12 +73,13 @@ You run this because of a link, on a project you care about. What holds each pro
 | Brings nothing along | No dependencies, no install scripts | `the package runs nothing on install and depends on nothing` |
 
 In a terminal, an audit that fails offers to open your coding agent, and so do `new`, `setup` and `fix`. That happens only when you pick one.
+[`run`](run.md) starts the agent you name, and says what it may do.
 
 One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a project you don't trust, run it from another folder and add the path.
 
 ## The source
 
-Under 1,400 lines of plain JavaScript, with no build step.
+Under 1,600 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|

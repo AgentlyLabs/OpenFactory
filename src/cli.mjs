@@ -12,6 +12,7 @@ import { history } from './history.mjs';
 import { clean } from './keys.mjs';
 import { toPage } from './page.mjs';
 import { toBoard, toDiff, toText } from './report.mjs';
+import { list, load, start, step, workers } from './run.mjs';
 import { limitProblem, toWatch, watch } from './watch.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -30,7 +31,7 @@ const JOBS = {
 
 const HELP = `${COMMAND} ${pkg.version}
 Sets up a project for coding agents, and tests it against the OpenFactory standard. Sends nothing.
-"new" and "setup" add the building blocks that are missing, as new files. All the others only read.
+"new" and "setup" add the building blocks that are missing, as new files. "run" starts an agent of yours. All the others only read.
 
   ${COMMAND} new               start a project in an empty folder
   ${COMMAND} setup [folder]    set up a project that has code (--plan shows the files and writes none)
@@ -40,6 +41,11 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
   ${COMMAND} report [folder]   the score and the work in numbers (--html > report.html makes a page)
   ${COMMAND} check [folder]    for CI: exit 1 unless every row passes
   ${COMMAND} watch [folder]    your own numbers against your own limits: exit 1 when one needs a look (--facts <file>)
+
+  ${COMMAND} run "<task>"      give a task to an agent, in a worktree of its own. For projects you trust
+      --with <worker>         which one, from ~/.openfactory/workers.json or the agents found here
+      --on <id>               go on with a task: another worker takes over, or --as reviewer reads it
+                              "run" alone lists your tasks and workers
 
   ${COMMAND} guide [name]      print the steps for an agent to follow
                               names: ${Object.keys(GUIDES).join(', ')}
@@ -113,10 +119,44 @@ function watched(dir, file, asJson) {
   return console.log(asJson ? JSON.stringify({ version: 1, tool: pkg.version, rows }, null, 2) : toWatch(rows, { name: clean(path.basename(path.resolve(dir))), paint }));
 }
 
+// One step of a task: one worker, one role. Which worker comes next is for the lead or the person to say.
+async function runTask(argv) {
+  // Set by a Git hook that called us, these would send every Git command of the worker to the person's own folder.
+  for (const k of Object.keys(process.env)) if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|PREFIX|OBJECT_DIRECTORY|NAMESPACE)$/.test(k)) delete process.env[k];
+  const lines = (text) => text.split('\n').map(clean).join('\n');
+  const value = (flag) => { const i = argv.indexOf(flag); return i < 0 ? undefined : argv.splice(i, 2)[1] ?? ''; };
+  const [who, role = 'builder', id] = [value('--with'), value('--as'), value('--on')];
+  const wrong = argv.find((a) => a.startsWith('-'));
+  if (wrong) return fail(`Unknown option ${wrong}`);
+  if (!['builder', 'reviewer'].includes(role)) return fail('--as takes builder or reviewer');
+  if (argv.length > 1) return fail('Put the task in quotes, as one text');
+  if (argv.length && !argv[0].trim()) return fail('The task is empty');
+  try {
+    const all = workers(AGENTS, '.');
+    if (!argv.length && id === undefined) {
+      const tasks = list().map((t) => `  ${t.id}\n    ${t.steps.map((s) => `${s.role} ${s.worker}: ${s.ok ? s.verdict ?? 'done' : s.why}`).join(' · ') || 'no step ended yet'}`);
+      return console.log(lines(`Workers: ${all.map((w) => w.name).join(', ') || 'none found'}\nTasks:${tasks.length ? `\n${tasks.join('\n')}` : ' none yet'}`));
+    }
+    if (id !== undefined && argv.length) return fail('--on goes on with the task it has, so give no new one');
+    if (id === undefined && role === 'reviewer') return fail('A review needs --on <id>: the task to read');
+    const worker = who === undefined ? all[0] : all.find((w) => w.name === who);
+    if (!worker) return fail(`No worker ${who ?? 'found'}. There are: ${all.map((w) => w.name).join(', ') || 'none'}`);
+    const task = id === undefined ? start('.', argv[0]) : load(id);
+    if (role === 'reviewer' && !task.steps.length) return fail('Nothing was built in this task yet');
+    if (task.left) console.error('Your changes that are not committed are not part of this task.');
+    console.error(`${worker.name} starts as ${role}. Task: ${task.id}\nFolder: ${task.work}`);
+    const s = await step(task, worker, role);
+    if (!s.ok || s.verdict === 'not ready') process.exitCode = 1;
+    const next = !s.ok ? `Go on: ${COMMAND} run --on ${task.id} --with <worker>${role === 'reviewer' ? ' --as reviewer' : ''}` : s.verdict === 'not ready' ? `Fix it: ${COMMAND} run --on ${task.id} --with <worker>` : role === 'builder' ? `Review: ${COMMAND} run --on ${task.id} --as reviewer --with <worker>` : s.loose ? `Not committed yet: the work is in ${task.work}, on the branch ${s.branch}` : `The branch: ${s.branch}`;
+    return console.log(lines(`${s.handover}\n\n${worker.name}, ${role}: ${s.ok ? 'done' : s.why}, ${s.seconds} s, ${s.changed ? 'files changed' : 'no file changed'}${s.ok || !s.lastWords ? '' : `\nIts last words: ${s.lastWords}`}\nLog: ${s.log}\n${next}`));
+  } catch (e) { return fail(clean(e.message)); }
+}
+
 const COLOURS = { green: 32, red: 31, yellow: 33, violet: 35, dim: 90 };
 const paint = (s, colour) => (process.stdout.isTTY && !process.env.NO_COLOR ? `\x1b[${COLOURS[colour]}m${s}\x1b[0m` : s);
 
 async function main(argv) {
+  if (argv[0] === 'run' && !argv.includes('--help')) return runTask(argv.slice(1));
   if (argv.includes('--help')) return console.log(HELP);
   if (argv.includes('--version')) return console.log(pkg.version);
   const ci = argv.indexOf('--compare');

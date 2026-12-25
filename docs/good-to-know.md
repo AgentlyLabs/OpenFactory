@@ -30,8 +30,8 @@ For programs there is `--json` ([schema](../schemas/report.schema.json)), and `-
 
 ## Safe to run, in full
 
-- The audit only reads. `new` and `setup` add new files, and never change, replace or delete one. Nothing here runs your code or makes network
-  calls. (`npx` itself downloads the
+- The audit only reads. `new` and `setup` add new files, and never change, replace or delete one. None of these runs your code or makes network
+  calls. [`run`](run.md) starts an agent of yours, which does what you let it. (`npx` itself downloads the
   package, and npm follows a project's own `.npmrc`. In a project you don't trust, run it from another folder and name the project.)
 - No dependencies and no install scripts. It hides the keys it recognises from everything it prints.
 - The steps tell your agent to write only the setup's own files, to leave your app's code alone and to commit nothing, so `git status` and

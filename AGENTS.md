@@ -4,12 +4,12 @@
 **OpenFactory is the open standard for building software with AI agents, and the tool that tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.5.0 setup`. It adds the building blocks that are
+1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.6.0 setup`. It adds the building blocks that are
    missing, as new files: how agents work here, what they must ask first, a page for each
    workflow, and a CI job that runs the tests. It never changes, replaces or
    deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
-2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.5.0/steps/setup.md).
+2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.6.0/steps/setup.md).
 3. **Make it fit, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
    nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Asked only to look?
    Leave out the word `setup`, and nothing is written. Asked for a plan first? Add `--plan`, show it and wait.
@@ -18,7 +18,7 @@ If a person gave you this link to set up their project, this is all it takes:
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, and the command finds out which one it is. Without Node 18 or newer, read
-[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.5.0/STANDARD.md) and the steps, and test each row by reading.
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.6.0/STANDARD.md) and the steps, and test each row by reading.
 <!-- /agent-block -->
 
 Everything below is for working on OpenFactory itself.
@@ -32,7 +32,7 @@ Short, plain words, for someone who has never set up an agent. Say what is wrong
 line with four stations, in dark and light.
 
 ## Security
-A person runs this because of a link, so what needs protecting is their project and their trust. The audit only reads, and only `src/base.mjs` makes files, never over one that is there. It starts no
+A person runs this because of a link, so what needs protecting is their project and their trust. The audit only reads, and only `src/base.mjs` makes files in a project, never over one that is there. An agent starts only when the person picks it at the terminal or uses `run`, never by a word in the project. The rest starts no
 program but `git` (with the project's own git programs switched off), reads nothing outside the folder, makes no
 network calls and has no dependencies. It hides the keys it recognises from all output. Not a concern: a wrong verdict caused by a
 project that wants to fool its own audit.

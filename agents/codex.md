@@ -30,6 +30,7 @@ How Codex does what [the standard](../STANDARD.md) asks. Checked against https:/
   "name": "Codex",
   "command": "codex",
   "tested": "0.178.0-alpha.5",
+  "run": { "builder": ["exec", "--ignore-user-config", "--sandbox", "workspace-write", "{task}"], "reviewer": ["exec", "--ignore-user-config", "--sandbox", "read-only", "{task}"] },
   "docs": "https://learn.chatgpt.com/docs/",
   "uses": ["(^|/)\\.codex/(config\\.toml|hooks\\.json|rules/|agents/|hooks/)", "(^|/)AGENTS\\.override\\.md$"],
   "instructions": ["AGENTS.md"],

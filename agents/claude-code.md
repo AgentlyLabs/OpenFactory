@@ -29,6 +29,7 @@ How Claude Code does what [the standard](../STANDARD.md) asks. Checked against h
   "name": "Claude Code",
   "command": "claude",
   "tested": "2.1.358",
+  "run": { "builder": ["-p", "{task}", "--permission-mode", "auto", "--strict-mcp-config"], "reviewer": ["-p", "{task}", "--permission-mode", "auto", "--strict-mcp-config", "--disallowedTools", "Edit,Write,NotebookEdit"] },
   "docs": "https://code.claude.com/docs/en/",
   "uses": ["(^|/)CLAUDE(\\.local)?\\.md$", "(^|/)\\.claude/(settings(\\.local)?\\.json|(rules|skills|agents|commands|hooks)/)"],
   "instructions": ["CLAUDE.md", ".claude/CLAUDE.md"],

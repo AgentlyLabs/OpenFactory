@@ -31,7 +31,7 @@ const SAFE_ENV = { GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: 'none', GIT_TERMI
 export function git(root, args, options = {}) {
   const file = program('git', root);
   if (!file) return { status: null, stdout: '', stderr: '', error: new Error('git is not installed') };
-  return spawnSync(file, [...SAFE_GIT, '-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, ...SAFE_ENV }, ...options });
+  return spawnSync(file, [...SAFE_GIT, '-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 28, ...options, env: { ...process.env, ...SAFE_ENV, ...options.env } });
 }
 
 export const TEST_FILE = /(^|\/)(tests?|specs?|__tests__|e2e|cypress)\/|[._-](test|spec)\.[a-z]+$|_test\.(go|py|rb|exs)$|(^|\/)tests?\.py$|(^|\/)test_[^/]+\.py$|Tests?\.(java|kt|swift|cs)$/;

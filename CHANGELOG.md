@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- **New: `run` gives a task to an agent.** It works in a worktree of its own and leaves a handover. Another agent goes on where it stopped, or
+  reviews the change in a fresh session. Works with Claude Code and Codex as they are, and with any command line agent you list.
+  [How, and what to know first](docs/run.md).
+
 ## 1.5.0
 
 - **A project with instructions of its own gets the three roles too,** unless it has agent files already. Its own rules win: where a person
