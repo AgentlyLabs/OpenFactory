@@ -3,8 +3,8 @@ const KEY = String.raw`\b(sk-[A-Za-z0-9_-]{16,}|sk_live_\w{16,}|gh[pousr]_\w{30,
 const ADDRESS = String.raw`(:\/\/[^\/\s:@]+:)([^@\s\/$<{%][^@\s\/]*)@`;
 
 // What follows "Bearer", "--api-key" or "TOKEN=", when it looks made by a machine.
-const VALUE = String.raw`(?![$<{%])(?=[^\s"',]*\d)[^\s"',]{12,}`;
-const NAMED = new RegExp(String.raw`(\b(?:Bearer|Basic)\s+|--?[\w-]*(?:key|token|secret|password)["']?[\s=,]+["']?|\b\w*(?:key|token|secret|password)["']?\s*[=:]\s*["']?)${VALUE}`, 'gi');
+const VALUE = String.raw`(?![$<{%])(?=[^\s"',]{0,2000}\d)[^\s"',]{12,}`;
+const NAMED = new RegExp(String.raw`(\b(?:Bearer|Basic)\s+|--?[\w-]{0,200}(?:key|token|secret|password)["']?[\s=,]+["']?|\w{0,60}(?:key|token|secret|password)["']?\s*[=:]\s*["']?)${VALUE}`, 'gi');
 
 // Everything printed passes here: no key, no password in an address, no terminal codes, one line per value.
 export function clean(value) {

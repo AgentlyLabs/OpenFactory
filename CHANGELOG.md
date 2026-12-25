@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0
+
+- **New: rules of your own.** Under `expects` in `.openfactory.json`, a team adds what it expects on top of the standard. Each becomes a row of
+  the check, marked as the team's own. [How](STANDARD.md#expecting-more-than-the-standard).
+- **A factory is now a configuration.** The roles, the workflows and the nine rows for software live in
+  [`factories/software/`](factories/software/factory.json) instead of in the code. A setup makes the same files as before.
+- **Fixed in `run`:** a review could count although the reviewer had changed a file, when that happened in the same second Git last looked.
+- **Fixed:** a very long text in the settings could make the audit hang, and comparing with an earlier result no longer calls a removed rule a fix.
+
 ## 1.6.0
 
 - **New: `run` gives a task to an agent.** It works in a worktree of its own and leaves a handover. Another agent goes on where it stopped, or

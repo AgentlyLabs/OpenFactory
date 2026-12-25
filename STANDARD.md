@@ -88,6 +88,24 @@ as said by the team, with its day, apart from what the audit found itself. It co
 Write down only what someone looked at that day. If the answer is "partly", leave the row open. A broken thing stays broken: an
 answer can't hide it.
 
+## Expecting more than the standard
+
+A team can hold itself to rules of its own. Each becomes a row of the check: the file must be there, and must hold the words.
+
+```json
+{
+  "expects": {
+    "claimed-first": {
+      "station": "build", "title": "Work is claimed before it is edited", "why": "Two agents change the same file.",
+      "file": ".claude/settings.json", "says": "edit-guard.mjs"
+    }
+  }
+}
+```
+
+`says` can be left out, or be a list. It shows that the rule is still written down or wired in, not that everyone keeps to it: that is what
+your own numbers in `watch` are for.
+
 ## Not scored
 
 Some of it is habit, and no file can prove it: let one lead agent run a big job, give goals with a number in them, ask for an

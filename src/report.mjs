@@ -17,7 +17,7 @@ export function toText(r) {
   for (const station of [...new Set(ROWS.map((x) => x.station))]) {
     out.push('', station.toUpperCase());
     for (const row of r.rows.filter((x) => x.station === station)) {
-      out.push(`${STATE[row.state].padEnd(5)}${row.title}  (${row.id})`);
+      out.push(`${STATE[row.state].padEnd(5)}${row.title}  (${row.id}${row.own ? ", the team's own" : ''})`);
       if (row.said) out.push(`       Said by the team on ${row.on}, not checked here: ${row.said}`);
       const mine = r.findings.filter((f) => f.row === row.id && !(row.said && ['missing', 'ask'].includes(f.level)));
       if (!row.said && row.evidence.length) out.push(`       ${row.evidence.slice(0, 3).map((e) => `${e.what}: ${where(e) || 'yes'}`).join(', ')}${row.evidence.length > 3 ? ` and ${row.evidence.length - 3} more` : ''}`);
@@ -40,7 +40,7 @@ export function toBoard(r, h, { name, paint = (s) => s }) {
   const state = { pass: ['✓', 'green'], skip: ['–', 'dim'], ask: ['?', 'yellow'], fail: ['✗', 'red'] };
   const bar = (share) => paint('█'.repeat(Math.round(share / 5)), 'violet') + paint('░'.repeat(20 - Math.round(share / 5)), 'dim');
   const out = [`${name}: ${score(r)}`, '', `  ${r.rows.map((x) => paint('███', state[x.state][1])).join(' ')}`, ''];
-  for (const s of [...new Set(ROWS.map((x) => x.station))]) out.push(`  ${s.toUpperCase().padEnd(7)}${r.rows.filter((x) => x.station === s).map((x) => `${paint(state[x.state][0], state[x.state][1])} ${x.id}`).join('   ')}`);
+  for (const s of [...new Set(ROWS.map((x) => x.station))]) out.push(`  ${s.toUpperCase().padEnd(7)}${r.rows.filter((x) => x.station === s).map((x) => `${paint(state[x.state][0], state[x.state][1])} ${x.id}${x.own ? ' (own)' : ''}`).join('   ')}`);
   if (h) {
     const max = Math.max(...h.weeks, 1);
     const { commits, agent, code, tested, undone } = h.recent;
@@ -59,15 +59,17 @@ export function toBoard(r, h, { name, paint = (s) => s }) {
 
 export function toDiff(earlier, after) {
   const before = clean(earlier); // it comes from a file
-  const key = (f) => [f.id, f.file ?? '', f.message].join('|');
+  const own = new Set([...before.rows, ...after.rows].filter((x) => x.own).map((x) => x.id));
+  const key = (f) => (own.has(f.row) ? [f.row, f.id] : [f.id, f.file ?? '', f.message]).join('|'); // a team may reword its rule
   const now = new Set(after.findings.map(key));
   const old = new Set(before.findings.map(key));
+  const kept = new Set(after.rows.map((x) => x.id)); // a rule the team took out is not a fix
   const shown = (f) => ['problem', 'warn', 'missing'].includes(f.level);
-  const fixed = before.findings.filter((f) => shown(f) && !now.has(key(f)) && !after.findings.some((x) => x.row === f.row && x.level === 'ask' && f.level === 'missing')); // a question is not a fix;
+  const fixed = before.findings.filter((f) => shown(f) && kept.has(f.row) && !now.has(key(f)) && !after.findings.some((x) => x.row === f.row && x.level === 'ask' && f.level === 'missing')); // a question is not a fix;
   const added = after.findings.filter((f) => shown(f) && !old.has(key(f)));
   const line = (mark, f) => `  ${mark} ${f.file ? `${f.file}  ` : ''}${f.message}`;
   const out = [`Before: ${score(before)}`, `After:  ${score(after)}`, ''];
-  for (const a of after.rows) out.push(`${cap(a.station).padEnd(6)} ${a.id.padEnd(14)} ${STATE[before.rows.find((b) => b.id === a.id)?.state ?? 'ask'].padEnd(4)} → ${STATE[a.state]}${a.said ? ` (said by the team on ${a.on})` : ''}`);
+  for (const a of after.rows) out.push(`${cap(a.station).padEnd(6)} ${a.id.padEnd(14)} ${(STATE[before.rows.find((b) => b.id === a.id)?.state] ?? (a.own ? 'New' : STATE.ask)).padEnd(4)} → ${STATE[a.state]}${a.said ? ` (said by the team on ${a.on})` : ''}`);
   if (fixed.length) out.push('', `Fixed (${fixed.length})`, ...fixed.map((f) => line('✓', f)));
   if (added.length) out.push('', `New since then (${added.length})`, ...added.map((f) => line(MARK[f.level], f)));
   return out.join('\n');

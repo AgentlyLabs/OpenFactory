@@ -50,7 +50,11 @@ const out = (dir, ...args) => { const r = git(dir, args); return r.status === 0 
 // Null when Git can't say.
 function state(work, index) {
   try {
-    put(index, fs.readFileSync(path.resolve(work, out(work, 'rev-parse', '--git-path', 'index'))));
+    const real = path.resolve(work, out(work, 'rev-parse', '--git-path', 'index'));
+    put(index, fs.readFileSync(real));
+    // Git reads a file again when it is as new as the index. A copy made now would look newer than a change made in that same second.
+    const second = Math.floor(fs.statSync(real).mtimeMs / 1000);
+    fs.utimesSync(index, second, second);
     const env = { GIT_INDEX_FILE: index };
     if (git(work, ['add', '-A'], { env, maxBuffer: 1 << 28 }).status !== 0) return null;
     const tree = git(work, ['write-tree'], { env });

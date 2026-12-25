@@ -6,7 +6,7 @@ import { AGENTS } from './agents.mjs';
 import { ROWS } from './standard.mjs';
 import { testLineIn } from './ci.mjs';
 import { clean, keyIn, tomlTables } from './keys.mjs';
-import { NEGATED, PATHLIKE, SKIP_DIRS, codeIn, frontmatter, git, listFiles, place, readInside, scriptOf, sections, TEST_FILE } from './read.mjs';
+import { codeIn, flatInside, frontmatter, git, listFiles, NEGATED, PATHLIKE, place, readInside, scriptOf, sections, SKIP_DIRS, TEST_FILE } from './read.mjs';
 
 export const ANSWERS_FILE = '.openfactory.json';
 export const ANSWER_DAYS = 180;
@@ -28,6 +28,25 @@ const blocks = (text) => {
   });
   return out;
 };
+
+// What a team expects on top of the standard. The limits keep the audit quick whatever the file holds.
+const EXPECTS = 50;
+const text = (x, most) => typeof x === 'string' && x.trim() !== '' && x.length <= most;
+const object = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+
+/** What keeps an expectation from being read, or null. */
+function expectProblem(id, e) {
+  if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(id) || id.length > 60) return 'needs a name of small letters, numbers and dashes, 60 characters at most';
+  if (ROWS.some((r) => r.id === id)) return 'has the name of a row of the standard';
+  if (!object(e)) return 'needs "station", "title", "why" and "file"';
+  const odd = Object.keys(e).find((k) => !['station', 'title', 'why', 'file', 'says'].includes(k));
+  if (odd !== undefined) return `has an unknown "${clean(odd).slice(0, 40)}"`;
+  if (!ROWS.some((r) => r.station === e.station)) return `needs a "station": ${[...new Set(ROWS.map((r) => r.station))].join(', ')}`;
+  for (const k of ['title', 'why', 'file']) if (!text(e[k], 300)) return `needs a "${k}" of 300 characters at most`;
+  const says = [e.says ?? []].flat();
+  if (e.says !== undefined && (!says.length || says.length > 10 || !says.every((t) => text(t, 300)))) return 'needs "says" to be a text, or a list of 1 to 10, of 300 characters at most each';
+  return null;
+}
 
 export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date() } = {}) {
   const root = path.resolve(dir);
@@ -440,11 +459,41 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date() } 
   // --- What the person answered ------------------------------------------------------------------------------------------
   const age = (day) => Math.floor((today - Date.parse(day)) / 86400000);
   let answers = {};
+  const expected = [];
   if (has(ANSWERS_FILE)) {
-    answers = parse(ANSWERS_FILE, 'instructions', 'OpenFactory')?.answers ?? {};
+    const file = parse(ANSWERS_FILE, 'instructions', 'OpenFactory');
+    answers = object(file?.answers) ? file.answers : {};
+    if (file?.answers !== undefined && !object(file.answers)) add('instructions', 'problem', 'bad-answer', '"answers" is no list of answers by row.', { file: ANSWERS_FILE });
+    const wanted = file?.expects ?? {};
+    const badly = (message) => add('instructions', 'problem', 'bad-expectation', message, { file: ANSWERS_FILE });
+    if (!object(wanted)) badly('"expects" is no list of expectations by name.');
+    else if (Object.keys(wanted).length > EXPECTS) badly(`"expects" has more than ${EXPECTS} expectations.`);
+    else {
+      const texts = new Map();
+      for (const [id, e] of Object.entries(wanted)) {
+        const problem = expectProblem(id, e);
+        if (problem) { badly(`The expectation "${clean(id).slice(0, 60)}" ${problem}.`); continue; }
+        expected.push({ station: e.station, id, title: e.title, own: true });
+        evidence[id] = [];
+        const at = path.posix.normalize(e.file);
+        const why = `The team's reason: "${e.why}"`;
+        const lacks = (level, message, extra) => add(id, level, 'not-as-expected', `The team expects this. ${message} ${why}`, extra);
+        if (place(root, at) !== 'inside') { lacks('missing', `"${at}" isn't in the project.`); continue; }
+        // Git keeps a file under its real path, and a link on the way to it under the link's own.
+        const kept = [path.relative(realOf('.'), realOf(at)).split(path.sep).join('/'), at].map((f) => f.split('/').some((_, i, all) => set.has(all.slice(0, i + 1).join('/'))));
+        if (!fs.statSync(path.join(root, at)).isFile()) { lacks('missing', `"${at}" is no file.`); continue; }
+        if (isGit && kept.includes(false)) { lacks('missing', `"${at}" is only on this computer: Git doesn't keep it.`); continue; }
+        if (!texts.has(at)) texts.set(at, flatInside(root, at));
+        const now = texts.get(at);
+        const gone = now === null ? [] : [e.says ?? []].flat().filter((t) => !now.includes(t.replace(/\s+/g, ' ')));
+        if (now === null) lacks('ask', `"${at}" can't be read here.`, { file: at });
+        else if (gone.length) lacks('missing', `It doesn't say ${gone.map((t) => `"${t}"`).join(' or ')}.`, { file: at });
+        else saw(id, 'expected by the team', at);
+      }
+    }
     for (const [id, a] of Object.entries(answers)) {
       const text = a && 'yes' in Object(a) && 'skip' in Object(a) ? null : a?.yes ?? a?.skip;
-      if (!evidence[id]) add('instructions', 'problem', 'bad-answer', `Answers for "${id}", which isn't a row of the standard.`, { file: ANSWERS_FILE });
+      if (!Object.hasOwn(evidence, id)) add('instructions', 'problem', 'bad-answer', `Answers for "${id}", which isn't a row of the standard.`, { file: ANSWERS_FILE });
       else if (typeof text !== 'string' || text.trim().length < 10) { add(id, 'problem', 'bad-answer', 'The answer needs either a "yes" with where it is, or a "skip" with the reason, of 10 characters or more.', { file: ANSWERS_FILE }); delete answers[id]; }
       else if (!/^\d{4}-\d\d-\d\d$/.test(a.on ?? '') || !(age(a.on) >= -1)) { add(id, 'problem', 'bad-answer', 'The answer needs "on", the day someone last checked it, like "2026-12-24".', { file: ANSWERS_FILE }); delete answers[id]; }
       else if (age(a.on) > ANSWER_DAYS) { add(id, 'ask', 'old-answer', `The answer is from ${a.on}. After ${ANSWER_DAYS} days someone has to look again and put the new day in "on".`, { file: ANSWERS_FILE }); delete answers[id]; }
@@ -453,9 +502,9 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date() } 
 
   const order = { problem: 0, missing: 1, ask: 2, warn: 3, info: 4 };
   findings.sort((a, b) => order[a.level] - order[b.level]);
-  const rows = ROWS.map((r) => {
+  const rows = [...ROWS, ...expected].map((r) => {
     const levels = findings.filter((f) => f.row === r.id).map((f) => f.level);
-    const said = answers[r.id];
+    const said = Object.hasOwn(answers, r.id) ? answers[r.id] : undefined;
     const open = levels.includes('missing') || levels.includes('ask');
     const state = levels.includes('problem') ? 'fail' : open && said ? (said.skip ? 'skip' : 'pass') : levels.includes('missing') ? 'fail' : levels.includes('ask') ? 'ask' : 'pass';
     return { ...r, state, evidence: evidence[r.id], ...(open && said ? { said: said.yes ?? said.skip, on: said.on } : {}) };

@@ -46,9 +46,9 @@ export function toPage(r, h, { name, version, today = new Date() }) {
 <p class="soft small">OpenFactory report · ${date}</p>
 <h1>${esc(name)}</h1>
 <p>${esc(score(r))}</p>
-<div class="line" role="img" aria-label="${esc(r.rows.map((x) => `${x.id}: ${STATE[x.state]}`).join(', '))}">${r.rows.map((x) => `<div class="block ${x.state}" title="${esc(`${x.title}: ${STATE[x.state]}`)}">${ICON[x.state]}</div>`).join('')}</div>
+<div class="line" role="img" aria-label="${esc(r.rows.map((x) => `${x.id}: ${STATE[x.state]}`).join(', '))}">${r.rows.map((x) => `<div class="block ${x.state}" title="${esc(`${x.own ? "The team's own: " : ''}${x.title}: ${STATE[x.state]}`)}">${ICON[x.state]}</div>`).join('')}</div>
 <h2>The line</h2>
-<div class="grid">${stations.map((s) => `<section class="card"><h3>${s[0].toUpperCase()}${s.slice(1)}</h3><p class="soft small">${SAY[s]}</p>${r.rows.filter((x) => x.station === s).map((x) => `<div class="row ${x.state}"><span class="dot">${ICON[x.state]}</span><span>${esc(x.title)}${x.said ? `<br><span class="soft">Said by the team on ${esc(x.on)}</span>` : ''}</span></div>`).join('')}</section>`).join('')}</div>
+<div class="grid">${stations.map((s) => `<section class="card"><h3>${s[0].toUpperCase()}${s.slice(1)}</h3><p class="soft small">${SAY[s]}</p>${r.rows.filter((x) => x.station === s).map((x) => `<div class="row ${x.state}"><span class="dot">${ICON[x.state]}</span><span>${esc(x.title)}${x.own ? '<br><span class="soft">The team\'s own rule</span>' : ''}${x.said ? `<br><span class="soft">Said by the team on ${esc(x.on)}</span>` : ''}</span></div>`).join('')}</section>`).join('')}</div>
 <p class="soft small" style="margin-top:18px">✓ passes &nbsp; ✗ broken or missing &nbsp; ? the repo can't show it &nbsp; – not needed here, says the team</p>
 <h2>What to do next</h2>
 <div class="card">${todo.length ? `<ol>${todo.map((f) => `<li class="${f.level === 'ask' ? 'ask' : 'fail'}"><span class="dot">${MARK[f.level]}</span><span>${f.file ? `<code>${esc(f.file)}${f.line ? `:${f.line}` : ''}</code><br>` : ''}${esc(f.message)}</span></li>`).join('')}</ol>` : `<p>${AFTER}</p>`}</div>

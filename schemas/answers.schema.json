@@ -12,17 +12,8 @@
     "answers": {
       "type": "object",
       "propertyNames": {
-        "enum": [
-          "upkeep",
-          "tools",
-          "principles",
-          "instructions",
-          "safety",
-          "fresh-copy",
-          "self-check",
-          "second-review",
-          "merge"
-        ]
+        "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+        "description": "A row of the standard, or one of your own under \"expects\"."
       },
       "additionalProperties": {
         "type": "object",
@@ -107,6 +98,65 @@
             ]
           }
         ]
+      }
+    },
+    "expects": {
+      "type": "object",
+      "description": "What this team expects on top of the standard, by id. Each becomes a row of the check. 50 at most.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "station",
+          "title",
+          "why",
+          "file"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "station": {
+            "enum": [
+              "find",
+              "build",
+              "check",
+              "ship"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "why": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The harm when it is gone."
+          },
+          "file": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The file that must be there."
+          },
+          "says": {
+            "description": "Words it must hold. Line breaks don't matter.",
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "minItems": 1,
+                "maxItems": 10
+              }
+            ]
+          }
+        }
       }
     }
   }

@@ -160,9 +160,9 @@ test('what lies outside is said to be outside, not judged', posix, () => {
 
 test('its own files may have Windows line endings', () => {
   const dir = project({}, { git: false });
-  for (const d of ['src', 'agents', 'steps']) {
-    fs.mkdirSync(path.join(dir, d));
-    for (const f of fs.readdirSync(new URL(`../${d}/`, import.meta.url))) fs.writeFileSync(path.join(dir, d, f), fs.readFileSync(new URL(`../${d}/${f}`, import.meta.url), 'utf8').replace(/\r?\n/g, '\r\n'));
+  for (const d of ['src', 'agents', 'steps', 'factories/software']) {
+    fs.mkdirSync(path.join(dir, d), { recursive: true });
+    for (const f of fs.readdirSync(new URL(`../${d}/`, import.meta.url)).filter((x) => x.includes('.'))) fs.writeFileSync(path.join(dir, d, f), fs.readFileSync(new URL(`../${d}/${f}`, import.meta.url), 'utf8').replace(/\r?\n/g, '\r\n'));
   }
   fs.copyFileSync(new URL('../package.json', import.meta.url), path.join(dir, 'package.json'));
   const r = spawnSync(process.execPath, [path.join(dir, 'src/cli.mjs'), dir, '--json'], { encoding: 'utf8' });

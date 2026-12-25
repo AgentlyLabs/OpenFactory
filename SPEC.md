@@ -32,7 +32,7 @@ The words MUST, MUST NOT, SHOULD and MAY are used as in [RFC 2119](https://www.r
 
 ## 2. The rows
 
-A checker MUST judge exactly these nine rows and MUST report them in this order.
+A checker MUST judge these nine rows and MUST report them in this order. The team's own rows (5) come after them.
 
 | Station | Row | The project MUST have |
 |---|---|---|
@@ -105,6 +105,13 @@ A team answers for a row in `.openfactory.json` in the project's top folder
 - An answer for an unknown row, without a text or without a real day is itself a `problem`.
 - An answer MUST NOT change a row that has a `problem`.
 
+### The team's own rows
+
+A team MAY expect more than the standard, under `expects` in the same file: by a name of its own, a `station`, a `title`, a `why`, a `file`, and
+`says`, one text or a list. Such a row passes when Git keeps the file in the project and it holds every text, where any run of spaces and line
+breaks counts as one space. It is `missing` when it doesn't, and `ask` when the file can't be read. An expectation that breaks these rules or
+has another field is a `problem`. A checker MUST show that the row and its words are the team's, and MAY limit their number and length.
+
 ## 6. The report
 
 `openfactory --json` prints one object ([schema](schemas/report.schema.json)):
@@ -115,11 +122,11 @@ A team answers for a row in `.openfactory.json` in the project's top folder
 | `tool` | string | The version of the checker |
 | `root` | string | The folder that was read |
 | `facts` | object | What the checker found out about the project: languages, agents, instructions, CI, tests, starting point |
-| `rows` | array of 9 | `station`, `id`, `title`, `state`, `evidence`, and `said` with `on` when the team answered for something open |
+| `rows` | array | The nine, then the team's own with `own`: `station`, `id`, `title`, `state`, `evidence`, and `said` with `on` when the team answered for something open |
 | `findings` | array | `row`, `level`, `id`, `message`, and `file` with `line` where there is one |
 | `met` | number | Rows that are `pass` or `skip` |
 | `onWord` | number | Rows that rest on an answer and don't fail |
-| `meets` | boolean | `met` is 9 |
+| `meets` | boolean | Every row is met, the team's own too |
 
 A finding's `id`, such as `dead-command`, is stable within a version. Its `message` is for people and may change at any time, so a tool
 SHOULD read the `id`.

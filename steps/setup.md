@@ -4,7 +4,7 @@ For the coding agent doing the setup. The goal: this project meets [the standard
 work in it, **build** it, **check** it and **ship** it. If the person asked only for an audit, do steps 1 and 2,
 report the verdicts, and change nothing.
 
-`openfactory` below means `npx --yes github:AgentlyLabs/openfactory#v1.6.0`. `openfactory guide <name>` prints any other file named here.
+`openfactory` below means `npx --yes github:AgentlyLabs/openfactory#v1.7.0`. `openfactory guide <name>` prints any other file named here.
 
 **The building blocks come first, and the command puts them in place:** `openfactory setup` makes `AGENTS.md`, the file that points Claude Code to
 it, a page for each workflow (`docs/workflows/`), three roles (`docs/roles.md`, and `.claude/agents/` for Claude Code), `.gitignore` and a CI job that runs the tests. A project with instructions of its own keeps them,

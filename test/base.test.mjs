@@ -116,3 +116,14 @@ test('a project with its own guide gets the roles once, and none that name pages
   const own = project({ 'CLAUDE.md': '# mine\n', '.claude/agents/critic.md': '---\nname: critic\ndescription: d\n---\nx\n' });
   assert.ok(!names(own).some((f) => /roles|agents\//.test(f)));
 });
+
+test('a factory lists every role and workflow it has a page for, and the package ships it', () => {
+  const root = new URL('../', import.meta.url);
+  const read = (f) => fs.readFileSync(new URL(f, root), 'utf8');
+  assert.ok(JSON.parse(read('package.json')).files.includes('factories'));
+  for (const name of fs.readdirSync(new URL('factories/', root))) {
+    const factory = JSON.parse(read(`factories/${name}/factory.json`));
+    assert.equal(factory.name, name);
+    for (const [pillar, folder] of [['roles', 'roles'], ['workTypes', 'workflows']]) assert.deepEqual(fs.readdirSync(new URL(`factories/${name}/${folder}/`, root)).sort(), Object.keys(factory[pillar]).map((p) => `${p}.md`).sort(), `${name}: ${pillar}`);
+  }
+});

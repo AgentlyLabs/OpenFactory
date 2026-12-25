@@ -84,6 +84,15 @@ export function readInside(root, file) {
   } catch { return ''; }
 }
 
+// A file's whole text with every run of spaces and line breaks as one space, or null when it can't be read.
+export function flatInside(root, file) {
+  try {
+    const full = path.join(root, file);
+    if (place(root, file) !== 'inside' || !fs.statSync(full).isFile() || fs.statSync(full).size > MAX_BYTES) return null;
+    return fs.readFileSync(full, 'utf8').replace(/\s+/g, ' ');
+  } catch { return null; }
+}
+
 // Top-level keys only: enough to check names and read one-line or folded values, without a YAML package.
 export function frontmatter(text) {
   if (!/^---\r?\n/.test(text)) return null;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { clean } from '../src/keys.mjs';
 import { audit } from '../src/audit.mjs';
 import { frontmatter, scriptOf } from '../src/read.mjs';
 import { toDiff, toText } from '../src/report.mjs';
@@ -330,4 +331,56 @@ test('a reviewer that can edit is worth a look, and one that cannot is not', () 
   assert.equal(edits('disallowedTools: Edit\n'), 1);
   assert.equal(edits('disallowedTools: Edit, Write, NotebookEdit\n'), 0);
   assert.equal(edits('tools: Read, Grep, Bash\n'), 0);
+});
+
+const OWN = { station: 'build', title: 'Work is claimed first', why: 'Two agents edit the same file.', file: 'RULES.md', says: 'claim before you edit' };
+const own = (expects, files = {}, extra = {}) => audit(project({ ...files, '.openfactory.json': JSON.stringify({ expects, ...extra }) }));
+
+test('a team can hold itself to more than the standard', () => {
+  const good = own({ claimed: OWN }, { 'RULES.md': 'Always claim before\n  you edit.' });
+  assert.deepEqual([good.rows.length, good.rows[9].state, good.rows[9].own], [10, 'pass', true]);
+  assert.equal(own({ claimed: { ...OWN, file: './RULES.md' } }, { 'RULES.md': `${'x'.repeat(5000)} claim before you edit` }).rows[9].state, 'pass', 'a long line, and another way to write the path');
+  for (const r of [own({ claimed: OWN }, { 'RULES.md': 'Edit away.' }), own({ claimed: OWN }), own({ constructor: OWN }), own({ claimed: { ...OWN, file: '../outside.md' } }), own({ claimed: OWN }, { 'RULES.md': OWN.says, '.gitignore': 'RULES.md' })]) {
+    assert.deepEqual([r.rows[9].state, r.meets], ['fail', false]);
+    assert.match(r.findings.find((f) => f.row === r.rows[9].id).message, /^The team expects this\. .*The team's reason: "Two agents/);
+  }
+  assert.match(own({ claimed: { ...OWN, file: 'docs' } }, { 'docs/a.md': OWN.says }).findings.find((f) => f.row === 'claimed').message, /is no file/);
+  assert.equal(own({ claimed: OWN }, { 'RULES.md': 'x'.repeat(2_000_001) }).rows[9].state, 'ask', 'not read is not gone');
+  assert.equal(own({ claimed: OWN }, {}, { answers: { claimed: { yes: 'In the team handbook', on: new Date().toISOString().slice(0, 10) } } }).rows[9].state, 'pass');
+});
+
+test('an expectation that is not one is a problem, said once', () => {
+  const bad = [{ merge: OWN }, { Claimed: OWN }, { a: { ...OWN, station: 'x' } }, { a: { ...OWN, why: '' } }, { a: { ...OWN, says: [1] } }, { a: { ...OWN, says: [] } }, { a: null }, { a: { ...OWN, file: 3 } }, { a: { ...OWN, say: 'x' } },
+    5, 'abcdef', [OWN], Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`a${i}`, OWN])), { a: { ...OWN, says: Array(3000).fill('x') } }];
+  for (const b of bad) {
+    const r = own(b, { 'RULES.md': 'x' });
+    assert.equal(r.rows.length, 9);
+    assert.equal(r.findings.filter((f) => f.id === 'bad-expectation').length, 1, JSON.stringify(b).slice(0, 80));
+  }
+  assert.ok(own({}, {}, { answers: [1] }).findings.some((f) => f.id === 'bad-answer'));
+  assert.doesNotMatch(JSON.stringify(own({ a: { ...OWN, [`my own field ghp_${'a1'.repeat(18)}`]: 1 } })), /ghp_/);
+  assert.ok(own({}, {}, { answers: { constructor: { yes: 'Somewhere over there', on: '2026-12-24' } } }).findings.some((f) => f.id === 'bad-answer'));
+});
+
+test('a rule the team took out is not a fix, and a new one was not asked before', () => {
+  const without = own({});
+  const failing = own({ claimed: OWN });
+  assert.doesNotMatch(toDiff(failing, without), /Fixed/);
+  assert.doesNotMatch(toDiff(failing, own({ claimed: { ...OWN, why: 'Said in other words.' } })), /Fixed|New since/);
+  assert.match(toDiff(without, failing), /claimed +New +→ Fail/);
+});
+
+test('hiding keys stays quick on a long text', () => {
+  const start = Date.now();
+  for (const t of ['-', 'a', 'key=', '--key ']) clean(t.repeat(200_000 / t.length));
+  assert.ok(Date.now() - start < 3000, `${Date.now() - start} ms`);
+  assert.equal(clean('MY_API_KEY=abcdefgh12345678'), 'MY_API_KEY=[hidden]');
+  assert.equal(clean(`TOKEN=${'a'.repeat(900)}1`), 'TOKEN=[hidden]');
+});
+
+test('a link in Git to a file that Git ignores is not enough', { skip: process.platform === 'win32' && 'links need rights there' }, () => {
+  const dir = project({ '.gitignore': 'priv\n', 'priv/x.md': OWN.says, 'docs/a.md': OWN.says, '.openfactory.json': JSON.stringify({ expects: { hidden: { ...OWN, file: 'LINK.md' }, linked: { ...OWN, file: 'pages/a.md' } } }) });
+  fs.symlinkSync('priv/x.md', path.join(dir, 'LINK.md'));
+  fs.symlinkSync('docs', path.join(dir, 'pages'));
+  assert.deepEqual(audit(dir).rows.slice(9).map((r) => r.state), ['fail', 'pass']);
 });

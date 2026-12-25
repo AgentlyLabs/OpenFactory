@@ -79,7 +79,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 1,600 lines of plain JavaScript, with no build step.
+Under 1,700 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -92,6 +92,7 @@ Under 1,600 lines of plain JavaScript, with no build step.
 | [`src/history.mjs`](../src/history.mjs) | Counts from the Git history, for `report` |
 | [`src/page.mjs`](../src/page.mjs) | The report as one HTML page |
 | [`src/agents.mjs`](../src/agents.mjs) | Loads `agents/*.md` |
-| [`src/standard.mjs`](../src/standard.mjs) | The nine rows, held to [STANDARD.md](../STANDARD.md) by a test |
+| [`factories/software/`](../factories/software/factory.json) | The pillars set up for software: its roles, workflows, their texts and the nine rows, held to [STANDARD.md](../STANDARD.md) by a test. The default |
+| [`src/standard.mjs`](../src/standard.mjs) | Loads the factory |
 
 The exact rules are in [the specification](../SPEC.md).
