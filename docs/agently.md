@@ -29,7 +29,7 @@ against the nine rows.
 
 ## Where to look
 
-- [agently.dev](https://agently.dev), [pricing](https://agently.dev/pricing), [download for Mac](https://agently.dev/download/mac)
+- [agently.dev](https://agently.dev/?utm_source=github&utm_medium=docs&utm_campaign=openfactory), [pricing](https://agently.dev/pricing?utm_source=github&utm_medium=docs&utm_campaign=openfactory), [download for Mac](https://agently.dev/download?utm_source=github&utm_medium=docs&utm_campaign=openfactory)
 - For agents: [llms.txt](https://agently.dev/llms.txt), and a read-only MCP server without sign-in at `https://agently.dev/mcp`
 - Help: support@agently.dev
 

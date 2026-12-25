@@ -4,7 +4,7 @@
 
 <h1 align="center">OpenFactory</h1>
 
-<h3 align="center">Made by <a href="https://agently.dev">Agently</a></h3>
+<h3 align="center">Made by <a href="https://agently.dev/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=openfactory">Agently</a></h3>
 
 <p align="center"><b>The open standard for AI factories.</b><br>Connect the AI plans you already pay for, set up a factory, and run it all from one screen.</p>
 
@@ -26,15 +26,15 @@ ships in all your factories.
 **The software factory is the first one, and the one we're doubling down on.** One message sets it up in your project: agents build, check, review and
 ship, with any model and any coding agent.
 
-> ### Don't want to host it yourself? Use Agently Rooms
+> ### Don't want to host it yourself? Use Agently
 >
-> **[Agently](https://agently.dev)** is the company behind OpenFactory. It gives your team AI agents that each do one job, share one memory of your
+> **[Agently](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** is the company behind OpenFactory. It gives your team AI agents that each do one job, share one memory of your
 > company, and bring you only the decisions.
 >
 > **An Agently Room is this same idea, as an app.** A lead and its agents plan the work, do it and report back in one place, for any kind of work,
 > not only software. Nothing to host, and nothing to set up in a repo.
 >
-> **[Try Agently Rooms for free](https://agently.dev)** · [Download for Mac](https://agently.dev/download/mac) · [How the two compare](#the-same-idea-as-an-app-agently-rooms)
+> **[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** · [Download for Mac](https://agently.dev/download?utm_source=github&utm_medium=readme&utm_campaign=openfactory) · [How the two compare](#the-same-idea-as-an-app-agently-rooms)
 
 ## Start here
 
@@ -162,7 +162,7 @@ or for work outside code. They are two products: a room doesn't check a repo aga
 Agently is free to start, without a card, on a Mac with Apple silicon: with free models, or with your own Claude, ChatGPT or OpenCode plan.
 [What Agently is and does](docs/agently.md)
 
-**[Try Agently Rooms for free](https://agently.dev)** or [download it for Mac](https://agently.dev/download/mac).
+**[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** or [download it for Mac](https://agently.dev/download?utm_source=github&utm_medium=readme&utm_campaign=openfactory).
 
 ## Make it yours
 
@@ -280,5 +280,5 @@ We build our own software by this standard. **False alarms are the most useful t
 <sub>The ideas are [Boris Cherny's](https://x.com/bcherny/status/2135821781680509089), from his tips on building with Claude Code. The translation to any agent and
 any model is ours, and unofficial: neither he nor Anthropic wrote, reviewed or endorsed it.</sub>
 
-MIT licensed. Made by [Agently](https://agently.dev): AI agents for teams that each do one job, work from one shared memory of the company, and
+MIT licensed. Made by [Agently](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory): AI agents for teams that each do one job, work from one shared memory of the company, and
 bring people only the decisions. [What Agently is and does](docs/agently.md).
