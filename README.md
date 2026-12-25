@@ -16,7 +16,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6550B5" alt="MIT"></a>
 </p>
 
-One message turns your project into a software factory: agents build, check, review and ship, and you decide what matters.
+One message turns your project into a software factory: agents build, check, review and ship, you decide what matters, and you see how well it runs.
 
 > **Don't want to host it yourself?** [Try Agently Rooms for free](https://agently.dev), or [download it for Mac](https://agently.dev/download/mac).
 
@@ -59,9 +59,46 @@ We run our own test setups with Claude Code and Codex. Tried another one? [Tell 
 | **Code, but no setup** | A first setup that fits the project |
 | **A setup already** | What is broken in it, found and repaired, never replaced |
 
+## What a factory is
+
+**The same pillars every time, set up for one kind of work.** Software engineering is the one that comes ready, and the default.
+
+| Pillar | In the software factory |
+|---|---|
+| **Roles** | A lead, a builder and a reviewer. No agent holds two of them for the same change |
+| **Workflows** | Build a feature, fix a bug, review a change, weekly upkeep |
+| **Checks** | The project's own tests, a try of the real program, and a second agent |
+| **Limits** | What agents do alone, and what waits for a person |
+| **Standard** | Nine rows that show whether all of it still holds |
+| **Numbers** | Yours, held to your own limits |
+
+The software factory is [a folder of plain files](factories/software), not code. Factories for other kinds of work come next: none is ready yet.
+
+## Make it yours
+
+You keep the pillars and change what is in them:
+
+- **Roles and workflows** are pages in your repo. Edit them, or add one for work that keeps coming back.
+- **Your own rules** become rows of the check, next to the nine. When one disappears from your repo, the check says so.
+  [How](STANDARD.md#expecting-more-than-the-standard)
+- **Your own numbers** get a limit and a reason, such as how long a merge may wait. [How](docs/good-to-know.md#watch-your-own-numbers)
+
+```json
+{
+  "expects": {
+    "claimed-first": {
+      "station": "build", "title": "Work is claimed before it is edited", "why": "Two agents change the same file.",
+      "file": "AGENTS.md", "says": "Claim before you edit"
+    }
+  }
+}
+```
+
+This goes in `.openfactory.json`. We try each part on our own repo first, with rules and numbers of our own.
+
 ## The nine rows
 
-Four stations, nine rows, one test for each. [The standard](STANDARD.md) is one page.
+What the software factory is held to: four stations, nine rows, one test for each. [The standard](STANDARD.md) is one page.
 
 <table>
 <tr>
@@ -115,7 +152,7 @@ Four stations, nine rows, one test for each. [The standard](STANDARD.md) is one 
 </tr>
 </table>
 
-A row says what must be true, never how. Your tools, your process and your own rules go on top.
+A row says what must be true, never how.
 
 ## What it finds
 

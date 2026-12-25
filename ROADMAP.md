@@ -10,19 +10,24 @@ Nothing below has a date. What is out is in the [changelog](CHANGELOG.md).
 |---|---|---|
 | **Set up** | Is this project ready for agents to find work in, build, check and ship? | Released: nine rows, the audit, the steps for three starting points |
 | **Maintain** | Is it still ready after this change? | Released: `openfactory check` in CI. Next: it runs on every change to our own setup |
-| **Watch** | Is the work flowing, or is something stuck? | Planned |
+| **Make it yours** | Does it still hold what we expect of ourselves? | Released: your own rules as rows of the check |
+| **Run** | Can any agent take a task, and another review it? | Released for Claude Code, Codex and agents you list. Next: our own daily work goes through it |
+| **Watch** | Is the work flowing, or is something stuck? | Released: your numbers against your limits. Next: how they change over weeks |
 | **Improve** | What costs us the most, and did the fix help? | Planned, after Watch |
+| **More factories** | Do the same pillars hold for other kinds of work? | Started: the software factory is a configuration now. Planned: a second one, which will show what is still about software only |
 
 ## Watch
-Planned, not built yet. A setup can pass every row while the work stands still: jobs wait, a check gets slower each week, the same test fails again and again.
-
-- **Your own checks beside the nine rows.** You write down a number and its limit, such as "no short job waits longer than 10 minutes".
-  Your own job will write the numbers to a file, and OpenFactory will compare.
-- **It stays a reader.** It will run none of your code, send nothing and need no account.
+A setup can pass every row while the work stands still: jobs wait, a check gets slower each week, the same test fails again and again. So
+you write down a number and its limit, your own job measures it, and `openfactory watch` compares.
+[How](docs/good-to-know.md#watch-your-own-numbers). It runs none of your code, sends nothing and needs no account.
 
 ## Improve
 Planned, not built yet. Each week the biggest waste, in hours lost, will become one task with its number. Weeks later the same number
 will be read again, and if the fix didn't help, the report will say so.
+
+## More factories
+A factory is the same pillars, set up for one kind of work: roles, workflows, checks, limits, a standard and numbers. Today the audit still
+looks for tests, Git and CI, so it judges software only. A second factory comes when it can prove its work is good without them.
 
 ## What it won't become
 - A coding agent, or tied to one agent or model.
