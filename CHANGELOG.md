@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0
+
+- **New: a screen for all your factories.** `openfactory` in a terminal opens it: what shipped, how fast, who is at work and what waits for you, with
+  the reasons when a factory needs a look. Enter adds the project you are in. An agent, which has no terminal, still gets the check.
+- **New: `pace`** says what landed, how long it took and how much was repair, 7 days against the 7 before. From Git alone.
+- To see what works in one project from a terminal, name the folder: `openfactory .`
+
 ## 1.8.0
 
 - **New: your own team.** A setup now makes `factory/`: one page for each role, and one for each kind of work with its steps, who does each, when it

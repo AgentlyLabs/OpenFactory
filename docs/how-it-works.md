@@ -63,9 +63,9 @@ You run this because of a link, on a project you care about. What holds each pro
 
 | Promise | How | Test |
 |---|---|---|
-| Runs none of your code | Apart from `run`, it starts one program, `git`, found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
+| Runs none of your code | Apart from `run`, and a status command you wrote down in your home folder for `open`, it starts one program, `git`, found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
 | Sends nothing | There is no network code in the source | `the package runs nothing on install and depends on nothing` |
-| The audit writes nothing | Only `new` and `setup` make files in a project. `run` keeps its notes in your home folder, and its work in a worktree there. No code renames or deletes | `the package runs nothing on install and depends on nothing` |
+| The audit writes nothing | Only `new` and `setup` make files in a project. `run` and `open` keep their notes in your home folder, and `run` its work in a worktree there. No code renames or deletes | `the package runs nothing on install and depends on nothing` |
 | A setup changes no file of yours | It opens each file as a new one, which fails when one is there, and follows no link out of the project | `the building blocks never replace a file or leave the project` |
 | Stays in the folder | Every path is resolved before it is read | `nothing outside the project is read, and nothing endless` |
 | Shows no keys it recognises | Values are hidden in every output, JSON too | `a key is never printed, wherever it stands` |
@@ -79,7 +79,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 1,900 lines of plain JavaScript, with no build step.
+Under 2,700 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -91,6 +91,11 @@ Under 1,900 lines of plain JavaScript, with no build step.
 | [`src/report.mjs`](../src/report.mjs) | The report as text, and before against after |
 | [`src/history.mjs`](../src/history.mjs) | Counts from the Git history, for `report` |
 | [`src/page.mjs`](../src/page.mjs) | The report as one HTML page |
+| [`src/factories.mjs`](../src/factories.mjs) | The list of your factories, and how each one is doing |
+| [`src/pace.mjs`](../src/pace.mjs) | What was shipped and how fast, this week against the one before, and the verdict on a factory |
+| [`src/open.mjs`](../src/open.mjs) | The keys and the loop of `open` |
+| [`src/screen.mjs`](../src/screen.mjs) | Its screens |
+| [`src/draw.mjs`](../src/draw.mjs) | Colours, panels, charts and small pictures for a terminal |
 | [`src/agents.mjs`](../src/agents.mjs) | Loads `agents/*.md` |
 | [`factories/software/`](../factories/software/factory.json) | The pillars set up for software: its roles, workflows, their texts and the nine rows, held to [STANDARD.md](../STANDARD.md) by a test. The default |
 | [`src/factory.mjs`](../src/factory.mjs) | Reads a factory, yours or the default, and finds what contradicts itself in it |

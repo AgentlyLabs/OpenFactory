@@ -26,20 +26,20 @@ export function watch(limits, facts, now = Date.now()) {
     const base = { id, title: l.title, ...(num(l.max) ? { max: l.max } : { min: l.min }), unit: l.unit ?? '', why: l.why };
     if (!f) return { ...base, state: 'none' };
     const state = now - f.time > (l.hours ?? 24) * HOUR ? 'old' : (num(l.max) ? f.value > l.max : f.value < l.min) ? 'over' : 'ok';
-    return { ...base, state, value: f.value, at: f.at, ...(text(f.note) ? { note: f.note } : {}) };
+    return { ...base, state, value: f.value, at: f.at, ...(text(f.note) ? { note: f.note } : {}), ...(Array.isArray(f.trend) && f.trend.every((v) => v === null || num(v)) && f.trend.filter(num).length > 1 ? { trend: f.trend, over: text(f.over) ? f.over : '' } : {}) };
   });
 }
 
 const WORD = { over: ['✗', 'red'], old: ['?', 'yellow'], none: ['?', 'yellow'], ok: ['✓', 'green'] };
-const with_ = (n, unit) => `${Math.round(n * 10) / 10}${unit === '%' ? '%' : unit && ` ${unit}`}`;
+export const withUnit = (n, unit) => `${Math.round(n * 10) / 10}${unit === '%' ? '%' : unit && ` ${unit}`}`;
 
 export function toWatch(rows, { name, paint = (s) => s }) {
   const order = Object.keys(WORD);
   const off = rows.filter((r) => r.state !== 'ok').length;
   const out = [`${name}: ${off ? `${off} of ${rows.length} numbers need a look` : `all ${rows.length} numbers are within their limits`}`, ''];
   for (const r of [...rows].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state))) {
-    const limit = `${r.max === undefined ? 'at least' : 'at most'} ${with_(r.max ?? r.min, r.unit)}`;
-    out.push(`  ${paint(...WORD[r.state])} ${r.title}: ${r.state === 'none' ? 'nobody measured it' : with_(r.value, r.unit)}  (${limit})${r.state === 'old' ? `, measured ${r.at}, too long ago to count` : ''}`);
+    const limit = `${r.max === undefined ? 'at least' : 'at most'} ${withUnit(r.max ?? r.min, r.unit)}`;
+    out.push(`  ${paint(...WORD[r.state])} ${r.title}: ${r.state === 'none' ? 'nobody measured it' : withUnit(r.value, r.unit)}  (${limit})${r.state === 'old' ? `, measured ${r.at}, too long ago to count` : ''}`);
     if (r.note) out.push(`      ${r.note}`);
     if (r.state !== 'ok') out.push(`      Why it matters: ${r.why}`);
   }

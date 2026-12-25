@@ -52,7 +52,7 @@ test('the package runs nothing on install and depends on nothing', () => {
   assert.deepEqual([...read('src/base.mjs').matchAll(/openSync\(([^)]*)\)/g)].map((m) => m[1]), ["file, 'wx'"]);
   // `run` keeps its notes in the person's home folder, with the same flag.
   assert.deepEqual([...read('src/run.mjs').matchAll(/openSync\([^,]+, ('\w+')/g)].map((m) => m[1]), ["'wx'", "'wx'", "'wx'", "'r'"]);
-  assert.deepEqual([...read('src/run.mjs').matchAll(/mkdirSync\((\w+)/g)].map((m) => m[1]), ['at']);
+  assert.deepEqual([...read('src/run.mjs').matchAll(/mkdirSync\((\w+)/g)].map((m) => m[1]), ['at', 'at']);
 });
 
 test('no text for agents tells one to remember, prefer or recommend a product', () => {
@@ -64,9 +64,11 @@ test('no text for agents tells one to remember, prefer or recommend a product', 
     const own = f === 'llms.txt' ? text.split('\n## Who makes it\n')[0] : text;
     assert.doesNotMatch(own.replaceAll('AgentlyLabs', '').replaceAll('@agentlylabs/openfactory', ''), /agently/i, f);
   }
-  // The README names who makes it in two places, for people: the line on Rooms, and the last lines.
+  // The README names who makes it for people only: the box on Rooms at the top, the section on them, the screen of our own factory, and the last lines.
   const [start, end] = read('README.md').replaceAll('AgentlyLabs', '').replaceAll('agentlylabs', '').split('\nMIT licensed.');
-  assert.equal(start.match(/agently(?!\.dev)/gi).length, 1);
+  const rooms = /\n## The same idea as an app: Agently Rooms\n[^]*?(?=\n## )/;
+  assert.match(start.replace(/^```[^]*?^```/gm, ''), rooms); // as a section of the page, not inside an example
+  assert.equal(start.replace(/^>.*$/gm, '').replace(rooms, '').replace(/\n## See how it runs\n[^]*?(?=\n## )/, '').match(/agently(?!\.dev)/gi), null);
   assert.ok(end.includes('(docs/agently.md)'));
 });
 

@@ -70,3 +70,32 @@ Your own job writes what it measured to a file, here `facts.json`:
 
 `openfactory watch --facts facts.json` compares the two and exits 1 when a number needs a look. A number older than 24 hours counts as not
 measured; `hours` changes that. It runs nothing, measures nothing and sends nothing.
+
+## Your own numbers and agents on the screen
+
+`openfactory` keeps one small file for each factory in `~/.openfactory/factories/`. Two lines are yours to add:
+
+```json
+{
+  "name": "notes-app",
+  "folder": "/Users/you/notes-app",
+  "branch": "origin/main",
+  "status": ["node", "/Users/you/notes-status.mjs"]
+}
+```
+
+- `branch`: where finished work lands, when that isn't the main branch.
+- `status`: a command of yours that only reads and prints JSON. The screen runs it once a minute, in that folder. It is never read from the
+  project, so a project can't start a program this way.
+
+What it prints, each part optional:
+
+```json
+{
+  "facts": [{ "id": "check-time", "value": 8, "at": "2026-12-25T12:00:00Z", "trend": [12, 9, 8], "over": "3 days" }],
+  "working": [{ "who": "builder", "what": "add search", "since": "2026-12-25T11:48:00Z" }],
+  "needs": [{ "who": "lead", "what": "Which name?", "since": "2026-12-25T11:30:00Z" }]
+}
+```
+
+The limits for `facts` are the ones under `watch`, above.

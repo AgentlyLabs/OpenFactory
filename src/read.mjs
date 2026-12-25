@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 const PM_WORDS = new Set('install i ci add remove rm uninstall un update up upgrade outdated audit why list ls link unlink publish pack version view info init create dlx exec x run config login logout whoami store fetch import prune dedupe rebuild patch patch-commit licenses set cache workspace workspaces node bin root doctor env setup deploy approve-builds self-update global plugin constraints explain pm help repl build-binary'.split(' '));
 export const SKIP_DIRS = new Set(['node_modules', '.git', 'vendor', 'dist', 'build', 'out', 'target', '.venv', 'venv', '__pycache__', '.next', 'coverage', 'Pods', '.turbo']);
 
-const within = (top, p) => p === top || p.startsWith(top.endsWith(path.sep) ? top : top + path.sep);
+export const within = (top, p) => p === top || p.startsWith(top.endsWith(path.sep) ? top : top + path.sep);
 
 // Paths are compared as the system itself writes them: Windows has a short form, RUNNER~1, for the same folder.
 // Where a program is, never inside the project: npx puts the project's own node_modules/.bin first on the PATH.

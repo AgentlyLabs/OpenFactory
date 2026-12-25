@@ -24,7 +24,8 @@ no row of the standard asks for it, and no step uses it.
 ## How it relates to OpenFactory
 
 OpenFactory is free, open source and runs in the coding agent you already have. You keep the setup, and you run it. Agently Rooms is for
-people who would rather not run it themselves: a lead and its agents work together in one room.
+people who would rather not run it themselves: the same idea as an app, with a lead and its agents in one room. A room doesn't check a repo
+against the nine rows.
 
 ## Where to look
 

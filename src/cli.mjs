@@ -8,8 +8,12 @@ import { AGENTS, AGENTS_DIR } from './agents.mjs';
 import { ANSWERS_FILE, audit } from './audit.mjs';
 import { keep, plan, put, tooWide } from './base.mjs';
 import { git, program, readInside } from './read.mjs';
+import { endAll, factories, remember, statusOf } from './factories.mjs';
 import { history } from './history.mjs';
 import { clean } from './keys.mjs';
+import { show } from './open.mjs';
+import { frame } from './screen.mjs';
+import { pace, toPace, verdict } from './pace.mjs';
 import { toPage } from './page.mjs';
 import { toBoard, toDiff, toText } from './report.mjs';
 import { list, load, start, step, workers } from './run.mjs';
@@ -40,7 +44,10 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
   ${COMMAND} [folder]          look: what works, what is broken, what is missing
   ${COMMAND} report [folder]   the score and the work in numbers (--html > report.html makes a page)
   ${COMMAND} check [folder]    for CI: exit 1 unless every row passes
+  ${COMMAND} pace [folder]     what was shipped, how fast and how much was repair: 7 days against the 7 before (--branch <name>)
   ${COMMAND} watch [folder]    your own numbers against your own limits: exit 1 when one needs a look (--facts <file>)
+
+  ${COMMAND} open [folder]     every factory of yours on one screen; a folder joins the list (--json: read once, no screen)
 
   ${COMMAND} run "<task>"      give a task to an agent, in a worktree of its own. For projects you trust
       --with <worker>         which one, from ~/.openfactory/workers.json or the agents found here
@@ -155,21 +162,46 @@ async function runTask(argv) {
   } catch (e) { process.exitCode = 2; return console.error(clean(e.message)); }
 }
 
+// All factories of this person on one screen. Without a terminal, or with --json, they are read once.
+async function openAll(argv) {
+  const wrong = argv.find((a) => a.startsWith('-') && a !== '--json');
+  const dirs = argv.filter((a) => !a.startsWith('-'));
+  if (wrong) return fail(`Unknown option ${wrong}`);
+  if (dirs.length > 1) return fail(`One folder at a time: ${dirs.join(' ')}`);
+  if (dirs.length && !(fs.existsSync(dirs[0]) && fs.statSync(dirs[0]).isDirectory())) return fail(`Not a folder: ${dirs[0]}`);
+  const cli = fileURLToPath(import.meta.url);
+  try {
+    const all = dirs.length ? remember(dirs[0]) : factories();
+    if (atTerminal() && !argv.includes('--json')) return await show(all, cli, { folder: clean(path.basename(path.resolve('.'))), wide: tooWide('.'), add: () => remember('.') });
+    for (const [s, n] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.once(s, () => { endAll(); process.exit(n); });
+    const read = await Promise.all(all.map((f) => statusOf(f, cli)));
+    if (argv.includes('--json')) return console.log(JSON.stringify({ version: 1, tool: pkg.version, factories: all.map((f, i) => ({ name: f.name, folder: f.folder, verdict: verdict(read[i]), ...read[i] })) }, null, 2));
+    if (!all.length) return console.log('No factory yet. Go to a project and run: openfactory open .');
+    const status = Object.fromEntries(all.map((f, i) => [f.folder, read[i]]));
+    return console.log([null, ...all].map((_, at) => frame({ factories: all, at, status }, { width: 110, height: 40 }).map((l) => l.trimEnd()).join('\n').trimEnd()).join('\n\n'));
+  } catch (e) { process.exitCode = 2; return console.error(clean(e.message)); }
+}
+
 const COLOURS = { green: 32, red: 31, yellow: 33, violet: 35, dim: 90 };
 const paint = (s, colour) => (process.stdout.isTTY && !process.env.NO_COLOR ? `\x1b[${COLOURS[colour]}m${s}\x1b[0m` : s);
 
 async function main(argv) {
   if (argv[0] === 'run' && !argv.includes('--help')) return runTask(argv.slice(1));
+  // A person who starts it plainly gets the screen. An agent has no terminal, and gets the audit.
+  if (!argv.length && atTerminal()) return openAll([]);
+  if (argv[0] === 'open' && !argv.includes('--help')) return openAll(argv.slice(1));
   if (argv.includes('--help')) return console.log(HELP);
   if (argv.includes('--version')) return console.log(pkg.version);
   const ci = argv.indexOf('--compare');
   const from = ci >= 0 ? argv[ci + 1] : null;
-  const unknown = argv.find((a) => a.startsWith('-') && !['--json', '--compare', '--only-broken', '--html', '--plan', '--facts'].includes(a));
+  const unknown = argv.find((a) => a.startsWith('-') && !['--json', '--compare', '--only-broken', '--html', '--plan', '--facts', '--branch'].includes(a));
   if (unknown) return fail(`Unknown option ${unknown}`);
   if (ci >= 0 && !from) return fail('--compare needs a file');
   const fi = argv.indexOf('--facts');
-  const words = argv.filter((a, i) => !a.startsWith('-') && (ci < 0 || i !== ci + 1) && (fi < 0 || i !== fi + 1));
-  const command = ['audit', 'check', 'guide', 'report', 'watch', ...Object.keys(JOBS)].includes(words[0]) ? words.shift() : 'audit';
+  const bi = argv.indexOf('--branch');
+  if (bi >= 0 && !argv[bi + 1]) return fail('--branch needs a name');
+  const words = argv.filter((a, i) => (bi < 0 || i !== bi + 1) && !a.startsWith('-') && (ci < 0 || i !== ci + 1) && (fi < 0 || i !== fi + 1));
+  const command = ['audit', 'check', 'guide', 'report', 'watch', 'pace', ...Object.keys(JOBS)].includes(words[0]) ? words.shift() : 'audit';
 
   if (command === 'guide') {
     const file = GUIDES[words[0] ?? 'setup'];
@@ -179,6 +211,12 @@ async function main(argv) {
   if (words.length > 1) return fail(`One folder at a time: ${words.join(' ')}`);
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return fail(`Not a folder: ${dir}`);
 
+  if (command === 'pace') {
+    const p = clean(pace(dir, { branch: bi < 0 ? undefined : argv[bi + 1] }));
+    if (!p && bi >= 0) return fail(`No branch ${argv[bi + 1]} here`);
+    return console.log(argv.includes('--json') ? JSON.stringify({ version: 1, tool: pkg.version, pace: p }, null, 2) : toPace(p, clean(path.basename(path.resolve(dir)))));
+  }
+  if (bi >= 0) return fail('--branch goes with pace');
   if (command === 'watch') return watched(dir, fi < 0 ? null : argv[fi + 1], argv.includes('--json'));
   if (fi >= 0) return fail('--facts goes with watch');
   let earlier;

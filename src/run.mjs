@@ -43,6 +43,8 @@ export function workers(agents, dir) {
 }
 
 const put = (file, text) => { const fd = fs.openSync(file, 'wx', 0o600); try { fs.writeSync(fd, text); } finally { fs.closeSync(fd); } };
+/** A new file of this person's own, under the home folder. It fails when the file is there. */
+export function keepNew(at, name, text) { fs.mkdirSync(at, { recursive: true, mode: 0o700 }); put(path.join(at, name), text); }
 const out = (dir, ...args) => { const r = git(dir, args); return r.status === 0 ? r.stdout.trim() : stop(`git ${args[0]}: ${(r.stderr || r.error?.message || '').trim()}`); };
 
 // What the work looks like now: the branch, its commit, and every file Git doesn't ignore. Git writes that as one tree, through an index of

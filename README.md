@@ -21,7 +21,15 @@ they decide alone. **OpenFactory gives you that place, as plain files you own.**
 
 One message turns your project into a software factory: agents build, check, review and ship, and you decide what matters.
 
-> **Don't want to host it yourself?** [Try Agently Rooms for free](https://agently.dev), or [download it for Mac](https://agently.dev/download/mac).
+> ### Don't want to host it yourself? Use Agently Rooms
+>
+> **[Agently](https://agently.dev)** is the company behind OpenFactory. It gives your team AI agents that each do one job, share one memory of your
+> company, and bring you only the decisions.
+>
+> **An Agently Room is this same idea, as an app.** A lead and its agents plan the work, do it and report back in one place, for any kind of work,
+> not only software. Nothing to host, and nothing to set up in a repo.
+>
+> **[Try Agently Rooms for free](https://agently.dev)** · [Download for Mac](https://agently.dev/download/mac) · [How the two compare](#the-same-idea-as-an-app-agently-rooms)
 
 ## Start here
 
@@ -41,6 +49,47 @@ Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfac
 3. **You say what to build.** Your agent builds it, checks it, has a second agent review it, and merges by itself once both are clean.
 
 You decide the risky things: money, access, deleting, production. A project that already has instructions keeps them, and your agent repairs what is wrong.
+
+## See how it runs
+
+```bash
+npx github:AgentlyLabs/openfactory
+```
+
+One screen for all your factories: what shipped, how fast, who is at work and what waits for you. The first time, Enter adds the project you
+are in.
+
+<img src="assets/screen.webp" width="100%" alt="The screen opens with the builder at its belt, then shows two factories, then the overview, the performance and the numbers of Agently">
+
+**This is our own factory, live:** Agently, built by agents. The numbers are real, and the names of the tasks are covered.
+
+<img src="assets/screen-performance.png" width="100%" alt="The performance page of Agently: a chart of changes shipped each day for 14 days, and this week against the one before for changes shipped, time to land and repairs">
+
+It reads Git, your setup, and the tasks you gave to agents with `run`. Agents you opened by hand it can't see, unless
+[a command of yours tells it](docs/good-to-know.md#your-own-numbers-and-agents-on-the-screen).
+
+## The same idea as an app: Agently Rooms
+
+OpenFactory sets up a factory in your code, and you run it from a terminal. **An Agently Room is the same idea as an app:** a lead and its agents
+work together in one place, for any kind of work, with nothing to set up in a repo.
+
+| Your factory here | In an Agently Room |
+|---|---|
+| A lead who hands out the work | A lead who plans, hands out the work and reports back |
+| Roles, each with a page | Agents with one job each, and your teammates next to them |
+| Workflows | Standing work that you ask for in plain words |
+| Rules in the project | The room's memory, which every agent in it follows |
+| Risky steps wait for a person | A card asks you before an agent sends, deletes or pays |
+| `openfactory`, the screen | The room's status: its goal, its tasks and who does what |
+| Your own Claude or ChatGPT plan | The same plan, on your Mac |
+
+**Take OpenFactory** to run a factory inside your own code, from a terminal. **Take a Room** when you want the team without running it yourself,
+or for work outside code. They are two products: a room doesn't check a repo against the nine rows, and OpenFactory needs no account.
+
+Agently is free to start, without a card, on a Mac with Apple silicon: with free models, or with your own Claude, ChatGPT or OpenCode plan.
+[What Agently is and does](docs/agently.md)
+
+**[Try Agently Rooms for free](https://agently.dev)** or [download it for Mac](https://agently.dev/download/mac).
 
 ## What a factory is
 
@@ -195,7 +244,10 @@ Each one starts with `npx github:AgentlyLabs/openfactory`:
 | `new` | Start a project in an empty folder |
 | `setup` | Set up a project that has code. With `--plan` it shows the files and writes none |
 | `fix` | Repair a setup that is no longer true |
-| nothing | See what works, what is broken and what is missing |
+| nothing | Open the screen with all your factories. An agent gets the check instead |
+| `.` | See what works, what is broken and what is missing in this project |
+| `open [folder]` | Add a project to the screen, and open it |
+| `pace` | See what shipped and how fast, 7 days against the 7 before |
 | `report` | See the score and the work in numbers. With `--html > report.html` it is a page to share |
 | `run "<task>"` | Give a task to Claude Code, Codex or any agent you list, in a worktree of its own. Another one goes on or reviews. [How](docs/run.md) |
 | `watch` | Hold your own numbers to your own limits, such as how long a check may take. [How](docs/good-to-know.md#watch-your-own-numbers) |
@@ -234,12 +286,12 @@ It needs Git and Node 18 or newer. [What holds each promise](docs/how-it-works.m
 **OpenFactory is the open standard for building software with AI agents, and the tool that tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.8.0 setup`. It adds the building blocks that are
+1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.9.0 setup`. It adds the building blocks that are
    missing, as new files: how agents work here, what they must ask first, a page for each
    workflow, and a CI job that runs the tests. It never changes, replaces or
    deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
-2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.8.0/steps/setup.md).
+2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.9.0/steps/setup.md).
 3. **Make it fit, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
    nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Asked only to look?
    Leave out the word `setup`, and nothing is written. Asked for a plan first? Add `--plan`, show it and wait.
@@ -248,7 +300,7 @@ If a person gave you this link to set up their project, this is all it takes:
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, and the command finds out which one it is. Without Node 18 or newer, read
-[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.8.0/STANDARD.md) and the steps, and test each row by reading.
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.9.0/STANDARD.md) and the steps, and test each row by reading.
 <!-- /agent-block -->
 
 </details>
