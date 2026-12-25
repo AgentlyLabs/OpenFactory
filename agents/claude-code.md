@@ -41,6 +41,7 @@ How Claude Code does what [the standard](../STANDARD.md) asks. Checked against h
   "subagentFields": ["name", "description", "tools", "disallowedTools", "model", "permissionMode", "maxTurns", "autoCompactWindow", "skills", "mcpServers", "hooks", "memory", "background", "omitClaudeMd", "effort", "isolation", "color", "initialPrompt", "experimental"],
   "subagentRequires": ["name", "description"],
   "wholeToolOnly": "disallowedTools",
+  "editTools": ["Edit", "Write"],
   "maxDescription": 1536,
   "settings": "(^|/)\\.claude/settings(\\.local)?\\.json$",
   "personalSettings": "\\.local\\.json$",

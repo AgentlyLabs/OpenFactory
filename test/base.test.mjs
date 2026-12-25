@@ -57,7 +57,7 @@ test('the building blocks never replace a file or leave the project', { skip: pr
 
 test('a setup that is there keeps its files, and a plan writes none', () => {
   const dir = project({ 'package.json': pkg, 'a.test.js': '', 'CLAUDE.md': '# mine\n' });
-  assert.deepEqual(names(dir), ['.gitignore', '.github/workflows/check.yml']);
+  assert.deepEqual(names(dir), ['docs/roles.md', ...['lead', 'builder', 'reviewer'].map((r) => `.claude/agents/${r}.md`), '.gitignore', '.github/workflows/check.yml']);
   run('setup', dir);
   assert.equal(read(dir, 'CLAUDE.md'), '# mine\n');
   assert.ok(!fs.existsSync(path.join(dir, 'AGENTS.md')));
@@ -106,4 +106,13 @@ test('no CI from a placeholder test or from packages it would not install', () =
   const py = (deps) => names(project({ 'pyproject.toml': `[project]\nname = "x"\n${deps}`, 'test_a.py': '' })).includes('.github/workflows/check.yml');
   assert.equal(py('dependencies = ["requests"]\n'), false);
   assert.equal(py(''), true);
+});
+
+test('a project with its own guide gets the roles once, and none that name pages it lacks', () => {
+  const dir = project({ 'CLAUDE.md': '# mine\n', 'a.js': '' });
+  const text = plan(dir, audit(dir).facts, 'x').filter((f) => /roles|agents\//.test(f.file)).map((f) => f.text).join('\n');
+  assert.match(text, /You are the lead/);
+  assert.doesNotMatch(text, /\{\{|undefined|docs\/workflows/);
+  const own = project({ 'CLAUDE.md': '# mine\n', '.claude/agents/critic.md': '---\nname: critic\ndescription: d\n---\nx\n' });
+  assert.ok(!names(own).some((f) => /roles|agents\//.test(f)));
 });

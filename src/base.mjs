@@ -48,12 +48,18 @@ export function plan(dir, facts, run) {
     check: command ? `\`${command}\` runs the tests. After every change, also start the real program, use what you changed, and see it work.` : 'After every change, start the real program, use what you changed, and see it work.',
   };
   const empty = facts.start === 'empty';
+  // A project with its own guide gets the roles too, unless it has some. They name the workflow pages only where those are.
+  const roles = !guided || (facts.instructions.files.length > 0 && !facts.instructions.subagents.length && !has('docs/roles.md'));
+  Object.assign(values, guided
+    ? { flow: '', reviewFlow: '`AGENTS.md` or `CLAUDE.md`, and `docs/roles.md`', guide: "the project's guide (`AGENTS.md` or `CLAUDE.md`)" }
+    : { flow: ', and follow the page in `docs/workflows/` that fits the work', reviewFlow: '`AGENTS.md`, `docs/roles.md` and `docs/workflows/review.md`', guide: '`AGENTS.md`' });
   const files = [
     ...(guided ? [] : [{ file: 'AGENTS.md', text: template(empty ? 'new.md' : 'code.md', values), why: 'how agents work here, for every agent' },
     { file: 'CLAUDE.md', text: '@AGENTS.md\n', why: 'Claude Code reads the same file' },
-    ...Object.entries(WORKFLOWS).map(([w, why]) => ({ file: `docs/workflows/${w}.md`, text: template(`workflows/${w}.md`, values), why })),
-    { file: 'docs/roles.md', text: template('roles.md', values), why: 'who does what, for every agent' },
-    ...Object.entries(ROLES).map(([r, why]) => ({ file: `.claude/agents/${r}.md`, text: template(`roles/${r}.md`, values), why }))]),
+    ...Object.entries(WORKFLOWS).map(([w, why]) => ({ file: `docs/workflows/${w}.md`, text: template(`workflows/${w}.md`, values), why }))]),
+    ...(roles ? [
+      { file: 'docs/roles.md', text: template('roles.md', values), why: 'who does what, for every agent' },
+      ...Object.entries(ROLES).map(([r, why]) => ({ file: `.claude/agents/${r}.md`, text: template(`roles/${r}.md`, values), why }))] : []),
     { file: '.gitignore', text: `${[...IGNORE, ...(empty ? ['dist/', 'build/'] : [])].join('\n')}\n`, why: 'keeps secrets and installed packages out of Git' },
   ];
   const elsewhere = /gitlab|bitbucket|dev\.azure/.test(git(dir, ['remote', '-v']).stdout ?? '');

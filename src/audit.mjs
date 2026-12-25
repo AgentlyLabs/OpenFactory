@@ -405,7 +405,14 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date() } 
   const reviewRules = agentsKnown.flatMap((a) => a.reviewRules ?? []).find(has);
   if (reviewCi) saw('second-review', 'review in CI', reviewCi);
   if (reviewTold) saw('second-review', 'review asked for', reviewTold, asks(reviewTold));
-  if (reviewer) saw('second-review', 'reviewer', reviewer);
+  if (reviewer) {
+    saw('second-review', 'reviewer', reviewer);
+    const fm = frontmatter(read(reviewer)) ?? {};
+    const kind = agentsKnown.find((a) => a.editTools && a.subagents?.test(reviewer));
+    const listed = (v) => (Array.isArray(v) ? v : String(v ?? '').split(/[,\s]+/)).map((t) => t.replace(/[[\]'"]/g, ''));
+    const free = kind?.editTools.filter((t) => !listed(fm[kind.wholeToolOnly]).includes(t) && (!fm.tools || listed(fm.tools).includes(t)));
+    if (free?.length) add('second-review', 'warn', 'reviewer-edits', `This reviewer can edit files (${free.join(', ')}), so it can change what it should judge. Take those tools away with ${kind.wholeToolOnly}.`, { file: reviewer });
+  }
   if (reviewRules) saw('second-review', 'review rules', reviewRules);
   if (!evidence['second-review'].length) add('second-review', 'missing', 'no-review', 'The audit found no line that asks a second agent for a review. One in AGENTS.md is enough, like "A second agent reviews each change".');
 

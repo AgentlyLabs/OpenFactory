@@ -101,6 +101,7 @@
         "type": "string"
       }
     },
+    "editTools": { "type": "array", "items": { "type": "string" }, "description": "The tools that change files, which a reviewer should not have" },
     "wholeToolOnly": { "type": "string", "description": "The field of an agent file that takes whole tools away, even when an entry names one command" },
     "subagentRequires": {
       "type": "array",

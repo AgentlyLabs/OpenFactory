@@ -323,3 +323,11 @@ test('a role that blocks one command loses the whole tool, and the audit says so
   const r = audit(project({ 'AGENTS.md': '# x\n', '.claude/agents/a.md': role('Edit, Bash(git push*)'), '.claude/agents/b.md': role('Edit, Write') }));
   assert.deepEqual(of(r, 'whole-tool-blocked').map((f) => [f.file, f.line]), [['.claude/agents/a.md', 4]]);
 });
+
+test('a reviewer that can edit is worth a look, and one that cannot is not', () => {
+  const edits = (fields) => of(audit(project({ 'AGENTS.md': '# x\n', '.claude/agents/reviewer.md': `---\nname: reviewer\ndescription: d\n${fields}---\nx\n` })), 'reviewer-edits').length;
+  assert.equal(edits(''), 1);
+  assert.equal(edits('disallowedTools: Edit\n'), 1);
+  assert.equal(edits('disallowedTools: Edit, Write, NotebookEdit\n'), 0);
+  assert.equal(edits('tools: Read, Grep, Bash\n'), 0);
+});

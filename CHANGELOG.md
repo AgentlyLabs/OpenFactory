@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- **A project with instructions of its own gets the three roles too,** unless it has agent files already. Its own rules win: where a person
+  merges, a person keeps merging.
+- **New in the audit:** it says when a reviewer in Claude Code has the tools to edit what it reviews. Worth a look; it fails nothing.
+
 ## 1.4.0
 
 - **Three roles in every new setup:** lead, builder and reviewer. `docs/roles.md` says what each does and never does, for every agent. In Claude
