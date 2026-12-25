@@ -53,28 +53,13 @@ const before = { ...notes, ...files(example.split('\n## After')[0]) };
 const after = { ...before, 'test/cli.test.js': '', ...files(example.split('\n## After')[1]) };
 const remote = { remote: true };
 
-test('the example has the scores its page says', () => {
+test('the example has the scores its page, the README and the picture say', () => {
   for (const [part, setup] of [['Before', before], ['After', after]]) {
     const r = audit(project(setup, remote));
     assert.equal(new RegExp(`^## ${part}: (\\d) of 9$`, 'm').exec(example)[1], String(r.met), toText(r));
   }
   assert.equal(audit(project(after, remote)).onWord, 0);
-});
-
-test('what the report diagram shows is what the audit prints', () => {
-  const said = flat(toText(audit(project(before, remote))));
-  const svg = drawings().find((d) => d.file.endsWith('report-light.svg')).svg;
-  const texts = [...svg.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((m) => flat(m[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&'))).slice(1);
-  const shown = texts.slice(0, texts.indexOf('After the setup'));
-  assert.ok(shown.length > 15);
-  for (const t of shown) assert.ok(said.includes(t), t);
-});
-
-test('the states in the report diagram are those of the example', () => {
-  const [was, is] = [before, after].map((files) => audit(project(files, remote)).rows.map((r) => r.state[0].toUpperCase() + r.state.slice(1)));
-  const texts = [...drawings().find((d) => d.file.endsWith('report-light.svg')).svg.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((m) => flat(m[1]));
-  ROWS.forEach((r, i) => assert.equal(texts[texts.indexOf(r.id) + 1], was[i] === is[i] ? is[i] : `${was[i]} → ${is[i]}`, r.id));
-  for (const [i, t] of texts.entries()) { const n = ROWS.findIndex((r) => r.title === t); if (n >= 0) assert.equal(texts[i - 1], was[n], t); }
+  for (const f of ['README.md', 'docs/example.md']) assert.match(read(f), /setup-page\.webp"[^>]*Before the setup, 0 of 9 rows hold[^>]*After it, 7 of 9/, f);
 });
 
 test('the results diagram has the numbers of the table in docs/measurements.md', () => {

@@ -371,9 +371,11 @@ test('a rule the team took out is not a fix, and a new one was not asked before'
 });
 
 test('hiding keys stays quick on a long text', () => {
-  const start = Date.now();
+  // The program's own time, so other work on the computer doesn't count.
+  const start = process.cpuUsage();
   for (const t of ['-', 'a', 'key=', '--key ']) clean(t.repeat(200_000 / t.length));
-  assert.ok(Date.now() - start < 3000, `${Date.now() - start} ms`);
+  const { user, system } = process.cpuUsage(start);
+  assert.ok(user + system < 3_000_000, `${(user + system) / 1000} ms`);
   assert.equal(clean('MY_API_KEY=abcdefgh12345678'), 'MY_API_KEY=[hidden]');
   assert.equal(clean(`TOKEN=${'a'.repeat(900)}1`), 'TOKEN=[hidden]');
 });

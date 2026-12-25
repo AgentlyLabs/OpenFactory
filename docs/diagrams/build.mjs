@@ -61,30 +61,6 @@ const DIAGRAMS = {
       ];
     },
   },
-
-  report: {
-    size: [1200, 640],
-    alt: 'Part of a real report on a small sample project. Before: 0 of 9 rows pass. It names a lint command that does not exist, an agent that never sees AGENTS.md, a missing file, a hook without its script and an instruction to skip failing tests. After the setup: 7 of 9 pass, and two wait for a person.',
-    draw({ c, text, rect }) {
-      const m = (x, y, s, o = {}) => text(x, y, s, { size: 14.5, mono: true, ...o });
-      const row = (y, state, name) => m(64, y, state.padEnd(5), { weight: 700, fill: { Fail: c.red, Ask: c.amber, Pass: c.green, Skip: c.amber }[state] }) + m(118, y, name, { weight: 600 });
-      const hit = (y, mark, where, s) => m(118, y, mark, { fill: mark === '!' ? c.amber : c.red, weight: 700 }) + m(140, y, where, { fill: c.accent }) + m(140 + where.length * 9.55 + 16, y, s, { fill: c.soft });
-      return [
-        rect(32, 28, 1136, 584, { r: 16 }), ...['#FF5F57', '#FEBC2E', '#28C840'].map((f, i) => `<circle cx="${60 + i * 22}" cy="54" r="6.5" fill="${f}"/>`),
-        m(600, 59, 'npx github:AgentlyLabs/openfactory', { fill: c.soft, anchor: 'middle' }), `<line x1="32" y1="80" x2="1168" y2="80" stroke="${c.line}" stroke-width="1.5"/>`,
-        m(64, 116, 'OpenFactory: 0 of 9 rows pass', { size: 17, weight: 700 }), m(64, 140, 'Found a project with an agent setup · Node · 1 test file · set up for claude-code', { fill: c.soft }),
-        ...inTurn([
-        row(184, 'Fail', 'The instructions are true, and give goals'),
-        hit(210, '✗', 'CLAUDE.md:3', 'Says to run "npm run lint", but no package.json script is called "lint".'), hit(234, '✗', 'AGENTS.md', 'Claude Code reads CLAUDE.md and never sees AGENTS.md.'), hit(258, '!', 'CLAUDE.md:4', "Names src/storage.js, which isn't in the repo."),
-        row(300, 'Fail', 'Safe actions run without a click, risky ones stop'), hit(326, '✗', '.claude/settings.json:1', "The PostToolUse hook runs .claude/hooks/format.sh, which doesn't exist."),
-        row(368, 'Fail', 'The agent can test its own work from end to end'), hit(394, '✗', 'CLAUDE.md:5', 'Says to "skip the failing test".'), m(140, 418, 'A check an agent may switch off proves nothing.', { fill: c.soft }),
-        `<line x1="64" y1="452" x2="1136" y2="452" stroke="${c.line}" stroke-width="1.5" stroke-dasharray="5 6"/>`,
-        m(64, 490, 'After the setup', { fill: c.soft }), m(64, 520, '7 of 9 rows pass, and two wait for you', { size: 17, weight: 700, fill: c.green }),
-        ...['Ask', 'Ask', 'Fail→Pass', 'Fail→Pass', 'Fail→Pass', 'Fail→Pass', 'Fail→Pass', 'Fail→Pass', 'Fail→Pass'].map((s, i) => { const good = s.endsWith('Pass'); const color = good ? c.green : s === 'Fail' ? c.red : c.amber; const x = 64 + i * 119.6; return rect(x, 544, 112, 42, { fill: color, opacity: c.tint, stroke: color, r: 8, width: 1.2 }) + text(x + 56, 562, ['upkeep', 'tools', 'principles', 'instructions', 'safety', 'fresh-copy', 'self-check', 'second-review', 'merge'][i], { size: 12.5, weight: 600, anchor: 'middle' }) + text(x + 56, 579, s.replace('→', ' → '), { size: 12.5, fill: color, weight: 650, anchor: 'middle' }); }),
-        ], { every: 0.45 }),
-      ];
-    },
-  },
 };
 
 export function drawings() {

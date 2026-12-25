@@ -4,10 +4,7 @@ A small command line tool for notes, with a setup that had gone stale. On 24 Dec
 reasoning effort, set it up from one message, with version 1.1.0 and no question. The project is made up. The files and the ending are what came out.
 **A test runs the audit on the files below** and expects the same two scores.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="diagrams/report-dark.svg">
-  <img src="diagrams/report-light.svg" width="100%" alt="Part of the report before the setup, 0 of 9 rows, and the nine rows after it: 7 of 9 pass, and two wait for a person.">
-</picture>
+<img src="../assets/setup-page.webp" width="100%" alt="The Setup page of the screen for a small sample project. Before the setup, 0 of 9 rows hold: a lint command that does not exist, an agent that never sees AGENTS.md, a hook without its script, an instruction to skip failing tests. After it, 7 of 9 hold, and two wait for a person.">
 
 ## Before: 0 of 9
 

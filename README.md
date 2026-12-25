@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/openfactory-dark.webp">
-    <img src="assets/openfactory-light.webp" width="100%" alt="Four characters work along one conveyor belt: a magnifying glass at Find, a pencil at Build, a shield at Check and a truck at Ship. Plain grey blocks come in on the left and leave on the right with a green tick.">
-  </picture>
+  <img src="assets/screen.webp" width="100%" alt="The screen opens with the builder at its belt, then shows two factories, then the overview, the performance and the numbers of a real one">
 </p>
 
 <h1 align="center">OpenFactory</h1>
@@ -56,10 +53,8 @@ You decide the risky things: money, access, deleting, production. A project that
 npx github:AgentlyLabs/openfactory
 ```
 
-One screen for all your factories: what shipped, how fast, who is at work and what waits for you. The first time, Enter adds the project you
-are in.
-
-<img src="assets/screen.webp" width="100%" alt="The screen opens with the builder at its belt, then shows two factories, then the overview, the performance and the numbers of Agently">
+This opens the screen at the top of this page: what shipped, how fast, who is at work and what waits for you, for all your factories. The
+first time, Enter adds the project you are in.
 
 **This is our own factory, live:** Agently, built by agents. The numbers are real, and the names of the tasks are covered.
 
@@ -92,6 +87,13 @@ Agently is free to start, without a card, on a Mac with Apple silicon: with free
 **[Try Agently Rooms for free](https://agently.dev)** or [download it for Mac](https://agently.dev/download/mac).
 
 ## What a factory is
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/openfactory-dark.webp">
+    <img src="assets/openfactory-light.webp" width="100%" alt="Four characters work along one conveyor belt: a magnifying glass at Find, a pencil at Build, a shield at Check and a truck at Ship. Plain grey blocks come in on the left and leave on the right with a green tick.">
+  </picture>
+</p>
 
 **Six pillars, the same in every factory. What you put in them makes it yours.**
 
@@ -211,12 +213,9 @@ A row says what must be true, never how.
 
 A setup for agents breaks without a sound: a renamed script, a hook without its file, a rule where the agent never looks.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/report-dark.svg">
-  <img src="docs/diagrams/report-light.svg" width="100%" alt="Part of a real report. Before: 0 of 9 rows pass, with a dead lint command, an agent that never sees AGENTS.md, a hook without its script and an instruction to skip failing tests. After the setup: 7 of 9 rows pass, and two wait for a person.">
-</picture>
+<img src="assets/setup-page.webp" width="100%" alt="The Setup page of the screen for a small sample project. Before the setup, 0 of 9 rows hold: a lint command that does not exist, an agent that never sees AGENTS.md, a hook without its script, an instruction to skip failing tests. After it, 7 of 9 hold, and two wait for a person.">
 
-Part of a real report on a small sample project. [See every file before and after](docs/example.md).
+The Setup page of the screen, before and after, on a small sample project. [See every file before and after](docs/example.md).
 
 ## How it works
 
