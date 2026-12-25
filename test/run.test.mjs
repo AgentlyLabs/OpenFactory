@@ -51,6 +51,18 @@ test('a review that changed something does not count, a new file and a commit in
   }
 });
 
+test('a program that cannot start is on record, with the reason', () => {
+  const r = rig({ one: BUILD, two: BUILD });
+  const none = path.join(r.home, 'none.exe');
+  fs.writeFileSync(none, 'no program', { mode: 0o755 });
+  const list = JSON.parse(fs.readFileSync(path.join(r.home, 'workers.json'), 'utf8'));
+  list.workers[0].command = none;
+  fs.writeFileSync(path.join(r.home, 'workers.json'), JSON.stringify(list));
+  assert.equal(r.run('x', '--with', 'one').status, 1);
+  assert.match(JSON.parse(r.kept('1.json')).why, /spawn|code/);
+  assert.equal(r.run('--on', r.id(), '--with', 'two').status, 0);
+});
+
 test('a worker that hangs is stopped', () => {
   const r = rig({ one: { js: 'setInterval(() => {}, 1000)', more: { minutes: 0.01 } } });
   assert.match(r.run('x').stdout, /stopped after 0\.01 minutes/);

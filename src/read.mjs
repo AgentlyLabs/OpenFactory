@@ -9,14 +9,15 @@ export const SKIP_DIRS = new Set(['node_modules', '.git', 'vendor', 'dist', 'bui
 
 const within = (top, p) => p === top || p.startsWith(top.endsWith(path.sep) ? top : top + path.sep);
 
+// Paths are compared as the system itself writes them: Windows has a short form, RUNNER~1, for the same folder.
 // Where a program is, never inside the project: npx puts the project's own node_modules/.bin first on the PATH.
 export function program(name, root) {
-  const top = fs.realpathSync(root);
+  const top = fs.realpathSync.native(root);
   for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
     if (!path.isAbsolute(dir) || /(^|[\\/])node_modules([\\/]|$)/.test(dir)) continue;
     const file = path.join(dir, process.platform === 'win32' ? `${name}.exe` : name);
     try {
-      const real = fs.realpathSync(file);
+      const real = fs.realpathSync.native(file);
       if (within(top, path.resolve(dir)) || within(top, real) || !fs.statSync(real).isFile()) continue;
       if (process.platform !== 'win32') fs.accessSync(real, fs.constants.X_OK);
       return file;
@@ -38,10 +39,10 @@ export const TEST_FILE = /(^|\/)(tests?|specs?|__tests__|e2e|cypress)\/|[._-](te
 
 // 'inside', 'outside' or 'missing'. A path or a link that leaves the project is never followed to its content.
 export function place(root, file) {
-  const top = fs.realpathSync(root);
+  const top = fs.realpathSync.native(root);
   const full = path.resolve(top, file);
   if (!within(top, full)) return 'outside';
-  try { return within(top, fs.realpathSync(full)) ? 'inside' : 'outside'; } catch { return 'missing'; }
+  try { return within(top, fs.realpathSync.native(full)) ? 'inside' : 'outside'; } catch { return 'missing'; }
 }
 
 export function listFiles(root) {

@@ -149,7 +149,7 @@ async function runTask(argv) {
     if (!s.ok || s.verdict === 'not ready') process.exitCode = 1;
     const next = !s.ok ? `Go on: ${COMMAND} run --on ${task.id} --with <worker>${role === 'reviewer' ? ' --as reviewer' : ''}` : s.verdict === 'not ready' ? `Fix it: ${COMMAND} run --on ${task.id} --with <worker>` : role === 'builder' ? `Review: ${COMMAND} run --on ${task.id} --as reviewer --with <worker>` : s.loose ? `Not committed yet: the work is in ${task.work}, on the branch ${s.branch}` : `The branch: ${s.branch}`;
     return console.log(lines(`${s.handover}\n\n${worker.name}, ${role}: ${s.ok ? 'done' : s.why}, ${s.seconds} s, ${s.changed ? 'files changed' : 'no file changed'}${s.ok || !s.lastWords ? '' : `\nIts last words: ${s.lastWords}`}\nLog: ${s.log}\n${next}`));
-  } catch (e) { return fail(clean(e.message)); }
+  } catch (e) { process.exitCode = 2; return console.error(clean(e.message)); }
 }
 
 const COLOURS = { green: 32, red: 31, yellow: 33, violet: 35, dim: 90 };

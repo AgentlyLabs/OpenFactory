@@ -42,7 +42,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date() } 
   const has = (f) => set.has(f) || place(root, f) !== 'missing'; // what lies outside is not judged
   const find = (re) => files.filter((f) => re.test(f));
   const lineOf = (f, re) => { const i = read(f).split(/\r?\n/).findIndex((l) => re.test(l)); return i < 0 ? undefined : i + 1; };
-  const realOf = (f) => { try { return fs.realpathSync(path.join(root, f)); } catch { return f; } };
+  const realOf = (f) => { try { return fs.realpathSync.native(path.join(root, f)); } catch { return f; } };
   const tracked = (f) => isGit && git(root, ['ls-files', '--error-unmatch', '--', f]).status === 0;
   const parts = new Map();
   const sectionsOf = (f) => parts.get(f) ?? parts.set(f, sections(read(f))).get(f);

@@ -12,7 +12,7 @@ export const home = () => path.resolve(process.env.OPENFACTORY_HOME ?? path.join
 // An app may keep its program outside the PATH, so a worker can name the whole path. Never one inside the project.
 const find = (command, dir) => {
   if (!path.isAbsolute(command)) return program(command, dir);
-  const inside = path.relative(fs.realpathSync(dir), fs.existsSync(command) ? fs.realpathSync(command) : command);
+  const inside = path.relative(fs.realpathSync.native(dir), fs.existsSync(command) ? fs.realpathSync.native(command) : command);
   return fs.existsSync(command) && (inside.startsWith('..') || path.isAbsolute(inside)) ? command : null;
 };
 const NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
@@ -88,7 +88,7 @@ export function start(dir, task, now = new Date()) {
   const base = git(top, ['rev-parse', '--verify', '-q', 'HEAD']).stdout.trim() || stop('This project has no commit yet, and a task starts from one');
   let real = home();
   while (!fs.existsSync(real)) real = path.dirname(real);
-  const inside = path.relative(fs.realpathSync(top), path.join(fs.realpathSync(real), path.relative(real, home())));
+  const inside = path.relative(fs.realpathSync.native(top), path.join(fs.realpathSync.native(real), path.relative(real, home())));
   if (!inside.startsWith('..') && !path.isAbsolute(inside)) stop(`${home()} is inside the project. Set OPENFACTORY_HOME to a folder outside it.`);
   const words = task.toLowerCase().match(/[a-z0-9]+/g)?.join('-').slice(0, 24).replace(/-$/, '') ?? 'task';
   const id = `${now.toISOString().slice(2, 19).replace(/\D/g, '')}-${words}`;
@@ -119,7 +119,8 @@ export function prompt(run, role) {
 function finish(file, args, options, ms, started) {
   return new Promise((resolve) => {
     const group = process.platform !== 'win32';
-    const child = spawn(file, args, { ...options, detached: group });
+    let child;
+    try { child = spawn(file, args, { ...options, detached: group }); } catch (error) { resolve({ error, why: '' }); return; }
     if (child.pid) started(child.pid);
     const kill = (signal) => { try { if (group) process.kill(-child.pid, signal); else child.kill(signal); } catch { /* gone */ } };
     let why = '';

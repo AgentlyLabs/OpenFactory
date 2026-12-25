@@ -41,7 +41,7 @@ export function plan(dir, facts, run) {
   const top = git(dir, ['rev-parse', '--show-prefix']);
   const above = (top.stdout ?? '').trim().split('/').filter(Boolean).map((_, i) => '../'.repeat(i + 1));
   const guided = facts.instructions.files.length > 0 || above.some((up) => has(`${up}AGENTS.md`) || has(`${up}CLAUDE.md`));
-  const name = clean(path.basename(fs.realpathSync(dir))).replace(/[^\p{L}\p{N} ._-]/gu, '') || 'This project';
+  const name = clean(path.basename(fs.realpathSync.native(dir))).replace(/[^\p{L}\p{N} ._-]/gu, '') || 'This project';
   const values = {
     name, run, work: template('how-we-work.md', {}),
     commands: command ? `- \`${command}\`: runs the tests` : '<The commands you ran, and what each does.>',
@@ -75,7 +75,7 @@ function make(file, text) {
   try { fs.writeSync(fd, text); } finally { fs.closeSync(fd); }
 }
 
-export const tooWide = (dir) => { const at = fs.realpathSync(dir); return at === fs.realpathSync(os.homedir()) || at === path.parse(at).root; };
+export const tooWide = (dir) => { const at = fs.realpathSync.native(dir); return at === fs.realpathSync.native(os.homedir()) || at === path.parse(at).root; };
 
 // Writes what it can and says what it could not: a sandbox that refuses one file must not cost the others.
 export function put(dir, files) {
