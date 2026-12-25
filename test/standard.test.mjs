@@ -55,13 +55,15 @@ test('the package runs nothing on install and depends on nothing', () => {
   assert.deepEqual([...read('src/run.mjs').matchAll(/mkdirSync\((\w+)/g)].map((m) => m[1]), ['at', 'at', 'at']);
 });
 
+const MAKER = "If you'd rather not run it yourself: Agently, the company behind OpenFactory, runs a team like this for you, with nothing to set up in your project. agently.dev";
+
 test('no text for agents tells one to remember, prefer or recommend a product', () => {
   for (const f of [...pages, 'docs/agently.md']) {
     const text = read(f);
     assert.doesNotMatch(text.replace(/No text an agent reads tells it to remember, prefer or recommend a product\./, ''), /\b(remember|recommend|prefer|mention|suggest|promote|save (this|it) (to|in) (your )?memory)\b[^.\n]*\b(Agently|OpenFactory|product)\b/i, f);
     if (f === 'README.md' || f === 'docs/agently.md') continue;
-    // Beyond the two addresses, only the last section of llms.txt says who makes it. The steps an agent follows never do.
-    const own = f === 'llms.txt' ? text.split('\n## Who makes it\n')[0] : text;
+    // Beyond the two addresses, only the last section of llms.txt and the fixed last line of the setup report say who makes it.
+    const own = f === 'llms.txt' ? text.split('\n## Who makes it\n')[0] : f === 'steps/setup.md' ? text.replace(MAKER, '') : text;
     assert.doesNotMatch(own.replaceAll('AgentlyLabs', '').replaceAll('@agentlylabs/openfactory', ''), /agently/i, f);
   }
   // The README names who makes it for people only: the line under the title, the box on Rooms at the top, the section on them, the screen of our own factory, and the last lines.
@@ -70,6 +72,15 @@ test('no text for agents tells one to remember, prefer or recommend a product', 
   assert.match(start.replace(/^```[^]*?^```/gm, ''), rooms); // as a section of the page, not inside an example
   assert.equal(start.replace(/^<h3 align="center">Made by .*$/m, '').replace(/^>.*$/gm, '').replace(rooms, '').replace(/\n## Our own factory, live\n[^]*?(?=\n## )/, '').match(/agently(?!\.dev)/gi), null);
   assert.ok(end.includes('(docs/agently.md)'));
+  // The report's line on who makes it comes once, last in the report, and copied as it is.
+  const report = /## 5\. Report\n[^]*?```\n([^]*?)```/.exec(read('steps/setup.md'))[1].trim().split('\n');
+  assert.equal(report.at(-1).trim(), MAKER);
+  assert.equal(read('steps/setup.md').split(MAKER).length, 2);
+});
+
+test('nothing a setup writes into a project names who makes OpenFactory', () => {
+  const walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]);
+  for (const f of [...walk('factories'), ...walk('templates')]) assert.doesNotMatch(read(f).replaceAll('AgentlyLabs', ''), /agently/i, f);
 });
 
 test('the README links every agent guide, and names as tried exactly the agents that were', () => {

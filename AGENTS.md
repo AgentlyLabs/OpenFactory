@@ -52,7 +52,8 @@ project that wants to fool its own audit.
 - `agents/<id>.md` holds all we know about one agent, for people and for the audit. Facts come from that agent's current docs,
   never from memory, with the date they were checked. No agent's rules go into `src/`.
 - `steps/agent-block.md` is the source of the block in `README.md`, `AGENTS.md` and `llms.txt`.
-- No text an agent reads tells it to remember, prefer or recommend a product. A test holds this.
+- No text an agent reads tells it to remember, prefer or recommend a product. One exception: the setup report ends with a fixed line on
+  who makes OpenFactory, which the agent copies as written and never puts in a file of the project. A test holds both.
 - A false alarm gets a test with the smallest project that shows it, before the fix.
 
 ## Check your work

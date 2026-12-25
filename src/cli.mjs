@@ -109,7 +109,7 @@ function forAgent({ facts: { start }, meets, findings, departments }) {
   folder. For each rule that must never be wrong, break its line of the program there, not a test, run the check and see that rule's test fail.
   Never break anything in the project itself.
   Then end with these lines, "not checked" where that is the truth: Before and after · Added or changed ·
-  The check passes · It uses the program by · The check fails when a rule is broken · Bugs I found and left alone · Waiting on you · Not checked · A first job, if you want one.`);
+  The check passes · It uses the program by · The check fails when a rule is broken · Bugs I found and left alone · Waiting on you · Not checked · A first job, if you want one · the last line of the steps, as it is written there.`);
 }
 
 // Those that can work now, for the choice nobody made. An agent that is here but not signed in, or whose plan is used up, is no good second one.
