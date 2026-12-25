@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0
+
+- **New: your own team.** A setup now makes `factory/`: one page for each role, and one for each kind of work with its steps, who does each, when it
+  goes where and where a person decides. Change them, add to them or take them out. [How](docs/factory.md).
+- **The check reads it.** It finds steps that lead nowhere, roles that don't exist, an agent's own file that says something else, and any way
+  through a workflow on which nobody else reads the change.
+- **`setup` adds what a new role needs.** Run it again after adding one. It still changes no file that is there.
+- `factory/` takes the place of `docs/roles.md` and `docs/workflows/` in new setups. A project that has those keeps them, and they still count.
+
 ## 1.7.0
 
 - **New: rules of your own.** Under `expects` in `.openfactory.json`, a team adds what it expects on top of the standard. Each becomes a row of

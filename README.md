@@ -33,7 +33,7 @@ Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfac
   <img src="assets/start-light.webp" width="100%" alt="A small terminal window with eyes takes in one message. Nine blocks beside it, one for each row of the standard, get a green tick one after another.">
 </picture>
 
-1. **The building blocks appear in seconds:** how agents work here, four workflows, three roles (lead, builder, reviewer) and, for common stacks, a CI job that runs your tests.
+1. **The building blocks appear in seconds:** how agents work here, a `factory/` folder with three roles and four workflows and, for common stacks, a CI job that runs your tests.
 2. **Your agent makes them fit.** No questions, no changes to your app's code, nothing committed.
 3. **You say what to build.** Your agent builds it, checks it, has a second agent review it, and merges by itself once both are clean.
 
@@ -65,7 +65,7 @@ We run our own test setups with Claude Code and Codex. Tried another one? [Tell 
 
 | Pillar | In the software factory |
 |---|---|
-| **Roles** | A lead, a builder and a reviewer. No agent holds two of them for the same change |
+| **Roles** | A lead, a builder and a reviewer to start with. No agent holds two of them for the same change |
 | **Workflows** | Build a feature, fix a bug, review a change, weekly upkeep |
 | **Checks** | The project's own tests, a try of the real program, and a second agent |
 | **Limits** | What agents do alone, and what waits for a person |
@@ -78,10 +78,22 @@ The software factory is [a folder of plain files](factories/software), not code.
 
 You keep the pillars and change what is in them:
 
-- **Roles and workflows** are pages in your repo. Edit them, or add one for work that keeps coming back.
+- **Your team and how work moves** are pages in `factory/`: which roles there are, who hands work to whom, the steps, and where a person
+  decides. Tell your agent "add a security reviewer for payments", and it changes the page. [How](docs/factory.md)
 - **Your own rules** become rows of the check, next to the nine. When one disappears from your repo, the check says so.
   [How](STANDARD.md#expecting-more-than-the-standard)
 - **Your own numbers** get a limit and a reason, such as how long a merge may wait. [How](docs/good-to-know.md#watch-your-own-numbers)
+
+A step in a workflow looks like this, and the check says so when it leads nowhere or lets a change through unread:
+
+```markdown
+## Review
+- By: reviewer
+- Next: build, when a finding breaks something
+- Next: merge, when nothing is open
+```
+
+A rule of your own goes in `.openfactory.json`:
 
 ```json
 {
@@ -94,7 +106,7 @@ You keep the pillars and change what is in them:
 }
 ```
 
-This goes in `.openfactory.json`. We try each part on our own repo first, with rules and numbers of our own.
+We try each part on our own repo first, with rules and numbers of our own.
 
 ## The nine rows
 
@@ -230,12 +242,12 @@ It needs Git and Node 18 or newer. [What holds each promise](docs/how-it-works.m
 **OpenFactory is the open standard for building software with AI agents, and the tool that tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.7.0 setup`. It adds the building blocks that are
+1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.8.0 setup`. It adds the building blocks that are
    missing, as new files: how agents work here, what they must ask first, a page for each
    workflow, and a CI job that runs the tests. It never changes, replaces or
    deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
-2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.7.0/steps/setup.md).
+2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.8.0/steps/setup.md).
 3. **Make it fit, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
    nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Asked only to look?
    Leave out the word `setup`, and nothing is written. Asked for a plan first? Add `--plan`, show it and wait.
@@ -244,7 +256,7 @@ If a person gave you this link to set up their project, this is all it takes:
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, and the command finds out which one it is. Without Node 18 or newer, read
-[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.7.0/STANDARD.md) and the steps, and test each row by reading.
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.8.0/STANDARD.md) and the steps, and test each row by reading.
 <!-- /agent-block -->
 
 </details>

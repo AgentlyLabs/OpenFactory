@@ -8,7 +8,7 @@ import { ROWS } from '../src/standard.mjs';
 import { ROOT } from './helpers.mjs';
 
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
-const pages = ['README.md', 'AGENTS.md', 'llms.txt', 'STANDARD.md', 'CONTRIBUTING.md', 'steps/agent-block.md', 'steps/setup.md', 'steps/build.md', 'steps/new-project.md', 'steps/first-job.md', 'steps/fix.md', 'skills/openfactory/SKILL.md', 'SPEC.md', 'docs/rows.md', 'docs/how-it-works.md', 'docs/example.md', 'docs/measurements.md', ...fs.readdirSync(AGENTS_DIR).map((f) => `agents/${f}`)];
+const pages = ['README.md', 'AGENTS.md', 'llms.txt', 'STANDARD.md', 'CONTRIBUTING.md', 'steps/agent-block.md', 'steps/setup.md', 'steps/build.md', 'steps/new-project.md', 'steps/first-job.md', 'steps/fix.md', 'skills/openfactory/SKILL.md', 'SPEC.md', 'docs/rows.md', 'docs/how-it-works.md', 'docs/factory.md', 'docs/example.md', 'docs/measurements.md', ...fs.readdirSync(AGENTS_DIR).map((f) => `agents/${f}`)];
 
 test('the audit tests exactly the rows of STANDARD.md', () => {
   let station;

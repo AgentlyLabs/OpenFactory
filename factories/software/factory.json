@@ -1,38 +1,7 @@
 {
+  "openfactory": 1,
   "name": "software",
   "title": "Software engineering",
-  "roles": {
-    "lead": {
-      "name": "Lead",
-      "does": "leads the work and edits no code"
-    },
-    "builder": {
-      "name": "Builder",
-      "does": "builds one task at a time"
-    },
-    "reviewer": {
-      "name": "Reviewer",
-      "does": "reads each change and edits nothing"
-    }
-  },
-  "workTypes": {
-    "feature": {
-      "name": "Build a feature",
-      "does": "from a wish to a merged feature"
-    },
-    "bug": {
-      "name": "Fix a bug",
-      "does": "from a report to a fix that holds"
-    },
-    "review": {
-      "name": "Review a change",
-      "does": "a second agent reads each change"
-    },
-    "upkeep": {
-      "name": "Upkeep",
-      "does": "a small repair every week"
-    }
-  },
   "standard": [
     {
       "station": "find",

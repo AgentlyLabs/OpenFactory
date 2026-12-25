@@ -1,7 +1,7 @@
 ## How we work
 - **One agent leads:** the one the person talks to. It cuts the work into tasks, hands them on where that helps, follows each to the end and
   answers for the result.
-- **Three roles, kept apart:** lead, builder and reviewer. `docs/roles.md` says what each does and never does.
+- **The roles are kept apart.** No agent holds two of them for the same change.
 - **One task, one fresh session,** on its own branch in its own worktree. The parts of one feature join its branch at once. The review and
   the full check run once, before that branch goes to main.
 - **Fix the cause.** A bug fix comes with a test that failed before it. When the same kind of problem shows up twice, change the design
@@ -16,13 +16,17 @@
 - When a person corrects you, a review finds a real problem, or a check fails for a reason you should have known, add the missing fact to
   the file it belongs in, in the same pull request.
 
-## Workflows
-One page for each kind of work: when it starts, what done means, and where a person comes in. Follow the one that fits. When the way of working
-changes, change its page. Work that keeps coming back gets a page of its own.
-- `docs/workflows/feature.md`: build a feature
-- `docs/workflows/bug.md`: fix a bug
-- `docs/workflows/review.md`: review a change
-- `docs/workflows/upkeep.md`: keep the project and this setup in order
+## The factory
+`{{home}}/` says how this team is set up. Read your role's page, and follow the page of the work that fits. Give what you hand on the result
+wanted, what is left out and how to check it.
+- `{{home}}/roles/`: one page for each role, with what it does and never does
+- `{{home}}/workflows/`: one page for each kind of work, with its steps, who does each, and where a person comes in
+
+It can be changed: another role, another order, another place where a person decides. To do that:
+1. Read `{{run}} guide factory`: it says what a page can hold.
+2. Change the page, or add one.
+3. Run `{{run}} setup`, which adds the agent files a new role needs.
+4. Run `{{run}}` and repair what it finds about `{{home}}/`. Only when that is nothing is the change done.
 
 ## Ask first
 Reading, tests, builds, edits in this project, branches and the merges above go without asking. Ask before you delete data, send a message,

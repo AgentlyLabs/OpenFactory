@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { clean } from './keys.mjs';
 import { git, place, readInside } from './read.mjs';
-import { FACTORY, roles as allRoles, workTypes } from './standard.mjs';
+import { AGENTS } from './agents.mjs';
+import { HOMES, isFactory, readFactory, roleFile } from './factory.mjs';
+import { DEFAULT, FACTORY, PAGES } from './standard.mjs';
 
 const template = (name, values) => fs.readFileSync(FACTORY + name, 'utf8').replace(/\r\n/g, '\n').replace(/\{\{(\w+)\}\}/g, (_, k) => values[k]);
 
@@ -39,24 +41,27 @@ export function plan(dir, facts, run) {
   const above = (top.stdout ?? '').trim().split('/').filter(Boolean).map((_, i) => '../'.repeat(i + 1));
   const guided = facts.instructions.files.length > 0 || above.some((up) => has(`${up}AGENTS.md`) || has(`${up}CLAUDE.md`));
   const name = clean(path.basename(fs.realpathSync.native(dir))).replace(/[^\p{L}\p{N} ._-]/gu, '') || 'This project';
+  const mine = facts.factory?.home; // a factory that is there stays as the team made it
+  const over = above.flatMap((up) => HOMES.map((h) => `${up}${h}`)).find((h) => isFactory(readInside(path.join(dir, path.dirname(h)), `${path.basename(h)}/factory.json`)));
+  const home = mine ?? over ?? HOMES.find((h) => !has(h)) ?? HOMES[1];
   const values = {
-    name, run, work: template('how-we-work.md', {}),
+    name, run, home, work: template('how-we-work.md', { home, run }),
     commands: command ? `- \`${command}\`: runs the tests` : '<The commands you ran, and what each does.>',
     check: command ? `\`${command}\` runs the tests. After every change, also start the real program, use what you changed, and see it work.` : 'After every change, start the real program, use what you changed, and see it work.',
   };
   const empty = facts.start === 'empty';
-  // A project with its own guide gets the roles too, unless it has some. They name the workflow pages only where those are.
-  const roles = !guided || (facts.instructions.files.length > 0 && !facts.instructions.subagents.length && !has('docs/roles.md'));
-  Object.assign(values, guided
-    ? { flow: '', reviewFlow: '`AGENTS.md` or `CLAUDE.md`, and `docs/roles.md`', guide: "the project's guide (`AGENTS.md` or `CLAUDE.md`)" }
-    : { flow: ', and follow the page in `docs/workflows/` that fits the work', reviewFlow: '`AGENTS.md`, `docs/roles.md` and `docs/workflows/review.md`', guide: '`AGENTS.md`' });
+  // A project with its own guide gets a factory too, unless it has roles. Its guide says how work moves there, so it gets no workflows.
+  // One further up is the team of this folder too.
+  const roles = !mine && !over && (!guided || (facts.instructions.files.length > 0 && !facts.instructions.subagents.length && !has('docs/roles.md')));
+  const page = (f) => ({ file: `${home}/${f}`, text: template(f, values), why: [...DEFAULT.roles.values(), ...DEFAULT.workTypes.values()].find((x) => x.file === f).does });
+  const team = mine ? readFactory(facts.factory.files, (f) => readInside(dir, `${mine}/${f}`)) : DEFAULT;
+  const holders = AGENTS.filter((a) => a.roleFile && (!mine || facts.agents.includes(a.id)));
   const files = [
     ...(guided ? [] : [{ file: 'AGENTS.md', text: template(empty ? 'new.md' : 'code.md', values), why: 'how agents work here, for every agent' },
-    { file: 'CLAUDE.md', text: '@AGENTS.md\n', why: 'Claude Code reads the same file' },
-    ...Object.entries(workTypes).map(([w, { does: why }]) => ({ file: `docs/workflows/${w}.md`, text: template(`workflows/${w}.md`, values), why }))]),
-    ...(roles ? [
-      { file: 'docs/roles.md', text: template('roles.md', values), why: 'who does what, for every agent' },
-      ...Object.entries(allRoles).map(([r, { does: why }]) => ({ file: `.claude/agents/${r}.md`, text: template(`roles/${r}.md`, values), why }))] : []),
+      { file: 'CLAUDE.md', text: '@AGENTS.md\n', why: 'Claude Code reads the same file' }]),
+    ...(roles ? [{ file: `${home}/factory.json`, text: `${JSON.stringify({ openfactory: 1, name: DEFAULT.name, title: DEFAULT.title }, null, 2)}\n`, why: 'the team and how work moves: change it as you like' },
+      ...PAGES.filter((f) => !guided || f.startsWith('roles/')).map(page)] : []),
+    ...(roles || mine ? holders.flatMap((a) => [...team.roles.values()].filter((r) => !facts.factory?.roles.find((x) => x.id === r.id)?.held.includes(a.id)).map((r) => roleFile(a, r, home))) : []),
     { file: '.gitignore', text: `${[...IGNORE, ...(empty ? ['dist/', 'build/'] : [])].join('\n')}\n`, why: 'keeps secrets and installed packages out of Git' },
   ];
   const elsewhere = /gitlab|bitbucket|dev\.azure/.test(git(dir, ['remote', '-v']).stdout ?? '');

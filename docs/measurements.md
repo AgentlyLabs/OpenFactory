@@ -54,6 +54,18 @@ the check the setup wrote. Claude Code's still had its unit tests then, Codex's 
   fault in, its check prints the error and then hangs. Its app also has a wrong date late in the evening, and its check doesn't see it.
 - This is one small app and two sessions per case. Pull requests, CI and merging are not tested.
 
+## Can an agent change the team?
+
+Measured on builds of 1.8.0. In a small shop project, each agent got one sentence: add a security reviewer for payments, after the normal
+reviewer, skipped for small text fixes, and a person approves payment changes.
+
+- **Claude Code** did all of it in both tries, had the change reviewed, and left nothing for the check to find in the team.
+- **Codex** did it in the last of four tries. In the first three, the new review led nowhere or in a circle. The check named the fault, and
+  Codex mostly passed it on instead of repairing it. After each try we made the guide and the messages clearer. In the last one the route was right, but it
+  wrote the agent file by hand with a wrong name and didn't mention it. Nobody reviewed its change.
+- So after Codex changes the team, run the check yourself, and tell it to repair what it finds.
+- This is one project and one request.
+
 ## What to know about each agent
 
 - **Claude Code** needs your click before it changes `.claude/settings.json`. Without it, that one file stays as it was, and you get the

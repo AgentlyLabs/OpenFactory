@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { audit } from '../src/audit.mjs';
 import { plan } from '../src/base.mjs';
+import { readFactory } from '../src/factory.mjs';
 import { CLI, pkg, project, row } from './helpers.mjs';
 
 const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
@@ -21,8 +22,8 @@ test('one command puts the building blocks in place, whatever the agent does nex
   assert.match(stdout, /building blocks are in place[\s\S]*0 of 9 before, 6 now[\s\S]*# Set up a project/);
   assert.deepEqual(states(dir), ['instructions', 'safety', 'fresh-copy', 'self-check', 'second-review', 'merge']);
   assert.match(read(dir, '.github/workflows/check.yml'), /run: npm ci\n {6}- run: npm test\n/);
-  for (const w of ['feature', 'bug', 'review', 'upkeep']) assert.match(read(dir, `docs/workflows/${w}.md`), /\*\*Starts when\*\*[\s\S]*\*\*Done means\*\*[\s\S]*\*\*A person comes in\*\*/);
-  assert.doesNotMatch(read(dir, 'docs/workflows/upkeep.md'), /\{\{/);
+  for (const w of ['feature', 'bug', 'review', 'upkeep']) assert.match(read(dir, `factory/workflows/${w}.md`), /^starts: [\s\S]*^done: [\s\S]*^- Asks: the person/m);
+  assert.doesNotMatch(read(dir, 'factory/workflows/upkeep.md'), /\{\{/);
   // What only the project can tell stays open: a line to fill in never passes a row.
   assert.equal(row(audit(dir), 'principles').state, 'fail');
   assert.equal(read(dir, 'a.js'), 'export const a = 1;\n');
@@ -57,13 +58,13 @@ test('the building blocks never replace a file or leave the project', { skip: pr
 
 test('a setup that is there keeps its files, and a plan writes none', () => {
   const dir = project({ 'package.json': pkg, 'a.test.js': '', 'CLAUDE.md': '# mine\n' });
-  assert.deepEqual(names(dir), ['docs/roles.md', ...['lead', 'builder', 'reviewer'].map((r) => `.claude/agents/${r}.md`), '.gitignore', '.github/workflows/check.yml']);
+  assert.deepEqual(names(dir), ['factory/factory.json', ...['builder', 'lead', 'reviewer'].map((r) => `factory/roles/${r}.md`), ...['builder', 'lead', 'reviewer'].map((r) => `.claude/agents/${r}.md`), '.gitignore', '.github/workflows/check.yml']);
   run('setup', dir);
   assert.equal(read(dir, 'CLAUDE.md'), '# mine\n');
   assert.ok(!fs.existsSync(path.join(dir, 'AGENTS.md')));
   const fresh = project({ 'package.json': pkg, 'a.test.js': '' });
   assert.match(run('setup', fresh, '--plan').stdout, /=== AGENTS\.md[\s\S]*=== \.github\/workflows\/check\.yml/);
-  assert.deepEqual(names(fresh), ['AGENTS.md', 'CLAUDE.md', ...['feature', 'bug', 'review', 'upkeep'].map((w) => `docs/workflows/${w}.md`), 'docs/roles.md', ...['lead', 'builder', 'reviewer'].map((r) => `.claude/agents/${r}.md`), '.gitignore', '.github/workflows/check.yml']);
+  assert.deepEqual(names(fresh), ['AGENTS.md', 'CLAUDE.md', 'factory/factory.json', ...['builder', 'lead', 'reviewer'].map((r) => `factory/roles/${r}.md`), ...['bug', 'feature', 'review', 'upkeep'].map((w) => `factory/workflows/${w}.md`), ...['builder', 'lead', 'reviewer'].map((r) => `.claude/agents/${r}.md`), '.gitignore', '.github/workflows/check.yml']);
   assert.equal(run('setup', os.homedir()).status, 2);
 });
 
@@ -117,13 +118,15 @@ test('a project with its own guide gets the roles once, and none that name pages
   assert.ok(!names(own).some((f) => /roles|agents\//.test(f)));
 });
 
-test('a factory lists every role and workflow it has a page for, and the package ships it', () => {
+test('every factory in the package has the form a project uses, and is shipped', () => {
   const root = new URL('../', import.meta.url);
   const read = (f) => fs.readFileSync(new URL(f, root), 'utf8');
   assert.ok(JSON.parse(read('package.json')).files.includes('factories'));
   for (const name of fs.readdirSync(new URL('factories/', root))) {
-    const factory = JSON.parse(read(`factories/${name}/factory.json`));
+    const files = ['roles', 'workflows'].flatMap((k) => fs.readdirSync(new URL(`factories/${name}/${k}/`, root)).map((f) => `${k}/${f}`));
+    const factory = readFactory(files, (f) => read(`factories/${name}/${f}`));
     assert.equal(factory.name, name);
-    for (const [pillar, folder] of [['roles', 'roles'], ['workTypes', 'workflows']]) assert.deepEqual(fs.readdirSync(new URL(`factories/${name}/${folder}/`, root)).sort(), Object.keys(factory[pillar]).map((p) => `${p}.md`).sort(), `${name}: ${pillar}`);
+    assert.deepEqual(factory.problems, []);
+    assert.equal(factory.roles.size + factory.workTypes.size, files.length);
   }
 });

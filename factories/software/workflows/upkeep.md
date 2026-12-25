@@ -1,14 +1,35 @@
+---
+name: Upkeep
+does: a small repair every week
+starts: its day comes, once a week to begin with. The schedule itself needs a person's yes, since it runs on their account
+done: one thing is better, or it is clear that nothing needed doing
+---
 # Upkeep
 
-**Starts when** its day comes, once a week to begin with. The schedule itself needs a person's yes: it runs on their account.
+## 1. Look
+- By: builder
+- Changes: nothing
+- Next: end, when nothing needs doing
+- Next: fix, when something does
 
-**Done means** one thing is better, or it is clear that nothing needed doing.
+Look for what makes work slower or less true: a test that fails now and then, a slow check, code nothing uses, a line in `AGENTS.md` or in these
+pages that no longer holds. Run `{{run}}`: what it calls broken counts too. Pick the one that costs the most.
 
-1. **Look** for what makes work slower or less true: a test that fails now and then, a slow check, code nothing uses, a line in `AGENTS.md` or in
-   these pages that no longer holds.
-2. **Pick one,** the one that costs the most. One small change each time.
-3. **Fix the cause.** Never skip, delete or loosen a test to get there. Prove that code is unused before it goes.
-4. **The check and [the review](review.md),** then merge as `AGENTS.md` allows.
-5. **Is the setup still true?** Run `{{run}}` and repair what it calls broken.
+## 2. Fix
+- By: builder
 
-**A person comes in** only when something under "Ask first" in `AGENTS.md` is touched.
+One small change each time, at the cause. Never skip, delete or loosen a test to get there. Prove that code is unused before it goes.
+
+## 3. Review
+- By: reviewer
+- Next: fix, when a finding breaks something
+- Next: merge, when nothing is open
+
+As on [its page](review.md).
+
+## 4. Merge
+- By: lead
+- Asks: the person, only when something under "Ask first" in `AGENTS.md` is touched
+- Next: end
+
+Say in one line what is better now.

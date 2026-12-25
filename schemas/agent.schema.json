@@ -113,6 +113,17 @@
     },
     "editTools": { "type": "array", "items": { "type": "string" }, "description": "The tools that change files, which a reviewer should not have" },
     "wholeToolOnly": { "type": "string", "description": "The field of an agent file that takes whole tools away, even when an entry names one command" },
+    "readOnlyWhen": { "type": "object", "description": "A field of an agent file, and the value with which it can only read", "additionalProperties": { "type": "string" } },
+    "roleFile": {
+      "type": "object",
+      "description": "The file a setup makes for each role of the factory, for an agent that has such files",
+      "required": ["path", "blocks"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string", "description": "Where it goes, with {role} for the role's name" },
+        "blocks": { "type": "array", "items": { "type": "string" }, "description": "The tools a role that edits nothing doesn't get" }
+      }
+    },
     "subagentRequires": {
       "type": "array",
       "items": {

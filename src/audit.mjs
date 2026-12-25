@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { AGENTS } from './agents.mjs';
+import { heldIn, HOMES, isFactory, readFactory, roleDiffers, unreviewed } from './factory.mjs';
 import { ROWS } from './standard.mjs';
 import { testLineIn } from './ci.mjs';
 import { clean, keyIn, tomlTables } from './keys.mjs';
@@ -103,11 +104,36 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date() } 
   const subagents = byKind('subagents');
   // One file under two names (AGENTS.md linked to CLAUDE.md) is read once.
   const real = new Set();
-  const told = [...guides, ...rules, ...skills, ...commands, ...subagents].filter((f) => !real.has(realOf(f)) && real.add(realOf(f)));
+  // The project's own description of its team: who does what, and how work moves.
+  const home = HOMES.find((h) => inside(`${h}/factory.json`) && isFactory(read(`${h}/factory.json`)));
+  // From the folder itself: Git's list leaves out what it ignores and what lies behind a link.
+  const team = home && ['roles', 'workflows'].flatMap((k) => { try { return place(root, `${home}/${k}`) === 'inside' ? fs.readdirSync(path.join(root, home, k)).sort().map((f) => `${home}/${k}/${f}`).filter((f) => f.endsWith('.md') && inside(f)) : []; } catch { return []; } });
+  const told = [...guides, ...rules, ...skills, ...commands, ...subagents, ...(team ?? [])].filter((f) => !real.has(realOf(f)) && real.add(realOf(f)));
   const topGuides = uniq(['AGENTS.md', ...agentsKnown.flatMap((a) => a.instructions)]).filter(inside);
   facts.instructions = { files: guides, rules: rules.length, skills: skills.map((f) => f.split('/').at(-2)), commands: commands.length, subagents: subagents.map((f) => path.basename(f, '.md')) };
   const other = files.filter((f) => !/^(README|LICEN[CS]E|\.git|\.openfactory|\.DS_Store|\.editorconfig)/i.test(f));
   facts.start = topGuides.length || using.length ? 'setup' : other.length ? 'code' : 'empty';
+
+  let factory;
+  if (home) {
+    factory = readFactory(team.map((f) => f.slice(home.length + 1)), (f) => read(`${home}/${f}`));
+    facts.factory = {
+      home, files: team.map((f) => f.slice(home.length + 1)),
+      roles: [...factory.roles.values()].map((r) => ({ id: r.id, name: r.name, edits: r.edits, reviews: r.reviews, hands: r.hands, held: agentsKnown.filter((a) => a.roleFile && heldIn(a, r, subagents, inside, read)).map((a) => a.id) })),
+      workTypes: [...factory.workTypes.values()].map(({ id, name, steps }) => ({ id, name, steps: steps.map((s) => ({ id: s.id, by: s.by, next: s.next.map((n) => n.to), asks: s.asks.length > 0 })) })),
+    };
+    saw('instructions', 'the factory', `${home}/factory.json`);
+    if (isGit && git(root, ['check-ignore', '-q', `${home}/factory.json`]).status === 0) add('instructions', 'warn', 'factory-ignored', 'Git ignores the factory, so nobody else has it.', { file: `${home}/factory.json` });
+    for (const p of factory.problems) add('instructions', 'problem', 'bad-factory', p.message, { file: `${home}/${p.file}`, line: p.line });
+    for (const a of using.filter((x) => x.roleFile)) {
+      for (const r of factory.roles.values()) {
+        const file = heldIn(a, r, subagents, inside, read);
+        const differs = file && roleDiffers(a, r, read(file));
+        if (!file) add('instructions', 'warn', 'no-role-file', `${a.name} has no file for the role "${r.id}", so it can't start it by name. "openfactory setup" adds it.`, { file: `${home}/${r.file}` });
+        else if (differs) add('instructions', 'problem', 'role-differs', `Not what the factory says about "${r.id}": ${differs}. Make this file and ${home}/${r.file} agree, or delete this one and run "openfactory setup", which writes it anew.`, { file });
+      }
+    }
+  }
 
   const imports = new Map(); // file -> what it imports
   const maybeDead = [];
@@ -433,6 +459,12 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date() } 
     if (free?.length) add('second-review', 'warn', 'reviewer-edits', `This reviewer can edit files (${free.join(', ')}), so it can change what it should judge. Take those tools away with ${kind.wholeToolOnly}.`, { file: reviewer });
   }
   if (reviewRules) saw('second-review', 'review rules', reviewRules);
+  if (factory && !reviewCi) { // CI that reviews every change does so whatever the team's own steps are
+    const open = unreviewed(factory);
+    for (const u of open) add('second-review', 'missing', 'unreviewed', `In "${u.workflow}", what the role "${u.role}" makes can get to the end without another role that reviews: ${u.way.join(' → ')}.`, { file: `${home}/${u.file}` });
+    if (![...factory.roles.values()].some((r) => r.reviews)) add('second-review', 'missing', 'no-reviewer', 'No role in the factory reviews: none says "reviews: yes".', { file: `${home}/factory.json` });
+    else if (!open.length && factory.workTypes.size && !factory.problems.length) saw('second-review', 'a review on every way through the workflows', `${home}/factory.json`);
+  }
   if (!evidence['second-review'].length) add('second-review', 'missing', 'no-review', 'The audit found no line that asks a second agent for a review. One in AGENTS.md is enough, like "A second agent reviews each change".');
 
   // --- Ship ------------------------------------------------------------------------------------------------------------

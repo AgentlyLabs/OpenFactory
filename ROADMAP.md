@@ -10,7 +10,7 @@ Nothing below has a date. What is out is in the [changelog](CHANGELOG.md).
 |---|---|---|
 | **Set up** | Is this project ready for agents to find work in, build, check and ship? | Released: nine rows, the audit, the steps for three starting points |
 | **Maintain** | Is it still ready after this change? | Released: `openfactory check` in CI. Next: it runs on every change to our own setup |
-| **Make it yours** | Does it still hold what we expect of ourselves? | Released: your own rules as rows of the check |
+| **Make it yours** | Does it still hold what we expect of ourselves? | Released: your own roles, team, workflows and rules, and the check holds the project to them. Next: `run` follows a workflow by itself |
 | **Run** | Can any agent take a task, and another review it? | Released for Claude Code, Codex and agents you list. Next: our own daily work goes through it |
 | **Watch** | Is the work flowing, or is something stuck? | Released: your numbers against your limits. Next: how they change over weeks |
 | **Improve** | What costs us the most, and did the fix help? | Planned, after Watch |

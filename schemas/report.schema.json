@@ -132,6 +132,51 @@
               ]
             }
           }
+        },
+        "factory": {
+          "type": "object",
+          "description": "The team's own description of its factory, when there is one.",
+          "required": [
+            "home",
+            "files",
+            "roles",
+            "workTypes"
+          ],
+          "properties": {
+            "home": {
+              "type": "string"
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "roles": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name",
+                  "edits",
+                  "reviews",
+                  "hands"
+                ]
+              }
+            },
+            "workTypes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name",
+                  "steps"
+                ]
+              }
+            }
+          }
         }
       }
     },

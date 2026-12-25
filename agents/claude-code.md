@@ -40,6 +40,8 @@ How Claude Code does what [the standard](../STANDARD.md) asks. Checked against h
   "subagents": "(^|/)\\.claude/agents/.+\\.md$",
   "skillFields": ["name", "description", "when_to_use", "argument-hint", "arguments", "disable-model-invocation", "user-invocable", "allowed-tools", "disallowed-tools", "model", "effort", "context", "agent", "background", "hooks", "paths", "shell", "metadata", "license", "compatibility"],
   "subagentFields": ["name", "description", "tools", "disallowedTools", "model", "permissionMode", "maxTurns", "autoCompactWindow", "skills", "mcpServers", "hooks", "memory", "background", "omitClaudeMd", "effort", "isolation", "color", "initialPrompt", "experimental"],
+  "roleFile": { "path": ".claude/agents/{role}.md", "blocks": ["Edit", "Write", "NotebookEdit"] },
+  "readOnlyWhen": { "permissionMode": "plan" },
   "subagentRequires": ["name", "description"],
   "wholeToolOnly": "disallowedTools",
   "editTools": ["Edit", "Write"],

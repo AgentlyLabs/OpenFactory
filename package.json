@@ -1,6 +1,6 @@
 {
   "name": "@agentlylabs/openfactory",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "The open standard for building software with AI agents. It defines what a software factory is, tests your project against it and sets yours up, and everything on top is yours to change.",
   "type": "module",
   "license": "MIT",
@@ -12,7 +12,7 @@
   "keywords": ["coding-agents", "agents-md", "claude-code", "codex", "software-factory", "audit"],
   "engines": { "node": ">=18" },
   "bin": { "openfactory": "src/cli.mjs" },
-  "files": ["src", "agents", "steps", "factories", "templates", "skills", ".claude-plugin", "STANDARD.md", "CHANGELOG.md"],
+  "files": ["src", "agents", "steps", "factories", "docs/factory.md", "templates", "skills", ".claude-plugin", "STANDARD.md", "CHANGELOG.md"],
   "scripts": {
     "test": "node --test",
     "check": "node src/cli.mjs check",

@@ -43,7 +43,7 @@ A checker MUST judge these nine rows and MUST report them in this order. The tea
 | `build` | `safety` | At least one rule that stops an agent before a risky action, and no setting that the agent ignores |
 | `build` | `fresh-copy` | Git with a remote, a lockfile for Node packages, and CI that runs the tests |
 | `check` | `self-check` | Tests, and a stated way for an agent to see that its change works |
-| `check` | `second-review` | A review by a second agent, asked for in CI, the instructions or an agent's review rules |
+| `check` | `second-review` | A review by a second agent, asked for in CI, the instructions, an agent's review rules or the team's factory, with no way around it in the factory's workflows unless CI reviews every change |
 | `ship` | `merge` | What the agent does until a change is through, and who decides the merge |
 
 [Each row with an example that fails and one that passes](docs/rows.md) shows how `openfactory` tests them.
@@ -111,6 +111,14 @@ A team MAY expect more than the standard, under `expects` in the same file: by a
 `says`, one text or a list. Such a row passes when Git keeps the file in the project and it holds every text, where any run of spaces and line
 breaks counts as one space. It is `missing` when it doesn't, and `ask` when the file can't be read. An expectation that breaks these rules or
 has another field is a `problem`. A checker MUST show that the row and its words are the team's, and MAY limit their number and length.
+
+### The team's own factory
+
+A project MAY describe its team in `factory/`, or in `.factory/`: `factory.json` with `"openfactory": 1`, a page for each role in `roles/` and one for
+each kind of work in `workflows/`. [The form](docs/factory.md). A checker that reads it MUST report a page that breaks the form, or names a role
+or a step that isn't there, as a `problem` of `instructions`. A fact of a step is one line. It MUST report `missing` for `second-review` when a workflow has a way to its end on
+which no other role that reviews has read what a role that edits made. A review by an agent in CI covers every way. Which roles there are is the team's choice, but when none reviews and CI doesn't
+either, that is `missing` for `second-review` too. A checker MUST ignore a folder without that marker.
 
 ## 6. The report
 

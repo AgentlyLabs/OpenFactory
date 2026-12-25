@@ -2,6 +2,11 @@
 // Its parts are called what a room in Agently calls them. test/standard.test.mjs keeps the rows and STANDARD.md the same.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { readFactory } from './factory.mjs';
 
 export const FACTORY = fileURLToPath(new URL('../factories/software/', import.meta.url));
-export const { roles, workTypes, standard: ROWS } = JSON.parse(fs.readFileSync(`${FACTORY}factory.json`, 'utf8'));
+const text = (name) => fs.readFileSync(FACTORY + name, 'utf8').replace(/\r\n/g, '\n');
+/** The names of its pages: roles first, then workflows. */
+export const PAGES = ['roles', 'workflows'].flatMap((kind) => fs.readdirSync(FACTORY + kind).sort().map((f) => `${kind}/${f}`));
+export const DEFAULT = readFactory(PAGES, text);
+export const { standard: ROWS } = DEFAULT;

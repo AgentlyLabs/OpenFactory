@@ -102,8 +102,9 @@ export function frontmatter(text) {
   let key;
   for (const line of text.slice(4, 4 + end).split(/\r?\n/)) {
     const m = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
-    if (m) { key = m[1]; fields[key] = m[2].replace(/^[>|][+-]?\s*$/, ''); } else if (key && /^\s+\S/.test(line)) fields[key] = `${fields[key]} ${line.trim()}`.trim();
+    if (m) { key = m[1]; fields[key] = [m[2].replace(/^[>|][+-]?\s*$/, '')]; } else if (key && /^(\s+\S|-\s)/.test(line)) fields[key].push(line.trim());
   }
+  for (const k of Object.keys(fields)) fields[k] = fields[k].length > 1 ? fields[k].join(' ').trim() : fields[k][0];
   return fields;
 }
 

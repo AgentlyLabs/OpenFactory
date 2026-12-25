@@ -9,7 +9,7 @@ How Codex does what [the standard](../STANDARD.md) asks. Checked against https:/
 | Repeatable jobs | `.agents/skills/<name>/SKILL.md`, with `name` and `description`. The command line shows the model only the name, so the name must say the job. |
 | Safe actions run, risky ones stop | A sandbox and an approval policy, in `.codex/config.toml`. Rules for single commands go in `.codex/rules/*.rules`, as `allow`, `prompt` or `forbidden`. |
 | The team's tools | `[mcp_servers.<name>]` in `.codex/config.toml` |
-| Roles kept apart | `docs/roles.md` through `AGENTS.md`, or `.codex/agents/<role>.toml` with `name`, `description` and `developer_instructions`. Such a file can't narrow the sandbox: "edits nothing" is a rule there, not a block. |
+| Roles kept apart | `factory/roles/` through `AGENTS.md`, or `.codex/agents/<role>.toml` with `name`, `description` and `developer_instructions`. Such a file can't narrow the sandbox: "edits nothing" is a rule there, not a block. |
 | A second agent reviews | `@codex review` on a pull request, or automatic reviews from https://chatgpt.com/settings/code-review. It follows a `## Code Review Rules` section in `AGENTS.md`. |
 | Upkeep on a schedule | Scheduled tasks in ChatGPT on the web or the desktop app. The command line can't make them. They don't show in the repo. |
 | Work with the laptop closed | Codex in the cloud, from a connected GitHub repo |

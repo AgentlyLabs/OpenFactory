@@ -20,7 +20,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 const REPO = pkg.homepage;
 const COMMAND = Object.keys(pkg.bin)[0];
 const RUN = 'npx --yes github:AgentlyLabs/openfactory';
-const GUIDES = { setup: 'steps/setup.md', fix: 'steps/fix.md', build: 'steps/build.md', new: 'steps/new-project.md', 'first-job': 'steps/first-job.md', standard: 'STANDARD.md', ...Object.fromEntries(AGENTS.map((a) => [a.id, `agents/${a.id}.md`])) };
+const GUIDES = { setup: 'steps/setup.md', fix: 'steps/fix.md', build: 'steps/build.md', new: 'steps/new-project.md', 'first-job': 'steps/first-job.md', standard: 'STANDARD.md', factory: 'docs/factory.md', ...Object.fromEntries(AGENTS.map((a) => [a.id, `agents/${a.id}.md`])) };
 // Each names the package too: an agent that can't open the page searches for the name, and other projects share it.
 const follow = (job) => `Run \`${RUN} ${job}\` and follow it to the end, without asking me anything. More: ${REPO}`;
 const JOBS = {
@@ -62,7 +62,10 @@ const fail = (message) => { console.error(`${message}\n\n${HELP}`); process.exit
 const jobFor = (r) => (r.facts.start === 'empty' ? 'new' : r.facts.start === 'setup' && r.findings.some((f) => f.level === 'problem') ? 'fix' : 'setup');
 const atTerminal = () => process.stdin.isTTY && process.stdout.isTTY;
 
-function forAgent({ facts: { start }, meets }) {
+const contradicts = (r) => r.findings.some((f) => ['bad-factory', 'role-differs'].includes(f.id));
+
+function forAgent({ facts: { start }, meets, findings }) {
+  if (contradicts({ findings })) { console.log('\nNext, for a coding agent: the pages of the factory contradict each other or an agent\'s own file (✗ above), so a team that follows them gets stuck. Repair each one\nnow, then run this again until none is left. Report after that, not before.'); return; }
   console.log(`\nNext, for a coding agent:${meets ? '' : `
 - Asked to set this project up? Run this now, and follow it without a question: ${RUN}#v${pkg.version} ${start === 'empty' ? 'new' : 'setup'}
 - In the middle of it? Fix the rows above that this project can meet, and run this again. Where there is no program yet, the
@@ -77,7 +80,7 @@ function forAgent({ facts: { start }, meets }) {
 // Puts the building blocks in place and says so, before any agent has done a thing.
 function build(r, dir, job, dry) {
   const files = plan(dir, r.facts, `${RUN}#v${pkg.version}`);
-  const list = (some) => some.map((f) => `  ${f.file.padEnd(28)} ${f.why}`).join('\n');
+  const list = (some) => some.map((f) => `  ${f.file.padEnd(Math.max(...some.map((x) => x.file.length)))} ${f.why}`).join('\n');
   if (dry) return console.log(files.length ? `Would add these new files, and change none:\n\n${files.map((f) => `=== ${f.file}\n${f.text}`).join('\n')}` : 'No file would be added: what is missing here belongs in files you have.');
   const before = keep({ ...r, tool: pkg.version });
   const { done, refused } = put(dir, files);
@@ -216,7 +219,7 @@ async function main(argv) {
   if (command !== 'audit') return undefined;
   if (!atTerminal()) {
     forAgent(r);
-    if (!r.meets) console.log(`Next, for a person: paste this into your coding agent, inside this project:\n  ${JOBS.setup.ask}`);
+    if (!r.meets && !contradicts(r)) console.log(`Next, for a person: paste this into your coding agent, inside this project:\n  ${JOBS.setup.ask}`);
   } else if (!r.meets) await handOver(jobFor(r), dir);
   return undefined;
 }

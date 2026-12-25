@@ -61,8 +61,8 @@ how to run the project and see that a change works. The audit can't see whether 
 ### second-review: A second agent reviews every change
 The one that wrote it is the worst judge of it.
 
-**Test:** CI, the instructions or an agent's review rules ask for a review by a second agent. One switched on elsewhere can
-be answered for.
+**Test:** CI, the instructions, an agent's review rules or the project's [factory](docs/factory.md) ask for a review by a second agent, and no
+workflow in that factory has a way around it, unless an agent in CI reviews every change. One switched on elsewhere can be answered for.
 
 ## Ship
 
