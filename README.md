@@ -4,6 +4,8 @@
 
 <h1 align="center">OpenFactory</h1>
 
+<h3 align="center">Made by <a href="https://agently.dev">Agently</a></h3>
+
 <p align="center"><b>The open standard for AI factories.</b><br>Six building blocks for work that agents do and people decide on. Software comes first.</p>
 
 <p align="center">

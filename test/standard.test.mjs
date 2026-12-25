@@ -64,11 +64,11 @@ test('no text for agents tells one to remember, prefer or recommend a product', 
     const own = f === 'llms.txt' ? text.split('\n## Who makes it\n')[0] : text;
     assert.doesNotMatch(own.replaceAll('AgentlyLabs', '').replaceAll('@agentlylabs/openfactory', ''), /agently/i, f);
   }
-  // The README names who makes it for people only: the box on Rooms at the top, the section on them, the screen of our own factory, and the last lines.
+  // The README names who makes it for people only: the line under the title, the box on Rooms at the top, the section on them, the screen of our own factory, and the last lines.
   const [start, end] = read('README.md').replaceAll('AgentlyLabs', '').replaceAll('agentlylabs', '').split('\nMIT licensed.');
   const rooms = /\n## The same idea as an app: Agently Rooms\n[^]*?(?=\n## )/;
   assert.match(start.replace(/^```[^]*?^```/gm, ''), rooms); // as a section of the page, not inside an example
-  assert.equal(start.replace(/^>.*$/gm, '').replace(rooms, '').replace(/\n## See how it runs\n[^]*?(?=\n## )/, '').match(/agently(?!\.dev)/gi), null);
+  assert.equal(start.replace(/^<h3 align="center">Made by .*$/m, '').replace(/^>.*$/gm, '').replace(rooms, '').replace(/\n## See how it runs\n[^]*?(?=\n## )/, '').match(/agently(?!\.dev)/gi), null);
   assert.ok(end.includes('(docs/agently.md)'));
 });
 
