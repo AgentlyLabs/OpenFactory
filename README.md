@@ -7,7 +7,7 @@
 
 <h1 align="center">OpenFactory</h1>
 
-<p align="center"><b>The open standard for building software with AI agents.</b><br>Any model. Any coding agent. Any kind of software.</p>
+<p align="center"><b>The open standard for software factories run by AI agents.</b><br>Any model. Any coding agent. Your own team and rules.</p>
 
 <p align="center">
   <a href="https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml"><img src="https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
@@ -16,7 +16,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6550B5" alt="MIT"></a>
 </p>
 
-One message turns your project into a software factory: agents build, check, review and ship, you decide what matters, and you see how well it runs.
+Agents do good work when the place they work in is set up well: clear roles, a way for work to move, checks that can fail, and limits on what
+they decide alone. **OpenFactory gives you that place, as plain files you own.**
+
+One message turns your project into a software factory: agents build, check, review and ship, and you decide what matters.
 
 > **Don't want to host it yourself?** [Try Agently Rooms for free](https://agently.dev), or [download it for Mac](https://agently.dev/download/mac).
 
@@ -39,6 +42,44 @@ Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfac
 
 You decide the risky things: money, access, deleting, production. A project that already has instructions keeps them, and your agent repairs what is wrong.
 
+## What a factory is
+
+**Six pillars, the same in every factory. What you put in them makes it yours.**
+
+| Pillar | The question it answers | In the software factory |
+|---|---|---|
+| **Roles** | Who does what? | A lead, a builder and a reviewer. Nobody reviews their own change |
+| **Workflows** | How does work move? | Build a feature, fix a bug, review a change, weekly upkeep |
+| **Checks** | How do we know it's good? | The project's own tests, a try of the real program, a second agent |
+| **Limits** | What waits for a person? | Money, access, deleting, production |
+| **Standard** | Does all of it still hold? | [Nine rows](#the-nine-rows), one test for each |
+| **Numbers** | Does work flow? | Yours, held to your own limits |
+
+**Software engineering is the default, and the only factory that is ready.** It is [a folder of plain files](factories/software), so that other
+kinds of work can follow. [What comes next](ROADMAP.md#more-factories)
+
+## Make it yours
+
+The default is a start, not a rule. Tell your agent what you want, and it changes the page:
+
+| Say | What changes |
+|---|---|
+| *"Add a security reviewer for payments"* | [Your team](docs/factory.md): the roles, and who hands work to whom |
+| *"I want to approve every release"* | [Your workflows](docs/factory.md): the steps, and where a person decides |
+| *"Work must be claimed before it is edited"* | [Your rules](STANDARD.md#expecting-more-than-the-standard): a row of your own, next to the nine |
+| *"A merge may wait 15 minutes at most"* | [Your numbers](docs/good-to-know.md#watch-your-own-numbers): a limit, and why it matters |
+
+A step in a workflow is this short. The check says so when it leads nowhere, or lets a change through unread:
+
+```markdown
+## Review
+- By: reviewer
+- Next: build, when a finding breaks something
+- Next: merge, when nothing is open
+```
+
+We use it on our own repo first, with our own roles, rules and numbers.
+
 ## Works with any CLI
 
 OpenFactory is **model agnostic and CLI agnostic**. If your coding agent can read files and run commands, it can set this up: Claude Code, Codex, Gemini CLI,
@@ -58,55 +99,6 @@ We run our own test setups with Claude Code and Codex. Tried another one? [Tell 
 | **An empty folder** | The way of working first, then the smallest version that runs |
 | **Code, but no setup** | A first setup that fits the project |
 | **A setup already** | What is broken in it, found and repaired, never replaced |
-
-## What a factory is
-
-**The same pillars every time, set up for one kind of work.** Software engineering is the one that comes ready, and the default.
-
-| Pillar | In the software factory |
-|---|---|
-| **Roles** | A lead, a builder and a reviewer to start with. No agent holds two of them for the same change |
-| **Workflows** | Build a feature, fix a bug, review a change, weekly upkeep |
-| **Checks** | The project's own tests, a try of the real program, and a second agent |
-| **Limits** | What agents do alone, and what waits for a person |
-| **Standard** | Nine rows that show whether all of it still holds |
-| **Numbers** | Yours, held to your own limits |
-
-The software factory is [a folder of plain files](factories/software), not code. Factories for other kinds of work come next: none is ready yet.
-
-## Make it yours
-
-You keep the pillars and change what is in them:
-
-- **Your team and how work moves** are pages in `factory/`: which roles there are, who hands work to whom, the steps, and where a person
-  decides. Tell your agent "add a security reviewer for payments", and it changes the page. [How](docs/factory.md)
-- **Your own rules** become rows of the check, next to the nine. When one disappears from your repo, the check says so.
-  [How](STANDARD.md#expecting-more-than-the-standard)
-- **Your own numbers** get a limit and a reason, such as how long a merge may wait. [How](docs/good-to-know.md#watch-your-own-numbers)
-
-A step in a workflow looks like this, and the check says so when it leads nowhere or lets a change through unread:
-
-```markdown
-## Review
-- By: reviewer
-- Next: build, when a finding breaks something
-- Next: merge, when nothing is open
-```
-
-A rule of your own goes in `.openfactory.json`:
-
-```json
-{
-  "expects": {
-    "claimed-first": {
-      "station": "build", "title": "Work is claimed before it is edited", "why": "Two agents change the same file.",
-      "file": "AGENTS.md", "says": "Claim before you edit"
-    }
-  }
-}
-```
-
-We try each part on our own repo first, with rules and numbers of our own.
 
 ## The nine rows
 
