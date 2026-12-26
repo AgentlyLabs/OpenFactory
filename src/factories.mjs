@@ -8,7 +8,7 @@ import { goals } from './goals.mjs';
 import { agents, projectOf, running as live } from './live.mjs';
 import { program, readInside, within } from './read.mjs';
 import { home, keepNew, list } from './run.mjs';
-import { whereTo } from './flow.mjs';
+import { taskOf } from './tasks.mjs';
 import { counted } from './pace.mjs';
 import { limitProblem, watch } from './watch.mjs';
 
@@ -76,6 +76,11 @@ export function withLive({ keep = false, open = agents() } = {}) {
   return [...list, ...more.map((folder) => ({ name: clean(path.basename(folder)).trim() || 'factory', folder }))];
 }
 
+/** The copy of a project that a folder is in: the nearest one up with Git. */
+export function copyOf(folder) { for (let at = folder; ; at = path.dirname(at)) { if (fs.existsSync(path.join(at, '.git'))) return at; if (path.dirname(at) === at) return folder; } }
+/** Whether a task was given in this folder. One given in a part of a project belongs to that part. */
+export const isIn = (t, folder) => t.project === folder || (t.project === copyOf(folder) && path.resolve(t.project, t.folder ?? '') === folder);
+
 // Everything started here and not yet ended. Each has a group of its own, so what it started itself ends with it.
 const running = new Set();
 function end(child) {
@@ -130,18 +135,17 @@ export const ask = (command, args, cwd, { ms = 60_000, says = (l) => l.at(-1) } 
 
 const items = (v) => (Array.isArray(v) ? v : []).filter((x) => text(x?.what)).map((x) => ({ who: text(x.who) ? x.who : '', what: x.what, since: Number.isFinite(Date.parse(x.since)) ? x.since : null, ...(text(x.why) ? { why: x.why } : {}), ...(/^https:\/\/\S+$/.test(x.link ?? '') ? { link: x.link } : {}), ...(x.closed === true ? { closed: true } : {}) }));
 
-/** What the tasks of `openfactory run` say about one folder: who is at work, and what waits for a person. */
+/** What the tasks of `openfactory run` say about one folder: who is at work, what waits for a person, and what is through. */
 export function fromTasks(tasks, folder) {
-  const mine = tasks.filter((t) => t.project === folder);
-  return {
-    working: mine.filter((t) => t.steps.at(-1)?.running).map((t) => ({ who: `${t.steps.at(-1).role}, ${t.steps.at(-1).worker}`, what: t.task, since: t.steps.at(-1).began ?? null })),
-    needs: mine.filter((t) => t.steps.length && !t.steps.at(-1).running).flatMap((t) => {
-      const last = t.steps.at(-1);
-      const what = !last.ok ? last.why : t.flow ? whereTo(t).stop : null;
-      return what ? [{ who: last.role === 'person' ? t.flow.id : last.worker, what: `${t.task}: ${what}`, since: last.began ?? null }] : [];
-    }),
-  };
+  const mine = tasks.filter((t) => isIn(t, folder)).map(taskOf);
+  return clean({
+    tasks: mine,
+    working: mine.filter((t) => t.state === 'running').map((t) => ({ task: t.id, who: `${t.steps.at(-1).role}, ${t.steps.at(-1).worker}`, what: t.task, since: t.since })),
+    needs: mine.filter((t) => ['failed', 'asks', 'waits'].includes(t.state)).map((t) => ({ task: t.id, who: t.steps.at(-1).role === 'person' ? t.flow : t.worker, what: `${t.task}: ${t.state === 'failed' ? t.steps.at(-1).why : t.stop}`, since: t.since })),
+  });
 }
+/** A factory with its tasks as they are now. They are cheap to read, so the screen does it every few seconds. */
+export const withTasks = (s, tasks, folder) => { const own = fromTasks(tasks, folder); return { ...s, tasks: own.tasks, working: [...s.apart.working, ...own.working], needs: [...s.apart.needs, ...own.needs], live: s.apart.live || own.working.length > 0 }; };
 
 /** How one factory is doing now. What could not be read says why, and never counts as fine. */
 export async function statusOf(factory, cli, now = () => Date.now()) {
@@ -165,17 +169,19 @@ export async function statusOf(factory, cli, now = () => Date.now()) {
   try { limits = JSON.parse(readInside(factory.folder, '.openfactory.json')).watch ?? {}; } catch { if (fs.existsSync(path.join(factory.folder, '.openfactory.json'))) lost('limits', "Its .openfactory.json can't be read, so nobody knows its limits"); }
   const wrong = Object.entries(limits).filter(([, l]) => limitProblem(l));
   for (const [id, l] of wrong) lost('limits', `The limit "${id}" ${limitProblem(l)}`);
-  const own = fromTasks(tasks, factory.folder);
   const big = goals(factory.folder, now());
   const root = projectOf(factory.folder)?.root;
   const here = agents().filter((a) => a.root === root);
   // Its own command knows better who works on what, so it is not counted twice.
-  const working = [...(Array.isArray(told.value?.working) ? items(told.value.working) : here.filter((a) => a.busy).map(({ who, what, since }) => ({ who, what, since }))), ...own.working];
-  return clean({
+  const working = [...(Array.isArray(told.value?.working) ? items(told.value.working) : here.filter((a) => a.busy).map(({ who, what, since }) => ({ who, what, since })))];
+  const needs = [...big.flatMap((g) => g.ask.map((what) => ({ who: g.title, what, since: null }))), ...items(told.value?.needs)];
+  const factoryOf = (d) => ({ home: !!d.value?.facts?.factory, start: d.value?.facts?.start ?? null });
+  return withTasks(clean({
+    setup: factoryOf(setup), apart: { working, needs, live: working.length > 0 || here.some((a) => a.recent) },
     at: now(), pace: flow.value?.pace ?? null, rows: setup.value?.rows ?? [], findings: setup.value?.findings ?? [], met: setup.value?.met ?? 0, without: setup.value?.facts?.standard?.without ?? [],
     departments: (setup.value?.departments ?? []).map(({ id, title, met, rows, meets, findings }) => ({ pace: lists.get(id) ?? null, title, met, of: rows.length, meets, broken: findings.filter((x) => x.level === 'problem').length })),
     // Without a job that measures, the limits stand there unmeasured, which is what the person should see.
     numbers: watch(Object.fromEntries(Object.entries(limits).filter(([, l]) => !limitProblem(l))), [...(Array.isArray(told.value?.facts) ? told.value.facts : []).filter((f) => !limits[f?.id]?.from), ...counted(limits, flow.value?.pace, now())], now()),
-    live: working.length > 0 || here.some((a) => a.recent), working, needs: [...big.flatMap((g) => g.ask.map((what) => ({ who: g.title, what, since: null }))), ...items(told.value?.needs), ...own.needs], problems, unread, goals: big,
-  });
+    problems, unread, goals: big,
+  }), tasks, factory.folder);
 }

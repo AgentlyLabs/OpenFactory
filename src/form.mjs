@@ -1,0 +1,89 @@
+// What a person fills in on the screen: a new task, an answer, where work goes next. A form is plain data, and ends as a command of ours.
+const segments = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const MOST = 6000;
+// The command line would take words that begin with a dash for an option.
+const words = (t) => t.trim().replace(/^(?:-+\s*)+/, '');
+const text = (id, label, hint = '') => ({ id, label, hint, type: 'text', value: '' });
+const choice = (id, label, options, at = 0) => ({ id, label, type: 'pick', options, at: Math.max(0, at) });
+export const valueOf = (form, id) => { const f = form.fields.find((x) => x.id === id); return !f ? undefined : f.type === 'text' ? (['answer', 'say'].includes(id) ? f.value.trim() : words(f.value)) : f.options[f.at]?.value; };
+
+const free = (r) => !r || r.free;
+const pickOf = (names, room) => names.map((n) => ({ value: n, label: n, does: room[n]?.says ?? '' }));
+/** One more account: which agent, and what the person calls it. */
+export const newAccountForm = (kinds) => ({ kind: 'account', title: 'Add an account', send: 'Sign in', on: 0, blocked: !kinds.length, fields: [choice('agent', 'Which agent', kinds), text('name', 'What do you call it?', 'Like work, or claude-2.')],
+  says: kinds.length ? ['The agent opens its own sign-in, right here. OpenFactory never sees your password or your keys.', 'Check what your plans allow before you use several of one kind.'] : ['No agent was found here that can hold several sign-ins. Install Claude Code or Codex first.'] });
+
+// Only what that agent can be told as it opens.
+const chatFields = (chats, who) => { const c = chats[valueOf({ fields: [who] }, 'account')] ?? {}; return [who, ...(c.model ? [...(c.models?.length ? [choice('model', 'Which model', [{ value: null, label: 'As that account is set' }, ...c.models.map((m) => ({ value: m, label: m }))])] : []),
+  text('named', c.models?.length ? 'Or another model, by its exact name' : 'Which model, by its exact name', 'You can leave this empty.')] : []), ...(c.words ? [text('words', 'Your first words', 'You can leave this empty.')] : [])]; };
+/** A chat with one agent: the account, the model and the first words. */
+export function newChat({ names, room = {}, chats, account }) {
+  const first = Math.max(0, account ? names.indexOf(account) : names.findIndex((n) => free(room[n])));
+  return { kind: 'chat', title: 'Open a chat', send: 'Open it', on: 0, blocked: !names.length, chats, fields: chatFields(chats, choice('account', 'With which account', pickOf(names, room), first)),
+    says: names.length ? ['It opens right here, as you know it, in this project. When you leave it, you are back.'] : ['No agent was found here. Install Claude Code or Codex, or press c and add an account.'] };
+}
+
+/** A new piece of work. `flows` are the workflows of the project, or `why` says why none can be followed. */
+export function newTask({ flows, why, names, loose, room = {} }) {
+  const flow = [...flows.map((f) => ({ value: f.id, label: f.name, does: f.does })), { value: null, label: 'One agent, without a workflow', does: 'it builds, and stops' }];
+  const who = pickOf(names, room);
+  const first = Math.max(0, names.findIndex((n) => free(room[n])));
+  // Fresh eyes: another account or agent reads, where one has room.
+  const second = names.findIndex((n, i) => i !== first && free(room[n]));
+  const other = second < 0 ? first : second;
+  return { kind: 'new', title: 'Give work', send: 'Start', on: 0, fields: [text('task', 'What should be done?', 'In your own words. The agent gets exactly this.'), choice('flow', 'How', flow, flow.findIndex((f) => f.value === 'feature')), choice('builder', 'Who builds', who, first), choice('reader', 'Who reviews', who, other)],
+    says: [...(names.length ? [] : ['No agent was found here. Install Claude Code or Codex first, or list yours in workers.json.']), ...(why ? [`No workflow can be followed yet: ${why}.`] : []), ...(loose ? ['Your changes that are not committed are not part of it.'] : []),
+      'It works by itself, in a copy of its own, with the permissions of that agent. Only for a project you trust. Nothing is merged without you.'], blocked: !names.length };
+}
+/** The form behind a key on a task. */
+export function formOf(of, t, names, room = {}) {
+  const who = pickOf(names, room);
+  // The same one goes on, unless it has nothing left.
+  const same = names.indexOf(t.worker);
+  const next = same >= 0 && free(room[t.worker]) ? same : names.findIndex((n) => n !== t.worker && free(room[n]));
+  if (of.kind === 'answer') return { ...of, title: t.ask ?? 'Answer', send: 'Send the answer', on: 0, says: ['The one who asked goes on, and everyone after sees what you decided.'], fields: [text('answer', 'Your answer')] };
+  if (of.kind === 'again') return { ...of, title: 'Go on', send: 'Go on', on: 0, says: ['It gets the same copy, and what was handed over so far.'], fields: [choice('who', 'Who goes on', who, next)], blocked: !names.length };
+  const ways = of.ways.map((id) => t.ways.find((w) => w.id === id)).filter(Boolean).map((w) => ({ value: w.id, label: w.title }));
+  return { ...of, title: 'Where does it go now?', send: 'Send it on', on: 0, says: [], fields: [choice('next', 'To', ways, ways.findIndex((w) => w.value === of.first)), text('say', 'What the next one should know', 'You can leave this empty.')] };
+}
+
+/** The command a filled form stands for, or the field that is still missing. */
+export function commandOf(form) {
+  const v = (id) => valueOf(form, id);
+  if (form.kind === 'new') return !v('task') ? { missing: 'task' } : { args: ['run', v('task'), ...(v('flow') ? ['--workflow', v('flow'), '--review-with', v('reader')] : []), '--with', v('builder')] };
+  if (form.kind === 'chat') return { args: [v('account'), v('named') || v('model') || null, v('words') || ''] };
+  if (form.kind === 'account') return !v('name') ? { missing: 'name' } : { args: [v('agent'), v('name')] };
+  if (form.kind === 'answer') return !v('answer') ? { missing: 'answer' } : { args: ['run', '--on', form.task, '--answer', v('answer')] };
+  if (form.kind === 'again') return { args: ['run', '--on', form.task, ...(form.flow ? [form.reads ? '--review-with' : '--with', v('who')] : ['--with', v('who'), '--as', form.reads ? 'reviewer' : 'builder'])] };
+  return { args: ['run', '--on', form.task, '--next', v('next'), ...(v('say') ? ['--answer', v('say')] : [])] };
+}
+
+// Another account has other models.
+const turned = (form) => (form.kind === 'chat' && form.fields[form.on].id === 'account' ? { ...form, fields: chatFields(form.chats, form.fields[0]).map((f) => (f.options ? f : form.fields.find((x) => x.id === f.id) ?? f)) } : form);
+
+/** A form after a key. `quick` is a key that came too fast for a hand: pasted text, whose line breaks never send anything. Null closes the form. */
+export function fill(form, char, key, { quick = false } = {}) {
+  const last = form.fields.length; // the button stands after the fields
+  const at = form.fields[form.on];
+  const to = (n) => ({ ...form, missing: undefined, on: Math.max(0, Math.min(last, n)) });
+  const set = (more) => ({ ...form, missing: undefined, fields: form.fields.map((f, i) => (i === form.on ? { ...f, ...more } : f)) });
+  const add = (t) => (at?.type === 'text' ? set({ value: `${at.value}${t}`.slice(0, MOST) }) : form);
+  switch (key) {
+    case 'escape': return null;
+    case 'up': return to(form.on - 1);
+    case 'tab': if (quick) return add(' '); // falls through
+    case 'down': return to(form.on + 1);
+    case 'return': case 'enter': {
+      if (quick) return add(' ');
+      if (form.on < last) return to(form.on + 1);
+      if (form.blocked) return form;
+      const { missing, args } = commandOf(form);
+      return missing ? { ...form, missing, on: form.fields.findIndex((f) => f.id === missing) } : { ...form, args };
+    }
+    case 'left': case 'right': return at?.type === 'pick' && at.options.length ? turned(set({ at: (at.at + (key === 'left' ? -1 : 1) + at.options.length) % at.options.length })) : form;
+    case 'backspace': return at?.type === 'text' ? set({ value: [...segments.segment(at.value)].slice(0, -1).map((s) => s.segment).join('') }) : form;
+    case 'ctrl-u': return at?.type === 'text' ? set({ value: '' }) : form;
+    case 'ctrl-w': return at?.type === 'text' ? set({ value: at.value.replace(/\S+\s*$/, '') }) : form;
+    default: return char && !/[\x00-\x1f\x7f-\x9f]/.test(char) ? add(char) : form;
+  }
+}

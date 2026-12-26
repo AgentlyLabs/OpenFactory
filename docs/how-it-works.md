@@ -63,7 +63,7 @@ You run this because of a link, on a project you care about. What holds each pro
 
 | Promise | How | Test |
 |---|---|---|
-| Runs none of your code | Apart from `run`, an agent you start from the screen, and a status command you wrote down in your home folder for `open`, it starts one program, `git` (and for `open` also `ps`, to see which agents are alive), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
+| Runs none of your code | Apart from `run`, an agent, a chat or a sign-in you start from the screen, the agents that say how much of your plan is used, and a status command you wrote down in your home folder for `open`, it starts one program, `git` (and for `open` also `ps`, to see which agents are alive), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
 | Sends nothing | There is no network code in the source | `the package runs nothing on install and depends on nothing` |
 | The audit writes nothing | Only `new` and `setup` make files in a project. `run` and `open` keep their notes in your home folder, and `run` its work in a worktree there. No code renames or deletes | `the package runs nothing on install and depends on nothing` |
 | A setup changes no file of yours | It opens each file as a new one, which fails when one is there, and follows no link out of the project | `the building blocks never replace a file or leave the project` |
@@ -80,7 +80,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 3,500 lines of plain JavaScript, with no build step.
+Under 4,200 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -98,6 +98,9 @@ Under 3,500 lines of plain JavaScript, with no build step.
 | [`src/goals.mjs`](../src/goals.mjs) | Big pieces of work, and what is off in each |
 | [`src/open.mjs`](../src/open.mjs) | The keys and the loop of `open` |
 | [`src/screen.mjs`](../src/screen.mjs) | Its screens |
+| [`src/tasks.mjs`](../src/tasks.mjs) | A task as the screen shows it: where it stands, its way so far, and what you can do |
+| [`src/form.mjs`](../src/form.mjs) | What you fill in on the screen, and the command it becomes |
+| [`src/accounts.mjs`](../src/accounts.mjs) | Your accounts: what each has left, and one more sign-in |
 | [`src/lines.mjs`](../src/lines.mjs) | The lines of a page that open: why each matters, and the words an agent gets |
 | [`src/draw.mjs`](../src/draw.mjs) | Colours, panels, charts and small pictures for a terminal |
 | [`src/agents.mjs`](../src/agents.mjs) | Loads `agents/*.md` |

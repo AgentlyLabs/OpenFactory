@@ -94,6 +94,33 @@ Git. A line that can't be read is said, never skipped in silence.
 A file for each feature that takes days says when it was last tried, what changed in the plan and what is held back, and the screen shows what is
 off. [How](goals.md)
 
+## Everything from one screen
+
+Type `openfactory`, and these keys do the rest:
+
+| Key | What it does |
+|---|---|
+| `c` | **Accounts.** Every sign-in, as many as you like: the plan, how much is used, when it starts again, who is busy. `n` adds one more |
+| `t` | **Chat.** Choose the account and the model, and that agent opens right here. Leave it, and you are back |
+| `n` | **Give work.** Say what should be done, choose the workflow, who builds and who reviews. It runs by itself, also when you close the screen |
+| `Enter` on a task | **Follow it.** Each step, who did it, how long it took, what was handed over, and where a review sent it back |
+| `a`, `g`, `s` | **Decide.** Answer a question, send the work on or back, stop it |
+
+In a project without a factory, the Setup page starts with "Set up a factory here". It adds the missing files, shows them, and hands them to your agent.
+
+**Merging stays with you.** At that step the screen offers your own agent, as the lead, with the words it gets. OpenFactory itself never merges or pushes.
+
+**About accounts**
+
+- Each agent signs in by itself, in a folder of its own under `~/.openfactory/accounts/`. OpenFactory never reads a password or a key.
+- Claude Code is asked for its usage every five minutes while the screen is open, which costs nothing of your plan. Codex writes it down when it works, so it shows after the first piece of work.
+- Grok Build and Gemini CLI can hold several sign-ins too, and OpenCode opens for a chat. They don't say here what is used, and they build and review only
+  as [workers you describe](run.md#your-workers). We follow their docs, and have not signed in with them ourselves.
+- An account you add starts without the keys in your shell, because a key would win over its sign-in.
+- You choose who does the work. An account with 95% used is not suggested first, and nothing moves to another one by itself.
+- Check what your plans allow before you use several accounts of one kind.
+- To take one away, sign out with the agent itself and delete its folder.
+
 ## Open a line and hand it on
 
 On the screen, `↑` and `↓` choose a line and `Enter` opens it: what it is, why it matters, and what you can do. `Esc` leads back.

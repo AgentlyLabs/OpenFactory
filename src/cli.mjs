@@ -94,7 +94,7 @@ function forAgent({ facts: { start }, meets, findings, departments }) {
 }
 
 // Puts the building blocks in place and says so, before any agent has done a thing.
-function build(r, dir, job, dry) {
+function build(r, dir, job, dry, asJson) {
   const files = plan(dir, { ...r.facts, departments: (r.departments ?? []).map((d) => d.facts.factory) }, `${RUN}#v${pkg.version}`);
   const list = (some) => some.map((f) => `  ${f.file.padEnd(Math.max(...some.map((x) => x.file.length)))} ${f.why}`).join('\n');
   if (dry) return console.log(files.length ? `Would add these new files, and change none:\n\n${files.map((f) => `=== ${f.file}\n${f.text}`).join('\n')}` : 'No file would be added: what is missing here belongs in files you have.');
@@ -102,6 +102,7 @@ function build(r, dir, job, dry) {
   const { done, refused } = put(dir, files);
   if (job === 'new' && git(dir, ['rev-parse']).status !== 0 && !fs.readdirSync(dir).includes('.git') && git(dir, ['init', '-q']).status !== 0) console.log('Git could not start here. Run this: git init');
   const now = audit(dir);
+  if (asJson) return console.log(JSON.stringify(clean({ version: 1, tool: pkg.version, job, files: done.map(({ file, why }) => ({ file, why })), refused: refused.map((f) => ({ file: f.file, why: f.error })), rows: { of: now.rows.length, before: r.met, now: now.met }, ask: JOBS[job].ask }), null, 2));
   console.log(done.length ? `The building blocks are in place. New files, nothing changed or committed:\n${list(done)}` : files.length ? 'No file could be added.' : 'This project has a setup already. Nothing was added or changed: the steps below say what to repair.');
   if (refused.length) console.log(`Refused here, so write these yourself:\n\n${refused.map((f) => `=== ${f.file} (${f.error})\n${f.text}`).join('\n')}`);
   console.log(`This is the base: rules an agent can follow. What stands in angle brackets is open, and no check of this project was run yet.\nRows that pass: ${r.met} of ${r.rows.length} before, ${now.met} now.${before ? ` The result before is in ${before}` : ''}\n`);
@@ -225,7 +226,7 @@ async function openAll(argv) {
     const screen = atTerminal() && !argv.includes('--json');
     if (dirs.length) remember(dirs[0]);
     const all = withLive({ keep: screen });
-    if (screen) return await show(all, cli, { folder: clean(path.basename(path.resolve('.'))), wide: tooWide('.'), add: () => remember('.'), find: () => withLive({ keep: true }), hide });
+    if (screen) return await show(all, cli, { folder: clean(path.basename(path.resolve('.'))), wide: tooWide('.'), here: fs.realpathSync.native('.'), add: () => remember('.'), find: () => withLive({ keep: true }), hide });
     for (const [s, n] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.once(s, () => { endAll(); process.exit(n); });
     const read = await Promise.all(all.map((f) => statusOf(f, cli)));
     if (argv.includes('--json')) return console.log(JSON.stringify({ version: 1, tool: pkg.version, factories: all.map((f, i) => ({ name: f.name, folder: f.folder, verdict: verdict(read[i]), ...read[i] })) }, null, 2));
@@ -298,18 +299,20 @@ async function main(argv) {
     console.log(toBoard(r, h, { name, paint }));
     return console.log(`\nAs a page: ${RUN} report --html > report.html`);
   }
-  if (argv.includes('--json')) return console.log(JSON.stringify({ ...r, tool: pkg.version }, null, 2));
+  const asJson = argv.includes('--json');
+  const builds = ['new', 'setup'].includes(command) && !argv.includes('--plan');
+  if (asJson && !builds) return console.log(JSON.stringify({ ...r, tool: pkg.version }, null, 2));
   if (JOBS[command]) {
     // An empty folder has nothing to set up or repair yet, and `new` is only for an empty one.
     if (command !== 'fix' && git(dir, ['check-ignore', '-q', '.']).status === 0) return fail('The Git repo around this folder ignores it, so its files can\'t be read as a project. Run "git init" in it first.');
     if (command === 'fix' && r.facts.start !== 'setup') return console.log(`There is no setup to repair here. To make one: ${RUN} ${r.facts.start === 'empty' ? 'new' : 'setup'}`);
     const begun = /^## First job$/m.test(readInside(dir, 'AGENTS.md')); // set up, and still without a program
     const job = r.facts.start === 'empty' || begun ? 'new' : command === 'new' ? jobFor(r) : command;
-    if (job !== command) console.log(job === 'new' ? 'There is no program here yet, so this starts a new project.' : `This folder isn't empty, so this is "${COMMAND} ${job}".`);
+    if (job !== command && !asJson) console.log(job === 'new' ? 'There is no program here yet, so this starts a new project.' : `This folder isn't empty, so this is "${COMMAND} ${job}".`);
     if (command !== 'fix') {
       if (tooWide(dir)) return fail('This is your home folder or the whole disk. Go to the folder of one project first.');
-      build(r, dir, job, argv.includes('--plan'));
-      if (argv.includes('--plan')) return undefined;
+      build(r, dir, job, argv.includes('--plan'), asJson);
+      if (argv.includes('--plan') || asJson) return undefined;
     }
     if (atTerminal()) return handOver(job, dir);
     return console.log(fs.readFileSync(path.join(ROOT, GUIDES[job]), 'utf8'));

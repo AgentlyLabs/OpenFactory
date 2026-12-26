@@ -6,7 +6,7 @@
 
 <h3 align="center">Made by <a href="https://agently.dev">Agently</a></h3>
 
-<p align="center"><b>The open standard for AI factories.</b><br>Six building blocks for work that agents do and people decide on. Software comes first.</p>
+<p align="center"><b>The open standard for AI factories.</b><br>Connect the AI plans you already pay for, set up a factory, and run it all from one screen.</p>
 
 <p align="center">
   <a href="https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml"><img src="https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
@@ -17,6 +17,9 @@
 
 **An AI factory is a place where AI agents do the work and people make the decisions.** It needs clear roles, a way for work to move, checks that
 can fail, and limits on what agents decide alone. OpenFactory gives you these building blocks, as plain files you own.
+
+**And one screen to run it from.** Your own AI plans do the work: connect them, choose who builds and who reviews, chat with any of them, and see what
+ships in all your factories.
 
 **The software factory is the first one, and the one we're doubling down on.** One message sets it up in your project: agents build, check, review and
 ship, with any model and any coding agent.
@@ -44,6 +47,42 @@ Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfac
 3. **You say what to build.** Your agent builds it, checks it, has a second agent review it, and merges by itself once both are clean.
 
 You decide the risky things: money, access, deleting, production. A project that already has instructions keeps them, and your agent repairs what is wrong.
+
+## One screen for all of it
+
+```bash
+npm install -g github:AgentlyLabs/openfactory   # once
+openfactory                                       # from then on, in any project
+```
+
+Without installing: `npx github:AgentlyLabs/openfactory`. The first time, Enter adds the project you are in.
+
+| | Key | |
+|---|---|---|
+| **1. Connect** | `c` | The AI plans you already have, as many accounts as you like |
+| **2. Set up** | `g` | A factory in any project, empty or not |
+| **3. Chat** | `t` | With any of them, on the model you choose |
+| **4. Give work** | `n` | It is built, tried and reviewed by itself, in a copy of its own |
+| **5. Decide** | `Enter` | Follow each step, answer questions, send work on or back |
+| **6. Track** | start page | All your factories: what ships, how fast, what needs a look |
+
+<img src="assets/screen-accounts.png" width="100%" alt="The Accounts page with sample accounts: two for Claude Code, one for Codex and one for Grok Build, with the plan of each, how much of the five hours and of the week is used, and when it starts again">
+
+**You choose who does the work.** Each agent signs in by itself, and OpenFactory never reads a password or a key. Check what your plans allow before you
+use several accounts of one kind.
+
+| | Several accounts | Chat | What is used | Builds and reviews |
+|---|---|---|---|---|
+| **Claude Code** | ✓ | ✓ | ✓ | ✓ |
+| **Codex** | ✓ | ✓ | ✓ | ✓ |
+| **Grok Build**, **Gemini CLI** | ✓ | ✓ | | With [a few lines of yours](docs/run.md#your-workers) |
+| **OpenCode** | | ✓ | | With [a few lines of yours](docs/run.md#your-workers) |
+
+We use the first two ourselves. The others follow their own docs, and we have not signed in with them yet.
+
+<img src="assets/screen-task.png" width="100%" alt="A sample task: built by Claude, tried, sent back by the review of Codex, built again, reviewed again, and now waiting for the person at the merge">
+
+**Nothing is merged without you.** Here a second agent found a fault and sent the work back. Now it waits for a person. [Every key](docs/good-to-know.md#everything-from-one-screen)
 
 ## What an AI factory is
 
@@ -83,21 +122,9 @@ npx github:AgentlyLabs/openfactory run "Let people export their notes" --workflo
 A fresh agent does each step. One can build while another reviews, like Claude Code and Codex. A review that finds something sends the work back, a question
 waits for your answer, and it stops before the merge: that is for you or your lead. [How](docs/run.md#follow-a-whole-workflow)
 
-## See how it runs
+## Our own factory, live
 
-```bash
-npm install -g github:AgentlyLabs/openfactory   # once
-openfactory                                       # from then on, in any project
-```
-
-Without installing: `npx github:AgentlyLabs/openfactory`.
-
-This opens the screen at the top of this page: what shipped, how fast, who is at work and what waits for you, for all your factories. The
-first time, Enter adds the project you are in.
-
-**Open any line to act on it.** It says why it matters, and one key hands it to your own agent, right there. [How](docs/good-to-know.md#open-a-line-and-hand-it-on)
-
-**This is our own factory, live:** Agently, built by agents. The numbers are real, and the names of the tasks are covered.
+Agently is built by agents, and this is its screen. The numbers are real, and the names of the tasks are covered.
 
 <img src="assets/screen-performance.png" width="100%" alt="The performance page of Agently: a chart of changes shipped each day for 14 days, and this week against the one before for changes shipped, time to land and repairs">
 
@@ -165,7 +192,7 @@ We run our own test setups with Claude Code and Codex. Tried another one? [Tell 
 
 ## Commands
 
-Each one starts with `openfactory` once it is [installed](#see-how-it-runs), or with `npx github:AgentlyLabs/openfactory`:
+Each one starts with `openfactory` once it is [installed](#one-screen-for-all-of-it), or with `npx github:AgentlyLabs/openfactory`:
 
 | Add | To |
 |---|---|
@@ -213,12 +240,12 @@ almost four times as long and wasn't right more often. Codex skipped the review.
 **OpenFactory is the open standard for AI factories. Its tool sets up the first one, a software factory, and tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.11.0 setup`. It adds the building blocks that are
+1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.12.0 setup`. It adds the building blocks that are
    missing, as new files: how agents work here, what they must ask first, a page for each
    workflow, and a CI job that runs the tests. It never changes, replaces or
    deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
-2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.11.0/steps/setup.md).
+2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.12.0/steps/setup.md).
 3. **Make it fit, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
    nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Asked only to look?
    Leave out the word `setup`, and nothing is written. Asked for a plan first? Add `--plan`, show it and wait.
@@ -227,7 +254,7 @@ If a person gave you this link to set up their project, this is all it takes:
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, and the command finds out which one it is. Without Node 18 or newer, read
-[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.11.0/STANDARD.md) and the steps, and test each row by reading.
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.12.0/STANDARD.md) and the steps, and test each row by reading.
 <!-- /agent-block -->
 
 </details>

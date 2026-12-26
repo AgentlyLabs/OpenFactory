@@ -1,12 +1,11 @@
 // Which projects have a coding agent open on this computer now. Claude Code keeps a small file for each open session in its settings folder;
 // this reads the folder, the name and the state from it, never what was said. Only `ps` is started, to tell whether a process is still the
 // one that wrote its file, and nothing is written.
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { program, within } from './read.mjs';
-import { home } from './run.mjs';
+import { within } from './read.mjs';
+import { home, starts } from './run.mjs';
 
 const DAY = 86_400_000;
 const RECENT_MS = 30 * 60_000; // between two answers an agent waits for its person, and the factory still runs
@@ -42,14 +41,6 @@ export function projectOf(dir) {
     }
     if (path.dirname(at) === at) return null;
   }
-}
-
-// When each process started, by its number. Empty where there is no `ps`, as on Windows.
-function starts(pids, top) {
-  const ps = pids.length && process.platform !== 'win32' ? program('ps', top) : null;
-  const r = ps ? spawnSync(ps, ['-o', 'pid=,etime=', '-p', pids.join(',')], { encoding: 'utf8', timeout: 5000, env: { PATH: process.env.PATH, LC_ALL: 'C' } }) : null;
-  return new Map((r?.stdout ?? '').split('\n').map((l) => /^\s*(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/.exec(l)).filter(Boolean)
-    .map(([, pid, d, h, m, s]) => [Number(pid), Date.now() - (((Number(d ?? 0) * 24 + Number(h ?? 0)) * 60 + Number(m)) * 60 + Number(s)) * 1000]));
 }
 
 /** The open agents, each with its project. One that `openfactory run` started is left out, because its task says more. */

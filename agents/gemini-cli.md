@@ -22,6 +22,8 @@ https://github.com/google-gemini/gemini-cli/tree/main/docs on 2026-12-24.
   "id": "gemini-cli",
   "name": "Gemini CLI",
   "command": "gemini",
+  "account": { "home": "GEMINI_CLI_HOME", "signIn": [], "keys": ["GEMINI_API_KEY", "GOOGLE_API_KEY"] },
+  "chat": { "model": "--model", "models": [], "words": true },
   "docs": "https://github.com/google-gemini/gemini-cli/blob/main/docs/",
   "uses": ["(^|/)GEMINI\\.md$", "(^|/)\\.gemini/(settings\\.json|commands/|skills/|agents/|hooks/)"],
   "instructions": ["GEMINI.md"],
