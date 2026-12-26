@@ -7,6 +7,7 @@ import { clean } from './keys.mjs';
 import { git, place, readInside } from './read.mjs';
 import { AGENTS } from './agents.mjs';
 import { HOMES, isFactory, readFactory, roleFile } from './factory.mjs';
+import { pagesFor } from './teams.mjs';
 import { DEFAULT, FACTORIES, FACTORY, PAGES } from './standard.mjs';
 
 const template = (name, values) => fs.readFileSync(FACTORY + name, 'utf8').replace(/\r\n/g, '\n').replace(/\{\{(\w+)\}\}/g, (_, k) => values[k]);
@@ -33,7 +34,8 @@ function steps(has, command, pyproject) {
 
 // What is missing and can be made as a new file. Instructions that are there stay the only ones, those of the repo around this folder
 // too: its agent repairs them.
-export function plan(dir, facts, run) {
+// With a `team`, that one stands there instead of ours.
+export function plan(dir, facts, run, team = null) {
   const has = (f) => there(dir, f);
   const stub = /no test specified/.test(readInside(dir, 'package.json'));
   const command = stub ? null : facts.tests.command;
@@ -52,16 +54,21 @@ export function plan(dir, facts, run) {
   const empty = facts.start === 'empty';
   // A project with its own guide gets a factory too, unless it has roles. Its guide says how work moves there, so it gets no workflows.
   // One further up is the team of this folder too.
-  const roles = !mine && !over && (!guided || (facts.instructions.files.length > 0 && !facts.instructions.subagents.length && !has('docs/roles.md')));
+  if (team && (mine || over)) throw new Error(`There is a team in ${mine ?? over}/ already, and it stays as it is. Nothing was added`);
+  const pages = team ? pagesFor(team, home, run) : null;
+  const part = (under, shared) => { const own = pages.filter((p) => p.file.startsWith(under)).map((p) => ({ ...p, file: p.file.slice(under.length) })).filter((p) => p.file.endsWith('.md') && !p.file.startsWith('departments/')); return readFactory(own.map((p) => p.file), (f) => own.find((p) => p.file === f).text, shared); };
+  const its = pages && part('');
+  const parts = !pages ? [] : [...new Set(pages.map((p) => /^departments\/[^/]+/.exec(p.file)?.[0]).filter(Boolean))].map((d) => ({ home: `${home}/${d}`, held: [], roles: part(`${d}/`, its.extensions).roles }));
+  const roles = !mine && !over && (pages || !guided || (facts.instructions.files.length > 0 && !facts.instructions.subagents.length && !has('docs/roles.md')));
   const page = (f) => ({ file: `${home}/${f}`, text: template(f, values), why: [...DEFAULT.roles.values(), ...DEFAULT.workTypes.values(), ...DEFAULT.extensions.values()].find((x) => x.file === f).does });
-  const teams = mine ? [facts.factory, ...(facts.departments ?? [])].map((t) => ({ home: t.home, held: t.roles, roles: readFactory(t.files, (f) => readInside(dir, `${t.home}/${f}`)).roles })) : [{ home, held: [], roles: DEFAULT.roles }];
+  const teams = mine ? [facts.factory, ...(facts.departments ?? [])].map((t) => ({ home: t.home, held: t.roles, roles: readFactory(t.files, (f) => readInside(dir, `${t.home}/${f}`)).roles })) : [{ home, held: [], roles: (its ?? DEFAULT).roles }, ...parts];
   const holders = AGENTS.filter((a) => a.roleFile && (!mine || facts.agents.includes(a.id)));
   const files = [
     ...(guided ? [] : [{ file: 'AGENTS.md', text: template(empty ? 'new.md' : 'code.md', values), why: 'how agents work here, for every agent' },
       { file: 'CLAUDE.md', text: '@AGENTS.md\n', why: 'Claude Code reads the same file' }]),
-    ...(roles ? [{ file: `${home}/factory.json`, text: `${JSON.stringify({ openfactory: 1, name: DEFAULT.name, title: DEFAULT.title }, null, 2)}\n`, why: 'the team and how work moves: change it as you like' },
+    ...(pages ? pages.map((p) => ({ file: `${home}/${p.file}`, text: p.text, why: [...its.roles.values(), ...its.workTypes.values(), ...its.extensions.values()].find((x) => x.file === p.file)?.does ?? 'of your saved team' })) : roles ? [{ file: `${home}/factory.json`, text: `${JSON.stringify({ openfactory: 1, name: DEFAULT.name, title: DEFAULT.title }, null, 2)}\n`, why: 'the team and how work moves: change it as you like' },
       ...PAGES.filter((f) => !guided || !f.startsWith('workflows/')).map(page)] : []),
-    ...(guided || above.length ? [] : [{ file: '.openfactory.json', text: template('limits.json', values), why: 'the first limits, counted from Git: change them to what you expect' }]),
+    ...((guided || above.length) && !(pages && team.limits) ? [] : [{ file: '.openfactory.json', text: pages && team.limits ? `${JSON.stringify(team.limits, null, 2)}\n` : template('limits.json', values), why: pages && team.limits ? 'the limits of your saved team' : 'the first limits, counted from Git: change them to what you expect' }]),
     ...(roles || mine ? holders.flatMap((a) => teams.flatMap((t) => [...t.roles.values()].filter((r) => !t.held.find((x) => x.id === r.id)?.held.includes(a.id)).map((r) => roleFile(a, r, t.home)))) : []),
     { file: '.gitignore', text: `${[...IGNORE, ...(empty ? ['dist/', 'build/'] : [])].join('\n')}\n`, why: 'keeps secrets and installed packages out of Git' },
   ];
