@@ -9,7 +9,7 @@ import { agents, projectOf, running } from '../src/live.mjs';
 import { bars, plain, setDepth, size } from '../src/draw.mjs';
 import { depthOf, press } from '../src/open.mjs';
 import { pace, paceOfList, paces, verdict } from '../src/pace.mjs';
-import { arrange, frame, opening, speech, TABS, welcome } from '../src/screen.mjs';
+import { arrange, frame, opening, TABS, welcome } from '../src/screen.mjs';
 import { watch } from '../src/watch.mjs';
 import { CLI, complete, project } from './helpers.mjs';
 
@@ -320,72 +320,34 @@ test('running factories come first, the others stand below, and the chosen one s
   assert.match(screen({ ...state, sure: true }).join('\n'), /x again hides it/);
 });
 
-test('nobody smiles unless the whole factory is known and fine', () => {
-  const week = { shipped: 9, hours: 2, repairs: 1, undone: 0 };
-  const well = { ...fine, pace: { branch: 'main', days: Array(14).fill(1), now: week, before: { ...week, shipped: 7 }, last: null, partial: false }, numbers: [{ id: 'n', title: 'N', state: 'ok', value: 1 }], working: [{ who: '', what: 'x', since: null }], goals: [], unread: {}, departments: [{ title: 'SEO', met: 3, of: 3, meets: true, broken: 0 }] };
-  const goal = { title: 'G', look: ['its hold is past its end'], ask: [], alone: [] };
-  const not = { 'no history': { pace: null }, 'part of the history': { pace: { ...well.pace, partial: true } }, slower: { pace: { ...well.pace, now: { ...week, hours: 10 } } },
-    'a number over': { numbers: [{ ...well.numbers[0], state: 'over' }] }, 'a number unmeasured': { numbers: [{ ...well.numbers[0], state: 'none' }] }, 'a goal': { goals: [goal] },
-    'something waits': { needs: [{ who: '', what: 'x', since: null }] }, 'a department': { departments: [{ ...well.departments[0], meets: false }] }, 'a fault': { findings: [{ row: 'a', level: 'problem', message: 'x' }] },
-    ...Object.fromEntries(['setup', 'history', 'status', 'tasks', 'limits'].map((k) => [`${k} unread`, { unread: { [k]: 'x' } }])) };
-  for (const tab of TABS) {
-    assert.equal(speech(well, tab).mood, 'good', tab);
-    for (const [what, s] of Object.entries(not)) assert.notEqual(speech({ ...well, ...s }, tab).mood, 'good', `${tab}: ${what}`);
-  }
-  assert.match(speech({ ...well, pace: null }, 'Overview').says, /^What I can see runs well\.$/);
-});
-
 test('a broken limits file is said, and is not the same as none', async () => {
   const dir = project({ '.openfactory.json': '{ "watch": { ,' });
   const s = await statusOf({ name: 'x', folder: dir }, CLI);
   assert.match(s.unread.limits, /can't be read/);
-  assert.match(speech(s, 'Numbers').says, /can't be read/);
+  assert.match(screen({ factories, now, at: 1, tab: 3, status: { '/one': s } }).join('\n'), /! .*can't be read/);
   assert.equal((await statusOf({ name: 'x', folder: project({ 'a.txt': 'x' }) }, CLI)).unread.limits, undefined);
 });
 
-test('the crew is there in colour, says what is true, and never breaks a line', () => {
+test('every page fits its window in colour, says first what could not be read, and never cuts a wide sign in half', () => {
   const at = (state, width, height) => frame({ factories, now, ...state }, { width, height });
+  const words = (s, tab) => plain(at({ at: 1, tab, status: { '/one': { ...fine, ...s } } }, 110, 60).join('\n'));
   setDepth(24);
   try {
-    for (const [width, height] of [[60, 34], [84, 40], [110, 50], [200, 60]]) for (let tick = 0; tick < 70; tick += 7) {
-      for (const lines of [...[0, 1, 2, 3, 4].map((tab) => at({ at: 1, tab, tick, status: { '/one': fine } }, width, height)), at({ at: 0, tick, status: { '/one': fine } }, width, height),
+    for (const [width, height] of [[60, 34], [84, 40], [110, 50], [200, 60]]) for (const tick of [0, 5, 9]) {
+      for (const lines of [...TABS.map((_, tab) => at({ at: 1, tab, tick, status: { '/one': fine } }, width, height)), at({ at: 0, tick, status: { '/one': fine } }, width, height),
         ...[0, 0.3, 0.7, 1].map((t) => opening({ factories, tick }, t, { width, height })), welcome({ folder: 'x', tick }, { width, height })]) {
         assert.equal(lines.length, height);
         for (const l of lines) assert.equal(size(l), width);
       }
     }
-    const words = (s, tab) => plain(at({ at: 1, tab, status: { '/one': { ...fine, ...s } } }, 110, 60).join('\n'));
-    assert.match(words({ working: [], needs: [] }, 2), /Quiet here\. Nobody works right now/);
-    assert.match(words({ numbers: [] }, 3), /No limits yet, so I have nothing to watch/);
-    assert.match(words({ rows: [{ id: 'x', title: 'A fresh copy works', state: 'fail' }] }, 4), /1 row still open\. Start with: A fresh copy works/);
-    // What could not be read, or isn't fine, never gets a smile.
-    const unread = (part, words) => ({ unread: { [part]: words }, problems: [words] });
-    assert.match(words({ rows: [], ...unread('setup', 'The setup could not be read: x') }, 4), /┤ The setup could not be read: x/);
-    assert.match(words({ rows: [] }, 4), /I found no rows to check here/);
-    assert.match(words({ departments: [{ title: 'Sales', met: 1, of: 9, meets: false, broken: 1 }] }, 4), /one department is not there yet\. Start\s+[^]*Sales/);
-    assert.match(words({ departments: [{ title: 'Sales', met: 1, of: 9, meets: false, broken: 1 }] }, 0), /First: Sales: its setup has 1\s/);
-    assert.match(words(unread('history', 'Its history could not be read: x'), 1), /┤ Its history could not be read: x/);
-    assert.match(words({ pace: null }, 1), /Git has no history to read here, so I know nothing yet/);
-    assert.match(words(unread('limits', 'The limit "w" needs a "why"'), 3), /┤ The limit "w" needs a "why"/);
-    assert.match(words(unread('status', 'Its own status command failed: x'), 2), /┤ Its own status command failed: x/);
-    const all = (status) => plain(at({ at: 0, status }, 110, 60).join('\n'));
-    const well = { ...fine, numbers: [{ id: 'n', title: 'N', state: 'ok', value: 1 }] };
-    assert.match(all({ '/one': well, '/two': well }), /2 factories, 0 agents at work\. Nothing waits for you\./);
-    assert.match(all({ '/one': well }), /Still reading 1\./);
-    assert.match(all({ '/one': well, '/two': { ...well, error: 'This folder is gone' } }), /1 can't be read\./);
-    assert.match(all({ '/one': well, '/two': fine }), /I can't judge 1 yet\./);
-    // Wide signs take two places, and are never cut in half.
+    for (const [part, tab] of [['history', 1], ['status', 2], ['tasks', 2], ['limits', 3], ['status', 3], ['setup', 4]]) assert.match(words({ unread: { [part]: `The ${part} could not be read: x` } }, tab), new RegExp(`! The ${part} could not be read: x`), `${part} on ${TABS[tab]}`);
     for (const title of ['長い名前のタスク '.repeat(6), `a${'🚀'.repeat(40)}`, 'x'.repeat(200)]) for (const width of [60, 110]) {
-      const lines = at({ at: 1, tab: 4, status: { '/one': { ...fine, rows: [{ id: 'x', title, state: 'fail' }] } } }, width, 60).map(plain);
-      const top = lines.findIndex((l) => /╭─+╮/.test(l) && !l.includes('Setup'));
-      assert.ok(top > 0);
-      for (const l of lines.slice(top, top + 3)) assert.match(l.trimEnd(), /[╮│╯]$/);
+      const lines = at({ at: 1, tab: 4, status: { '/one': { ...fine, rows: [{ id: 'x', title, state: 'fail' }] } } }, width, 60);
+      for (const l of lines) assert.equal(size(l), width);
       assert.doesNotMatch(lines.join(''), /\ufffd|[\ud800-\udbff](?![\udc00-\udfff])/);
     }
     for (const height of [18, 20, 22, 26]) assert.match(plain(welcome({ folder: 'x' }, { width: 100, height }).join('\n')), /Enter[^]*q quit/, `the keys stay at ${height} lines`);
-    assert.doesNotMatch(plain(at({ at: 1, status: { '/one': fine } }, 110, 24).join('\n')), /╭─+╮/, 'a low window keeps its lines for the facts');
   } finally { setDepth(0); }
-  assert.doesNotMatch(at({ at: 1, tab: 2, status: { '/one': { ...fine, working: [], needs: [] } } }, 110, 60).join('\n'), /Quiet here/, 'without colour only the facts');
 });
 
 test('work that is not in Git is counted from the list of the team, and a line nobody can read is never skipped in silence', () => {

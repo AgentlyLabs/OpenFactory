@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.1
+
+- The screen is calmer. The opening is the builder at the belt again, and inside there are only the facts: no characters, no boxes, and nothing said
+  twice. What could not be read stands first on its page.
+
 ## 1.10.0
 
 - **New: `openfactory run "..." --workflow feature` follows a whole workflow,** with a fresh agent for each step, back to building when a review finds

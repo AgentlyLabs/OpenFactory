@@ -1,7 +1,6 @@
 // The screens of `openfactory open`: the opening, the welcome, every factory at once, and the pages of one. Each is a plain function of the
 // state, so a test reads the same screen a person does.
-import { CREW, floor, scene } from './crew.mjs';
-import { beside, bold, chart, cut, dim, ends, gauge, ground, ink, left, middle, mix, name, on, pad, panel, pill, seesColour, size, spinner } from './draw.mjs';
+import { belt, beside, bold, chart, cut, dim, ends, gauge, ground, ink, left, middle, mix, name, on, pad, panel, pill, size, spinner } from './draw.mjs';
 import { DAYS, table, trendLine, typical, verdict } from './pace.mjs';
 import { withUnit } from './watch.mjs';
 
@@ -22,10 +21,9 @@ const MARK = { over: ['✗', 'bad'], old: ['?', 'warn'], few: ['?', 'warn'], non
 const ORDER = Object.keys(MARK);
 const entry = (mark, words, end, width) => ends(`${mark} ${cut(words, width - 3 - size(end))}`, dim(end), width);
 const more = (list, most, page) => (list.length > most ? [...list.slice(0, most), dim(`  ${list.length - most} more on ${page}`)] : list);
-const spoken = (x) => (x.who ? `${x.who}  ` : '');
 const people = (list, mark, now, width) => list.map((x) => {
   const end = since(x.since, now);
-  const who = cut(spoken(x), Math.floor(width / 2));
+  const who = x.who ? `${cut(x.who, Math.floor(width / 2) - 2)}  ` : '';
   return ends(`${mark} ${bold(who)}${cut(x.what, Math.max(4, width - 3 - size(who) - size(end)))}`, dim(end), width);
 });
 // Less time is better, more shipped is better.
@@ -51,31 +49,27 @@ const daily = (p, width, high) => {
 const numbersOf = (s) => [...s.numbers].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state));
 const valueOf = (n) => (n.state === 'none' ? 'not measured' : `${withUnit(n.value, n.unit)}${n.state === 'old' ? ', old' : n.state === 'few' ? ', too few' : ''}`);
 const limitOf = (n) => `${n.max === undefined ? 'at least' : 'at most'} ${withUnit(n.max ?? n.min, n.unit)}`;
-function numberLines(n, width, full) {
+function numberLines(n, width) {
   const [sign, colour] = MARK[n.state];
   const part = n.value === undefined ? 0 : n.max === undefined ? n.value / (n.min || 1) : n.value / (n.max || 1);
-  const end = `${valueOf(n)}  (${limitOf(n)})`;
-  return [entry(ink(sign, colour), n.title, end, width), `  ${gauge(part, Math.max(4, width - 2), colour)}`,
-    ...(full && n.trend ? [`  ${ink(cut(trendLine(n), width - 2), 'pink')}`] : []), ...(full && n.state !== 'ok' ? [dim(cut(`  Why it matters: ${n.why}`, width))] : [])];
+  return [entry(ink(sign, colour), n.title, `${valueOf(n)}  (${limitOf(n)})`, width), `  ${gauge(part, Math.max(4, width - 2), colour)}`, ...(n.state !== 'ok' ? [dim(cut(`  Why it matters: ${n.why}`, width))] : [])];
 }
 const isQuiet = (s) => s?.live === false;
 const isOpen = (r) => r.state !== 'pass' && r.state !== 'skip';
-const setupLine = (s, width) => {
-  const held = s.rows.filter((r) => !isOpen(r)).length;
-  return [ends(`${held} of ${s.rows.length} rows hold${s.without?.length ? `, ${s.without.length} left out` : ''}`, '', width), gauge(s.rows.length ? held / s.rows.length : 0, width, held === s.rows.length ? 'good' : 'warn')];
-};
+const held = (s) => `${s.rows.filter((r) => !isOpen(r)).length} of ${s.rows.length} rows hold${s.without?.length ? `, ${s.without.length} left out` : ''}`;
+const setupLine = (s, width) => { const n = s.rows.filter((r) => !isOpen(r)).length; return [held(s), gauge(s.rows.length ? n / s.rows.length : 0, width, n === s.rows.length ? 'good' : 'warn')]; };
 
 const PAGES = {
   Overview(s, width, now, tick) {
     const { state, why } = verdict(s);
     const [sign, colour, words] = LOOK[state];
-    const off = numbersOf(s).filter((n) => n.state !== 'ok');
-    const reasons = { title: words, tone: state === 'good' ? 'good' : colour === 'dim' ? 'line' : colour, lines: (w) => (why.length ? more(why.map((x) => `${ink(sign, colour)} ${cut(x, w - 2)}`), 6, 'the other pages') : [`${ink('✓', 'good')} Nothing needs a look`]) };
+    const reasons = { title: words, tone: colour === 'dim' ? 'line' : colour, lines: (w) => (why.length ? more(why.map((x) => `${ink(sign, colour)} ${cut(x, w - 2)}`), 6, 'the other pages') : [`${ink('✓', 'good')} Nothing needs a look`]) };
     const shipped = { title: 'Shipped each day', lines: (w) => (s.pace ? daily(s.pace, w, 4) : [dim('Git has no history to read here')]) };
     const needs = { title: 'Needs you', lines: (w) => (s.needs.length ? more(people(s.needs, ink('!', 'warn'), now, w), 5, 'Work') : [dim('Nothing waits for you')]) };
     const work = { title: 'At work', lines: (w) => (s.working.length ? more(people(s.working, spinner(tick), now, w), 5, 'Work') : [dim('Nobody works right now')]) };
-    const own = { title: 'Numbers', lines: (w) => (!s.numbers.length ? [dim('No limits yet')] : off.length ? more(off.flatMap((n) => [entry(ink(...MARK[n.state]), n.title, valueOf(n), w)]), 3, 'Numbers') : [`${ink('✓', 'good')} All ${s.numbers.length} within their limits`]) };
-    const setup = { title: 'Setup', lines: (w) => setupLine(s, w) };
+    const dark = numbersOf(s).filter((n) => !['ok', 'over'].includes(n.state)); // what is over its limit stands under "Needs a look"
+    const own = { title: 'Numbers', lines: (w) => [s.numbers.length ? `${s.numbers.filter((n) => n.state === 'ok').length} of ${s.numbers.length} within their limits` : dim('No limits yet'), ...more(dark.map((n) => entry(ink(...MARK[n.state]), n.title, valueOf(n), w)), 3, 'Numbers')] };
+    const setup = { title: 'Setup', lines: () => [held(s)] };
     const pairs = [[reasons, shipped], [needs, work], [own, setup]];
     return [...tiles(s, width), ...(width >= 84 ? pairs.flatMap((p) => beside(width, ...p)) : pairs.flat().flatMap((p) => beside(width, p)))];
   },
@@ -99,100 +93,30 @@ const PAGES = {
     ends(`${g.look.length || g.ask.length ? ink('✗', 'warn') : ink('✓', 'good')} ${bold(cut(g.title, w - 16))}`, dim(g.owner ? `tried ${g.tries}×` : ''), w),
     ...[...g.ask.map((x) => `for you: ${x}`), ...g.look, ...g.alone].map((x) => dim(cut(`    ${x}`, w)))]) }) : []), ...beside(width, { title: `Needs you, ${s.needs.length}`, tone: s.needs.length ? 'warn' : 'line', lines: (w) => (s.needs.length ? people(s.needs, ink('!', 'warn'), now, w) : [dim('Nothing waits for you')]) }),
     ...beside(width, { title: `At work, ${s.working.length}`, lines: (w) => (s.working.length ? people(s.working, spinner(tick), now, w) : [dim('Nobody works right now')]) })],
-  Numbers: (s, width) => beside(width, { title: 'Your numbers against your limits', lines: (w) => (s.numbers.length ? numbersOf(s).flatMap((n) => [...numberLines(n, w, true), '']).slice(0, -1) : [dim('No limits yet. They go under "watch" in .openfactory.json')]) }),
+  Numbers: (s, width) => beside(width, { title: 'Your numbers against your limits', lines: (w) => (s.numbers.length ? numbersOf(s).flatMap((n) => [...numberLines(n, w), '']).slice(0, -1) : [dim('No limits yet. They go under "watch" in .openfactory.json')]) }),
   Setup: (s, width) => [...beside(width, { title: 'Setup', lines: (w) => setupLine(s, w) }),
     ...(s.departments?.length ? beside(width, { title: 'Departments', lines: (w) => s.departments.flatMap((d) => [ends(`${d.meets ? ink('✓', 'good') : ink('✗', 'bad')} ${cut(d.title, w - 20)}`, `${d.met} of ${d.of} rows`, w), gauge(d.of ? d.met / d.of : 0, w, d.meets ? 'good' : 'warn')]) }) : []),
     ...beside(width, { title: 'Rows', lines: (w) => [...s.rows.filter(isOpen), ...s.rows.filter((r) => !isOpen(r))].flatMap((r) => [`${isOpen(r) ? ink('✗', 'bad') : ink('✓', 'good')} ${cut(r.title, w - 2)}`,
       ...(isOpen(r) ? s.findings.filter((f) => f.row === r.id && ['problem', 'missing', 'ask'].includes(f.level)).map((f) => dim(cut(`    ${f.file ? `${f.file}: ` : ''}${f.message}`, w))) : [])]) })],
 };
 
-const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
-// Who stands on a page, and what they say about it. They only say what the page shows, and what could not be read comes before anything
-// else. No page decides on a smile: `well` does, for all of them.
-const well = (s) => verdict(s).state === 'good' && !!s.pace && !s.pace.partial && !Object.keys(s.unread ?? {}).length && (s.departments ?? []).every((d) => d.meets);
+// What a page rests on. When that could not be read, the page says so first, so nobody takes it for good news.
 const RESTS_ON = { Performance: ['history'], Work: ['status', 'tasks'], Numbers: ['limits', 'status'], Setup: ['setup'] };
-const WHO = { Overview: 'lead', Performance: 'shipper', Work: 'builder', Numbers: 'checker', Setup: 'reviewer' };
-const shipped = (p) => `${p.partial ? 'At least ' : ''}${p.now.shipped} shipped in 7 days`;
-const SAYS = {
-  Overview(s) {
-    const { state, why } = verdict(s);
-    if (state === 'unknown') return ["I can't tell yet. Give me something to measure."];
-    if (state === 'good') return [`${well(s) ? 'All' : 'What I can see'} runs well.${s.pace ? ` ${shipped(s.pace)}.` : ''}`];
-    return [`${why.length === 1 ? 'One thing needs' : `${why.length} things need`} a look. First: ${why[0]}`, 'bad'];
-  },
-  Performance(s) {
-    if (!s.pace) return ['Git has no history to read here, so I know nothing yet.'];
-    if (s.pace.partial) return [`${shipped(s.pace)}. I see only a part of the history.`];
-    const [a, b] = [s.pace.now.shipped, s.pace.before.shipped];
-    return [`${shipped(s.pace)}${a === b ? ', as many as the week before.' : `, ${Math.abs(a - b)} ${a > b ? 'more' : 'fewer'} than the week before.`}`];
-  },
-  Work(s) {
-    const waits = s.needs.length ? ` ${many(s.needs.length, 'thing waits', 'things wait')} for you.` : '';
-    return s.working.length ? [`${many(s.working.length, 'agent')} at work.${waits}`] : [`Quiet here. Nobody works right now.${waits}`, 'asleep'];
-  },
-  Numbers(s) {
-    const off = numbersOf(s).filter((n) => n.state === 'over');
-    const dark = s.numbers.filter((n) => !['over', 'ok'].includes(n.state)).length;
-    if (!s.numbers.length) return ['No limits yet, so I have nothing to watch.', 'asleep'];
-    if (off.length) return [`${many(off.length, 'number')} past the limit. Start with: ${off[0].title}`, 'bad'];
-    return dark ? [`Nothing is past its limit, but ${dark === 1 ? 'one number tells' : `${dark} numbers tell`} me too little.`] : [`All ${s.numbers.length} within their limits.`];
-  },
-  Setup(s) {
-    const open = s.rows.filter(isOpen);
-    const teams = (s.departments ?? []).filter((d) => !d.meets);
-    if (open.length) return [`${many(open.length, 'row')} still open. Start with: ${open[0].title}`, 'bad'];
-    if (teams.length) return [`The rows hold, but ${teams.length === 1 ? 'one department is' : `${teams.length} departments are`} not there yet. Start with: ${teams[0].title}`, 'bad'];
-    return s.rows.length ? ['Every row holds. Agents can work here.'] : ['I found no rows to check here.'];
-  },
-};
-/** What is said on a page, and with which face. */
-export function speech(s, tab) {
-  const lost = RESTS_ON[tab]?.map((part) => s.unread?.[part]).find(Boolean);
-  const [says, mood] = lost ? [lost, 'bad'] : SAYS[tab](s);
-  return { says, mood: mood ?? (well(s) ? 'good' : undefined) };
-}
-function sceneOf(s, tab, width, tick) {
-  const { says, mood } = speech(s, tab);
-  const fit = Math.max(1, Math.min(5, Math.floor((width - 44) / 11)));
-  const crew = tab === 'Work' && s.working.length ? Object.keys(CREW).slice(1).concat('lead').slice(0, Math.min(fit, s.working.length)) : [WHO[tab]];
-  return scene(crew, says, width, tick, { mood });
-}
-/** All factories at once. One that is still read, can't be read or can't be judged is said, and is never fine. */
-function sceneOfAll(factories, status, width, tick) {
-  const all = factories.map((x) => status[x.folder]);
-  const read = all.filter((x) => x && !x.error);
-  if (!read.length) return [];
-  const sum = (k) => read.reduce((n, x) => n + x[k].length, 0);
-  const count = (state) => read.filter((x) => verdict(x).state === state).length;
-  const [reading, gone, off, dark, needs] = [all.filter((x) => !x).length, all.filter((x) => x?.error).length, count('look'), count('unknown'), sum('needs')];
-  const news = [needs && `${many(needs, 'thing waits', 'things wait')} for you.`, off && `${off} ${off === 1 ? 'needs' : 'need'} a look.`, gone && `${gone} can't be read.`, dark && `I can't judge ${dark} yet.`, reading && `Still reading ${reading}.`].filter(Boolean);
-  return scene(['lead'], `${many(factories.length, 'factory', 'factories')}, ${many(sum('working'), 'agent')} at work. ${news.join(' ') || 'Nothing waits for you.'}`, width, tick, { mood: off || gone ? 'bad' : !news.length && read.every(well) ? 'good' : undefined });
-}
-const HIGH_ENOUGH = 34; // below that, every line is for the facts
+const unread = (s, tab, width) => (RESTS_ON[tab] ?? []).map((part) => s.unread?.[part]).filter(Boolean).flatMap((x) => [ink(cut(`! ${x}`, width), 'warn'), '']);
 
 /** The lines of a page, before any are scrolled away. */
-export function page(state, width, height = 0) {
-  const { factories, at, tab = 0, status, tick = 0 } = state;
-  const lines = facts(state, width);
-  if (!seesColour() || height < HIGH_ENOUGH || !factories.length) return lines;
-  const f = factories[at - 1];
-  const s = status[f?.folder];
-  if (f) return s && !s.error ? [...sceneOf(s, TABS[tab], roomOf(width), tick), ...lines] : lines;
-  return [...sceneOfAll(factories, status, roomOf(width), tick), ...lines];
-}
-
-function facts({ factories, at, tab, status, now, tick = 0 }, width) {
+export function page({ factories, at, tab = 0, status, now, tick = 0 }, width) {
   const room = roomOf(width);
   const f = factories[at - 1];
   if (f) {
     const s = status[f.folder];
-    return !s ? ['', `${spinner(tick)} Reading ${cut(f.name, room - 12)} …`] : s.error ? panel('', [ink(cut(s.error, room - 4), 'bad')], room, 'bad') : PAGES[TABS[tab]](s, room, now, tick);
+    return !s ? ['', `${spinner(tick)} Reading ${cut(f.name, room - 12)} …`] : s.error ? panel('', [ink(cut(s.error, room), 'bad')], room, 'bad') : [...unread(s, TABS[tab], room), ...PAGES[TABS[tab]](s, room, now, tick)];
   }
   const quiet = factories.filter((x) => isQuiet(status[x.folder]));
   const rest = quiet.map((x) => {
     const s = status[x.folder];
     const [sign, colour, words] = LOOK[verdict(s).state];
-    return entry(ink(sign, colour), x.name, s.error ? 'not readable' : `${words} · ${s.pace?.now.shipped ?? '–'} shipped in 7 days`, room - 4);
+    return entry(ink(sign, colour), x.name, s.error ? 'not readable' : `${words} · ${s.pace?.now.shipped ?? '–'} shipped in 7 days`, room);
   });
   return [...factories.filter((x) => !quiet.includes(x)).flatMap((x) => {
     const s = status[x.folder];
@@ -200,10 +124,9 @@ function facts({ factories, at, tab, status, now, tick = 0 }, width) {
     const [sign, colour, words] = LOOK[verdict(s).state];
     const why = verdict(s).why;
     const fact = (n, w) => `${bold(String(n))} ${dim(w)}`;
-    const inner = room - 4;
-    const graph = s.pace && inner >= 76 ? chart(s.pace.days, 28, 3) : [];
+    const graph = s.pace && room >= 76 ? chart(s.pace.days, 28, 3) : [];
     const says = [ink(`${sign} ${words}`, colour), `${fact(s.pace?.now.shipped ?? '–', 'shipped in 7 days')}   ${fact(typical(s.pace), 'to land')}`, `${fact(s.working.length, 'at work')}   ${fact(s.needs.length, 'for you')}`];
-    return [...panel(x.name, [...says.map((l, k) => ends(l, graph[k] ?? '', inner)), dim(cut(why.length ? why.join(' · ') : 'Nothing needs a look', inner))], room, colour === 'dim' ? 'line' : colour), ''];
+    return [...panel(x.name, [...says.map((l, k) => ends(l, graph[k] ?? '', room)), dim(cut(why.length ? why.join(' · ') : 'Nothing needs a look', room))], room)];
   }), ...(quiet.length ? panel('Not running now', rest, room) : [])];
 }
 
@@ -223,7 +146,7 @@ export function frame(state, { width, height }) {
   const room = roomOf(width);
   const f = factories[at - 1];
   const s = status[f?.folder];
-  const all = page({ factories, at, tab, status, now, tick }, width, height);
+  const all = page({ factories, at, tab, status, now, tick }, width);
   const high = inside(height);
   const top = Math.min(from, Math.max(0, all.length - high));
   const read = factories.map((x) => status[x.folder]).filter(Boolean);
@@ -267,13 +190,13 @@ const small = ({ width, height }) => width < 60 || height < 18;
 const fitting = (make, dims) => { const lines = make(small(dims)); return centred(lines.length > dims.height ? make(true) : lines, dims); };
 // The maker's name comes out of the ground colour once the large name is lit.
 const maker = (t) => `${ink('Made by', mix('base', 'dim', t))} ${bold(ink('Agently', mix('base', 'pink', t)))}`;
-/** The first seconds: the name lights up and the crew walks in while the factories are read. */
+/** The first seconds: the name lights up while the factories are read. */
 export function opening({ factories, status = {}, tick = 0 }, t, dims) {
   const rows = factories.slice(0, 4).map((f) => { const s = status[f.folder]; return pad(`${s ? ink('✓', 'good') : spinner(tick)} ${s ? cut(f.name, 28) : dim(cut(f.name, 28))}`, 30); });
-  return fitting((low) => [...(low ? [bold('OpenFactory')] : [...floor(tick, dims.width - 4, t, dims.height >= 34), '', ...name(Math.min(1, t / 0.55))]), '', dim('The open standard for AI factories'), maker((t - 0.55) / 0.2), '', ...rows], dims);
+  return fitting((low) => [...(low ? [bold('OpenFactory')] : [...belt(tick, dims.width - 4), '', ...name(Math.min(1, t / 0.55))]), '', dim('The open standard for AI factories'), maker((t - 0.55) / 0.2), '', ...rows], dims);
 }
 /** No factory yet: what this is, and one key to begin. */
 export function welcome({ folder, tick = 0, wide = false }, dims) {
-  return fitting((low) => [...(low ? [bold('OpenFactory')] : [...floor(tick, dims.width - 4, 1, dims.height >= 34), '', ...name(1)]), '', bold('See how well your factory runs'), dim('What ships, how fast, who works on it, and what waits for you'), maker(1), '',
+  return fitting((low) => [...(low ? [bold('OpenFactory')] : [...belt(tick, dims.width - 4), '', ...name(1)]), '', bold('See how well your factory runs'), dim('What ships, how fast, who works on it, and what waits for you'), maker(1), '',
     ...(wide ? [cut('Go to the folder of a project, and start openfactory there', dims.width - 2)] : [`${pill('Enter', 'pink')}  add ${bold(cut(folder, 40))}`, '', dim('It only reads your project')]), '', `${ink('q', 'pink')} ${dim('quit')}`], dims);
 }

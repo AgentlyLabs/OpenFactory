@@ -31,7 +31,7 @@ export const depthOf = (env) => (env.NO_COLOR || env.TERM === 'dumb' ? 0 : /true
 
 const EVERY_MS = 60_000;
 const TICK_MS = 110;
-const LIGHT_MS = 3600; // the crew walks in while the light goes over the name, then the maker's
+const LIGHT_MS = 3600; // the light goes over the name, then the maker's
 const LONGEST_MS = 5500; // a slow factory never keeps the person at the door
 
 /** Opens the screen and stays until the person leaves. Each factory is read on its own, so a slow one holds up no other. */

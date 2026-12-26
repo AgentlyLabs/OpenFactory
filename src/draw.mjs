@@ -4,8 +4,6 @@ const RGB = { base: [23, 23, 28], raised: [35, 35, 43], line: [58, 58, 70], text
 // 0: none. 8: the 256 colours every terminal has. 24: all of them.
 let depth = 0;
 export const setDepth = (d) => { depth = d; };
-/** Pictures say nothing to who can't see colour, or to a program that reads along. */
-export const seesColour = () => depth > 0;
 const code = ([r, g, b], ground) => (depth === 24 ? `\x1b[${ground};2;${r};${g};${b}m` : `\x1b[${ground};5;${r === g && g === b ? 232 + Math.min(23, Math.round(r / 11)) : 16 + 36 * Math.round(r / 51) + 6 * Math.round(g / 51) + Math.round(b / 51)}m`);
 const rgb = (c) => (typeof c === 'string' ? RGB[c] : c);
 export const ink = (s, c) => (depth && s ? `${code(rgb(c), 38)}${s}\x1b[39m` : s);
@@ -37,20 +35,16 @@ export const ends = (a, b, width) => `${pad(cut(a, Math.max(0, width - size(b) -
 /** A whole line of the screen on its ground. */
 export const ground = (s, width) => { const l = size(s) > width ? cut(s, width) : s; return depth ? `${code(RGB.base, 48)}${code(RGB.text, 38)}${pad(l, width).replaceAll('\x1b[39m', code(RGB.text, 38)).replaceAll('\x1b[49m', code(RGB.base, 48))}\x1b[0m` : l; };
 
+/** A part of a page: its title, and the lines under it. The title is quiet, unless something there needs a look. */
 export function panel(title, lines, width, tone = 'line') {
-  const inner = width - 4;
-  const t = title ? ` ${cut(title, inner - 2)} ` : '';
-  const edge = (s) => ink(s, tone);
-  return [`${edge('╭─')}${dim(t)}${edge(`${'─'.repeat(Math.max(0, width - 3 - size(t)))}╮`)}`, ...lines.map((l) => `${edge('│')} ${pad(size(l) > inner ? cut(l, inner) : l, inner)} ${edge('│')}`), edge(`╰${'─'.repeat(width - 2)}╯`)];
+  return [...(title ? [bold(ink(cut(title, width), tone === 'line' ? 'dim' : tone))] : []), ...lines.map((l) => (size(l) > width ? cut(l, width) : l)), ''];
 }
-/** Panels next to each other, as high as the highest. Each is made for its width and for the lines it gets. */
+const GAP = 4;
+/** Parts next to each other, as high as the highest. Each is made for its width. */
 export function beside(width, ...makes) {
-  const each = Math.floor((width - (makes.length - 1)) / makes.length);
-  const widths = makes.map((_, i) => (i === makes.length - 1 ? width - (each + 1) * (makes.length - 1) : each));
-  const inner = makes.map((m, i) => m.lines(widths[i] - 4));
-  const high = Math.max(...inner.map((l) => l.length));
-  const done = makes.map((m, i) => panel(m.title, [...inner[i], ...Array(high - inner[i].length).fill('')], widths[i], m.tone));
-  return done[0].map((_, row) => done.map((d) => d[row]).join(' '));
+  const each = Math.floor((width - GAP * (makes.length - 1)) / makes.length);
+  const done = makes.map((m) => panel(m.title, m.lines(each), each, m.tone));
+  return Array.from({ length: Math.max(...done.map((l) => l.length)) }, (_, row) => done.map((l, i) => (i === done.length - 1 ? l[row] ?? '' : pad(l[row] ?? '', each + GAP))).join(''));
 }
 
 const EIGHTHS = ' ▁▂▃▄▅▆▇█';
@@ -100,4 +94,18 @@ export function name(t = 1) {
     const far = t * (across + 16) - x;
     return [String.fromCharCode(0x100 + x), far < 0 ? RGB.line : far < 8 ? mix('white', 'pink', far / 8) : x < 20 ? RGB.text : RGB.pink];
   })));
+}
+
+const BUILDER = ['ddddddddd', 'ddddddddd', 'ppppppppp', 'ppwkpwkpp', 'ppkkpkkpp', 'ppppppppp', 'ppppppppp', '.ddddddd.', '...ddd...'];
+/** The builder at the belt: dark blocks come in from the left, and leave finished. */
+export function belt(tick, width) {
+  const w = Math.min(width, 56);
+  const mid = w >> 1;
+  const dip = tick % 9 < 2 ? 1 : 0;
+  const sky = Array.from({ length: 12 }, () => Array(w).fill('.'));
+  BUILDER.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.') sky[y + dip][mid - 4 + x] = c; }));
+  const blocks = Array.from({ length: 6 }, () => Array(w).fill('.'));
+  for (let x = -9 + (tick % 9); x < w; x += 9) for (let i = 0; i < 5; i += 1) for (let y = 0; y < 4; y += 1) if (x + i >= 0 && x + i < w) blocks[y][x + i] = x + 2 > mid ? 'W' : 'B';
+  blocks[4].fill('L'); blocks[5].forEach((_, x) => { blocks[5][x] = (x + w * 9 - tick) % 4 === 0 ? 'B' : 'L'; });
+  return picture([...sky.slice(0, 10), ...blocks].map((r) => r.join('')), { d: RGB.deep, p: RGB.pink, w: RGB.white, k: [14, 14, 18], W: RGB.text, B: RGB.block, L: RGB.line });
 }
