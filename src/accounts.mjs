@@ -53,7 +53,7 @@ export function fromBilling(b) {
 export function fromServer({ rate, days, now = Date.now() }) {
   const r = rate?.rateLimits;
   const limits = [r?.primary, r?.secondary].filter((w) => w && Number.isFinite(w.usedPercent) && !(w.resetsAt && w.resetsAt * 1000 < now)).map((w) => ({ title: windowOf(w.windowDurationMins), used: w.usedPercent, resets: w.resetsAt ? new Date(w.resetsAt * 1000).toISOString() : null, main: true }));
-  const used = (Array.isArray(days?.dailyUsageBuckets) ? days.dailyUsageBuckets : []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.startDate) && Number.isFinite(d.tokens)).slice(-28).map((d) => ({ day: d.startDate, tokens: d.tokens }));
+  const used = (Array.isArray(days?.dailyUsageBuckets) ? days.dailyUsageBuckets : []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.startDate) && Number.isFinite(d.tokens)).slice(-60).map((d) => ({ day: d.startDate, tokens: d.tokens }));
   return r ? { plan: word(r.planType), limits, used: used.length ? { days: used } : null } : null;
 }
 function askServer(file, args, env) {
@@ -119,6 +119,12 @@ export function accounts() {
 const HOURS = 24;
 /** What was used at each hour this computer looked, the newest last. */
 const pastOf = (name) => { const at = path.join(home(), 'usage', name); return names(at).slice(0, HOURS).reverse().map((f) => Number(tail(path.join(at, f), 20))).filter(Number.isFinite); };
+/** What an account said of its limits before, the newest last: one reading for each hour somebody looked, for the last twelve days. */
+export function readingsOf(name, now = Date.now()) {
+  const at = path.join(home(), 'limits', name);
+  const first = new Date(now - 12 * DAY).toISOString();
+  return names(at).filter((f) => f >= first).reverse().map((f) => json(tail(path.join(at, f), 20_000))).filter((r) => Number.isFinite(r?.at) && r.at <= now && Array.isArray(r.limits));
+}
 /** Takes an account a person added off the list, after its agent signed it out. The folder stays, and is only passed over. */
 export async function takeOff(a) {
   const how = agentOf(a.agent)?.account;
@@ -167,7 +173,8 @@ export async function askAccount(a, now = Date.now()) {
   if (told) { plan ??= told.plan; limits = told.limits; a = { ...a, used: told.used }; } else if (how.log) { const r = fromLog(newestLog(path.join(a.env[how.home] ?? process.env[how.home] ?? path.join(process.env.HOME ?? process.env.USERPROFILE ?? '', how.usual), how.log)), now); if (r) { plan ??= r.plan; limits = r.limits; } }
   const main = limits.find((l) => l.main);
   if (main) try { keepNew(path.join(own('usage'), a.name), `${new Date(now).toISOString().slice(0, 13)}.json`, String(main.used)); } catch { /* this hour has one */ }
-  return clean({ ...a, state: 'in', plan, limits, past: pastOf(a.name), at: now });
+  if (limits.length) try { keepNew(path.join(own('limits'), a.name), `${new Date(now).toISOString().slice(0, 13)}.json`, JSON.stringify({ at: now, plan, limits: clean(limits) })); } catch { /* this hour has one */ }
+  return clean({ ...a, state: 'in', plan, limits, past: pastOf(a.name), readings: readingsOf(a.name, now), at: now });
 }
 
 export const worst = (a) => Math.max(-1, ...a.limits.filter((l) => l.main).map((l) => l.used));

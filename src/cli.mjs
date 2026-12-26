@@ -11,10 +11,14 @@ import { git, program, readInside } from './read.mjs';
 import { cleanEnv, endAll, hide, remember, statusOf, withLive } from './factories.mjs';
 import { history } from './history.mjs';
 import { clean } from './keys.mjs';
-import { show } from './open.mjs';
+import { depthOf, show } from './open.mjs';
 import { frame, leftOf, SAID, soonest } from './screen.mjs';
 import { accounts, askAccount, usable } from './accounts.mjs';
-import { many, sumOf, usage } from './usage.mjs';
+import { howItWent, ownWork } from './analytics.mjs';
+import { chats } from './chats.mjs';
+import { setDepth } from './draw.mjs';
+import { lastDays, usage } from './usage.mjs';
+import { usagePage } from './usage-page.mjs';
 import { counted, paces, toPace, verdict } from './pace.mjs';
 import { toPage } from './page.mjs';
 import { toBoard, toDiff, toText } from './report.mjs';
@@ -64,7 +68,7 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
   ${COMMAND} open [folder]     every factory of yours on one screen; a folder joins the list (--json: read once, no screen)
 
   ${COMMAND} accounts          your AI plans in one place, and what is left of each. Needs no factory (--json: asked once, no screen)
-  ${COMMAND} usage             what each account used: tokens by day and by model (--json)
+  ${COMMAND} usage             what is used of each plan, and by what (--days 30, --json)
 
   ${COMMAND} run "<task>"      give a task to an agent, in a worktree of its own. For projects you trust
       --with <worker>         which one, from ~/.openfactory/workers.json or the agents found here
@@ -299,12 +303,22 @@ async function tellAccounts(asJson) {
 }
 
 // What was used, day by day. With --json only the counts on this computer, which is what the screen asks for.
-async function tellUsage(asJson) {
+async function tellUsage(argv) {
+  const di = argv.indexOf('--days');
+  const days = di < 0 ? 7 : Number(argv[di + 1]);
+  if (![7, 30].includes(days)) return fail('--days takes 7 or 30');
+  if (argv.some((a, i) => a !== '--json' && a !== '--days' && (di < 0 || i !== di + 1))) return fail('usage takes only --json and --days');
   const counted = usage();
-  if (asJson) return console.log(JSON.stringify({ version: 1, tool: pkg.version, accounts: counted }, null, 2));
+  let own = [];
+  try { own = ownWork({ chats: chats(), tasks: list() }); } catch { /* without them the rest still stands */ }
+  if (argv.includes('--json')) {
+    const first = lastDays(days * 2)[0];
+    return console.log(JSON.stringify({ version: 1, tool: pkg.version, days, accounts: counted.map((a) => ({ ...a, days: a.days.filter((d) => d.day >= first) })), work: howItWent(own, Date.now() - days * 86_400_000) }, null, 2));
+  }
   const by = new Map(counted.map((a) => [a.name, a]));
-  const all = (await Promise.all(accounts().map(async (a) => ({ ...a, used: by.get(a.name) ?? (await askAccount(a)).used })))).map((a) => [a, sumOf(a.used)]);
-  return console.log(all.map(([a, s]) => (s ? `${a.name}\n  ${many(s.tokens)} tokens in 7 days, ${many(s.today)} today, ${many(s.before)} the week before${s.partial ? ' (still counting, run it again)' : ''}\n  each day: ${s.days.map(many).join(' · ')}${s.models.length ? `\n  ${s.models.map(([m, t]) => `${m} ${many(t)}`).join(' · ')}` : ''}` : `${a.name}\n  ${a.title} does not say what it used each day`)).join('\n\n') || 'No account here yet');
+  const all = await Promise.all(accounts().map(async (a) => { const x = await askAccount(a); return { ...x, used: by.get(a.name) ?? x.used }; }));
+  setDepth(process.stdout.isTTY ? depthOf(process.env) : 0);
+  return console.log(usagePage({ accounts: all, own, days }, Math.max(60, Math.min(120, (process.stdout.columns ?? 100) - 1))).join('\n').trimEnd());
 }
 
 // `u` leaves the screen, installs, and opens the new one in its place.
@@ -349,7 +363,7 @@ async function main(argv) {
   if (!argv.length && atTerminal()) return openAll([]);
   if (argv[0] === 'open' && !argv.includes('--help')) return openAll(argv.slice(1));
   if (argv[0] === 'update' && !argv.includes('--help')) { if (argv.length > 1) return fail('update takes nothing else'); const r = await update(ROOT); if (!r.ok) process.exitCode = 1; return console.log(r.text); }
-  if (argv[0] === 'usage' && !argv.includes('--help')) return argv.slice(1).some((a) => a !== '--json') ? fail('usage takes only --json') : tellUsage(argv.includes('--json'));
+  if (argv[0] === 'usage' && !argv.includes('--help')) return tellUsage(argv.slice(1));
   if (argv[0] === 'accounts' && !argv.includes('--help')) return argv.slice(1).some((a) => a !== '--json') ? fail('accounts takes only --json') : openAll(argv.slice(1), 'accounts');
   if (argv.includes('--help')) return console.log(HELP);
   if (argv.includes('--version')) return console.log(pkg.version);

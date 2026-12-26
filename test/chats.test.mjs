@@ -105,9 +105,10 @@ test('left leads out to the sidebar and right leads in, and the page follows', (
   const go = (x, ...k) => k.reduce((y, key) => press(y, key), x);
   assert.deepEqual([go(s, 'left').tab, go(s, 'left', 'left').side], [0, true]);
   const side = go(s, 'left', 'left');
-  assert.deepEqual([go(side, 'down').view, go(side, 'down').line, go(side, 'down', 'down').line, go(side, 'down', 'down', 'down').line], ['accounts', 0, 1, 1]);
-  assert.deepEqual([go(side, 'up').at, go(side, 'up', 'up').chat, go(side, 'up', 'up', 'up').view], [0, 'c1', 'chats']);
-  assert.deepEqual([go(side, 'down', 'right').side, go(side, 'right').at], [false, 1]);
+  // Chats, usage, accounts, factories: from the factory up over the two accounts, and nothing stands below it.
+  assert.deepEqual([go(side, 'down').at, go(side, 'up').at, go(side, 'up').view, ...[2, 3].map((n) => go(side, ...Array(n).fill('up'))).map((x) => [x.view, x.line])], [1, 0, undefined, ['accounts', 1], ['accounts', 0]]);
+  assert.deepEqual([4, 5, 6].map((n) => go(side, ...Array(n).fill('up'))).map((x) => x.chat && x.view === 'chat' ? 'c1' : x.view), ['usage', 'c1', 'chats']);
+  assert.deepEqual([go(side, 'up', 'right').side, go(side, 'right').at], [false, 1]);
   assert.equal(go(side, 'left').side, true);
   // Without room for a sidebar left goes one step back instead.
   assert.equal(press({ ...s, tab: 0 }, 'left', { wide: false }).at, 0);

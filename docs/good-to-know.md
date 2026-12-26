@@ -101,7 +101,8 @@ Type `openfactory`, and these keys do the rest:
 | Key | What it does |
 |---|---|
 | `←` `→` | **Move.** Left goes out to the menu, right goes in. `↑` `↓` choose |
-| `a` | **Accounts.** Every sign-in: the plan, how much is used, when it starts again. `n` adds one more, `s` goes to the statistics, Enter opens one to sign in again or take it away |
+| `a` | **Accounts.** Every sign-in: the plan, how much is used, when it starts again. `n` adds one more, Enter opens one to sign in again or take it away |
+| `s` | **Usage.** How much of every plan is used, and where the tokens went: by day, account, model and project. `d` switches between 7 and 30 days |
 | `c` | **Chats.** All of them, the newest first |
 | `t` | **New chat.** Say what you want, choose the account, with `tab` the model and the folder, press Enter. It goes on when you close the screen |
 | `ctrl o`, `ctrl s`, `ctrl x` | **In a chat:** another model, another account, stop the answer. Letters are words there |
@@ -126,15 +127,29 @@ In a project without a factory, the Setup page starts with "Set up a factory her
 - They need no factory. `openfactory accounts` opens this page in any folder, and `openfactory accounts --json` gives the same numbers to a script.
 - Each agent signs in by itself, in a folder of its own under `~/.openfactory/accounts/`. OpenFactory never reads a password or a key.
 - Claude Code and Codex are asked for their usage every five minutes while the screen is open, which costs nothing of your plan.
-- **Statistics** stand under the accounts: tokens in the last seven days, by day and by model, each account next to the others. `openfactory usage` prints them.
-  For Claude Code they are counted from the records it keeps on this computer, so work on another computer is not in them. Only the counts are taken, never
-  what was said. They stay in `~/.openfactory/counts/`, with the names of those records. Tokens read again from the cache are in the number, as in Codex's own. The first count of a long history takes a minute or two.
+- What each account used is on [the Usage page](#what-you-used).
 - Grok Build and Antigravity CLI say how much of a limit is used, but not the tokens of each day. OpenCode and Gemini CLI don't. Grok Build and Gemini CLI can hold several sign-ins, OpenCode and Antigravity one
   on each computer. All four build and review only as [workers you describe](run.md#your-workers). We follow their docs. OpenCode was tried with a stand-in model, the others not yet.
 - An account you add starts without the keys in your shell, because a key would win over its sign-in.
 - You choose who does the work. An account with 95% used is not suggested first, and nothing moves to another one by itself. From there on a chat asks before each message, and `1` or `2` moves it to one with more room.
 - Check what your plans allow before you use several accounts of one kind.
 - To take one away, open it and choose that. Its own agent signs it out first, and the folder stays. The sign-ins you had before OpenFactory can't be taken away here.
+
+## What you used
+
+Press `s`, or type `openfactory usage`. `--days 30` shows a month and the one before, `--json` gives the numbers to a script.
+
+- **Limits now:** what each agent says of its plan, when it starts again, and how old the number is. What needs a look stands first. When a limit will be used up
+  before it starts again, the page says when, as an estimate from the readings of this computer. With fewer than three readings, or only minutes between them, it says nothing.
+- **Tokens:** for Claude Code they are counted from the records it keeps on this computer, so work on another computer is not in them. **New** is what was sent for
+  the first time and what the model wrote. **From the cache** is what it read once more, and that is most of it: a long chat reads all of itself again with every
+  answer. Codex says one number for each day, with the cache in it, so it stands apart. An answer counts on the day it began.
+- **By project** shows only the name of the folder. A worktree counts for its project. One that was deleted before it was counted stands under its own name.
+- **Your chats and tasks:** which ones used most, and how often each account and model came to its end without an error. That is not the same as good work. With
+  fewer than ten cases it says so and gives no verdict.
+- **No money.** A plan is not billed by tokens, so the page never turns them into a price.
+- **All of it stays on this computer,** in `~/.openfactory/counts/` and `~/.openfactory/limits/`. Only counts are kept, with the names of the records and folders, never
+  what was said. The first count of a long history takes a minute or two, and the page fills while it runs.
 
 ## Open a line and hand it on
 
