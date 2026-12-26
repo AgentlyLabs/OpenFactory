@@ -80,7 +80,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 5,600 lines of plain JavaScript, with no build step.
+Under 6,800 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -101,13 +101,21 @@ Under 5,600 lines of plain JavaScript, with no build step.
 | [`src/goals.mjs`](../src/goals.mjs) | Big pieces of work, and what is off in each |
 | [`src/open.mjs`](../src/open.mjs) | The keys and the loop of `open` |
 | [`src/screen.mjs`](../src/screen.mjs) | Its screens |
+| [`src/keymap.mjs`](../src/keymap.mjs) | Every key once: what it does, what the bottom line calls it, what the help says |
+| [`src/home.mjs`](../src/home.mjs) | The first page with its box, the settings and the help |
+| [`src/connect.mjs`](../src/connect.mjs) | "Connect your AI": which agents are here, signed in or not, and how to get one |
+| [`src/who.mjs`](../src/who.mjs) | Who does a piece of work: account, model and permission. Also your presets and settings |
+| [`src/commands.mjs`](../src/commands.mjs) | What a `/` can do in a box |
+| [`src/edit.mjs`](../src/edit.mjs) | Writing in a box |
 | [`src/tasks.mjs`](../src/tasks.mjs) | A task as the screen shows it: where it stands, its way so far, and what you can do |
 | [`src/find.mjs`](../src/find.mjs) | `ctrl k`: everything on the screen by its name |
 | [`src/form.mjs`](../src/form.mjs) | What you fill in on the screen, and the command it becomes |
 | [`src/chats.mjs`](../src/chats.mjs) | Chats inside the screen: what you say, and what the agent reports back |
 | [`src/talk.mjs`](../src/talk.mjs) | How a chat looks |
 | [`src/accounts.mjs`](../src/accounts.mjs) | Your accounts: what each has left, and one more sign-in |
-| [`src/usage.mjs`](../src/usage.mjs) | What each account used, by day and by model |
+| [`src/usage.mjs`](../src/usage.mjs) | What each account used, by day, by model and by project |
+| [`src/analytics.mjs`](../src/analytics.mjs) | When a limit is used up at this pace, and how the work of each account ended |
+| [`src/usage-page.mjs`](../src/usage-page.mjs) | The Usage page |
 | [`src/teams.mjs`](../src/teams.mjs) | Keeps a team under a name, and gives it to another project |
 | [`src/update.mjs`](../src/update.mjs) | Says when a newer version is out, and installs it when you ask |
 | [`src/lines.mjs`](../src/lines.mjs) | The lines of a page that open: why each matters, and the words an agent gets |

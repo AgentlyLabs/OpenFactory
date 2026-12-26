@@ -24,6 +24,7 @@ How Grok Build does what [the standard](../STANDARD.md) asks. Cursor's docs now 
   "account": { "command": "grok", "home": "GROK_HOME", "signIn": ["login"], "signOut": ["logout"], "keys": ["XAI_API_KEY"], "asks": { "with": ["agent", "stdio"], "plan": "_x.ai/billing" } },
   "chat": { "model": "--model", "models": [], "list": ["models"],
     "ask": { "first": ["--no-auto-update", "--permission-mode", "acceptEdits", "--session-id", "{session}"], "next": ["--no-auto-update", "--permission-mode", "acceptEdits", "--resume", "{session}"], "last": ["--output-format", "streaming-json", "--prompt-file", "{words}"] } },
+  "install": { "unix": "curl -fsSL https://x.ai/cli/unified/install.sh | bash", "windows": "irm https://x.ai/cli/unified/install.ps1 | iex" },
   "docs": "https://docs.grok.com/build/",
   "uses": ["(^|/)\\.(cursor|grok)/", "^\\.cursorrules$"],
   "instructions": ["AGENTS.md"],

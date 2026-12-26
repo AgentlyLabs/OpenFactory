@@ -16,8 +16,8 @@ export const find = (command, dir) => {
   const inside = path.relative(fs.realpathSync.native(dir), fs.existsSync(command) ? fs.realpathSync.native(command) : command);
   return fs.existsSync(command) && (inside.startsWith('..') || path.isAbsolute(inside)) ? command : null;
 };
-/** Where an agent is on this computer: on the PATH, or inside an app that brings it along. */
-export const whereIs = (agent, dir) => (program(agent.command, dir) ? agent.command : (agent.places ?? []).find((p) => path.isAbsolute(p) && find(p, dir)) ?? null);
+/** Where an agent is on this computer: on the PATH, where its installer puts it, or inside an app that brings it along. */
+export const whereIs = (agent, dir) => (program(agent.command, dir) ? agent.command : (agent.places ?? []).map((p) => p.replace(/^~/, os.homedir())).find((p) => path.isAbsolute(p) && find(p, dir)) ?? null);
 const NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const SECRET = /(^|_)(key|token|secret|password|passwd|headers)$/i;
 const lines = (text) => text.split('\n').map(clean).join('\n');
@@ -34,12 +34,25 @@ export function workers(agents, dir) {
 export function added(agents) {
   const at = path.join(home(), 'accounts');
   return (fs.existsSync(at) ? fs.readdirSync(at).sort() : []).flatMap((name) => {
-    const own = json(path.join(at, name, 'account.json'));
-    const agent = agents.find((a) => a.id === own?.agent && a.account);
-    if (!agent || !NAME.test(name) || fs.existsSync(path.join(at, name, 'removed'))) return [];
-    const env = { ...Object.fromEntries((agent.account.keys ?? []).map((k) => [k, undefined])), [agent.account.home]: path.join(at, name, 'home') };
-    return [{ name, agent: agent.id, command: whereIs(agent, at) ?? agent.command, run: agent.run, ...speaks(agent, agent.run), env, minutes: 60 }];
+    const agent = agents.find((a) => a.id === json(path.join(at, name, 'account.json'))?.agent && a.account);
+    return !agent || !NAME.test(name) || fs.existsSync(path.join(at, name, 'removed')) ? [] : [signInOf(agent, name)];
   });
+}
+/** What holds the name of an account: `kept` when it is one, `open` while a sign-in for it goes on. Each try is a file of its own, `begun-1.json`
+ *  with who began it, and `left-1` when nothing came of it. So of two that begin at once only one gets the name. */
+export function nameHeld(name) {
+  const at = path.join(home(), 'accounts', name);
+  const files = fs.existsSync(at) ? fs.readdirSync(at) : [];
+  const n = Math.max(0, ...files.map((f) => Number(/^begun-(\d+)\.json$/.exec(f)?.[1] ?? 0)));
+  const kept = files.includes('account.json');
+  const open = !kept && n > 0 && !files.includes(`left-${n}`);
+  return { n, kept, open, by: open ? json(path.join(at, `begun-${n}.json`)) : null };
+}
+/** One sign-in of an agent in the folder of that name. */
+export function signInOf(agent, name) {
+  const at = path.join(home(), 'accounts');
+  const env = { ...Object.fromEntries((agent.account.keys ?? []).map((k) => [k, undefined])), [agent.account.home]: path.join(at, name, 'home') };
+  return { name, agent: agent.id, command: whereIs(agent, at) ?? agent.command, run: agent.run, ...speaks(agent, agent.run), env, minutes: 60 };
 }
 // An agent started our own way reports each thing it does, and can be spoken to again. One a person described prints its last message, no more.
 const speaks = (agent, run) => (agent && run === agent.run && run?.events && canRead(agent.id) ? { speaks: agent.id } : {});
@@ -64,14 +77,26 @@ function listedWorkers(agents, dir) {
 }
 
 const put = (file, text) => { const fd = fs.openSync(file, 'wx', 0o600); try { fs.writeSync(fd, text); } finally { fs.closeSync(fd); } };
+// A home folder that begins now says so. One without this mark is of a version before the first start existed.
+function begins() { const at = home(); if (fs.existsSync(at)) return; fs.mkdirSync(at, { recursive: true, mode: 0o700 }); try { put(path.join(at, 'begun'), new Date().toISOString()); } catch { /* another one of ours was first */ } }
+/** Whether nothing of ours was here before the version that has a first start. */
+export const isNew = () => !fs.existsSync(home()) || fs.existsSync(path.join(home(), 'begun'));
 /** A new file of this person's own, under the home folder. It fails when the file is there. */
-export function keepNew(at, name, text) { fs.mkdirSync(at, { recursive: true, mode: 0o700 }); put(path.join(at, name), text); }
+export function keepNew(at, name, text) { begins(); fs.mkdirSync(at, { recursive: true, mode: 0o700 }); put(path.join(at, name), text); }
 /** A folder of ours under the home folder. */
-export function own(name) { const at = path.join(home(), name); fs.mkdirSync(at, { recursive: true, mode: 0o700 }); return at; }
-/** Deletes a chat, the note that a project is hidden, or counts that newer ones replaced. The only place that deletes, and it reaches nothing but these three folders of ours. */
+export function own(name) { begins(); const at = path.join(home(), name); fs.mkdirSync(at, { recursive: true, mode: 0o700 }); return at; }
+/** Deletes a chat, the note that a project is hidden, or counts and answers of an account that newer ones replaced. The only place that deletes, and it reaches nothing but these four folders of ours. */
 export function discard(kind, name) {
   if (!['chats', 'hidden', 'counts'].includes(kind) || !/^[a-z0-9][a-z0-9.-]*$/i.test(name)) throw new Error(`Not one of ours to delete: ${name}`);
   fs.rmSync(path.join(own(kind), name), { recursive: true });
+}
+let kept0 = 0;
+/** Keeps one more value of a kind, like a choice of the person, as a small file of its own. Nothing is replaced: the newest one counts. */
+export function keep(kind, value) { keepNew(own(kind), `${String(Date.now()).padStart(15, '0')}-${String(kept0++).padStart(6, '0')}-${process.pid}.json`, JSON.stringify(value)); }
+/** All values of a kind, the oldest first. One that broke while it was written is passed over. */
+export function kept(kind) {
+  const at = path.join(home(), kind);
+  return (fs.existsSync(at) ? fs.readdirSync(at) : []).filter((f) => f.endsWith('.json')).sort().map((f) => json(path.join(at, f))).filter((v) => v && typeof v === 'object');
 }
 /** A new log of ours, open for a program that writes to it. */
 export function newLog() { const file = path.join(own('screen'), `${Date.now()}-${process.pid}.log`); return { file, fd: fs.openSync(file, 'wx', 0o600) }; }

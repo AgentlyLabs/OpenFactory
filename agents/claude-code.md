@@ -35,6 +35,8 @@ How Claude Code does what [the standard](../STANDARD.md) asks. Checked against h
   "account": { "home": "CLAUDE_CONFIG_DIR", "usual": ".claude", "counts": "projects", "signIn": ["auth", "login"], "signOut": ["auth", "logout"], "keys": ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"], "state": ["auth", "status", "--json"], "usage": ["-p", "/usage", "--output-format", "json", "--strict-mcp-config", "--no-session-persistence"] },
   "chat": { "model": "--model", "models": ["opus", "sonnet", "haiku", "fable"], "words": true,
     "ask": { "first": ["-p", "--session-id", "{session}"], "next": ["-p", "--resume", "{session}"], "last": ["--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-mode", "acceptEdits"], "allow": "--allowedTools", "alone": ["--permission-mode", "auto"] } },
+  "places": ["~/.local/bin/claude"],
+  "install": { "unix": "curl -fsSL https://claude.ai/install.sh | bash", "windows": "irm https://claude.ai/install.ps1 | iex" },
   "docs": "https://code.claude.com/docs/en/",
   "uses": ["(^|/)CLAUDE(\\.local)?\\.md$", "(^|/)\\.claude/(settings(\\.local)?\\.json|(rules|skills|agents|commands|hooks)/)"],
   "instructions": ["CLAUDE.md", ".claude/CLAUDE.md"],

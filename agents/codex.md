@@ -37,6 +37,7 @@ How Codex does what [the standard](../STANDARD.md) asks. Checked against https:/
   "chat": { "model": "--model", "models": [], "list": ["debug", "models"], "words": true,
     "ask": { "first": ["exec", "--sandbox", "workspace-write", "--skip-git-repo-check"], "next": ["exec", "--sandbox", "workspace-write", "resume", "{session}", "--skip-git-repo-check"], "last": ["--json", "-"] } },
   "places": ["/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"],
+  "install": { "unix": "npm install -g @openai/codex", "windows": "npm install -g @openai/codex" },
   "docs": "https://learn.chatgpt.com/docs/",
   "uses": ["(^|/)\\.codex/(config\\.toml|hooks\\.json|rules/|agents/|hooks/)", "(^|/)AGENTS\\.override\\.md$"],
   "instructions": ["AGENTS.md"],

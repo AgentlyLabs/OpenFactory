@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { AGENTS } from './agents.mjs';
+import { stillTrue } from './analytics.mjs';
 import { cleanEnv, factories } from './factories.mjs';
 import { clean } from './keys.mjs';
 import { projectOf } from './live.mjs';
 import { within } from './read.mjs';
-import { added, apart, find, home, keepNew, own, tail, whereIs, workers } from './run.mjs';
+import { added, alive, apart, discard, find, home, keepNew, nameHeld, own, same, signInOf, tail, whereIs, workers } from './run.mjs';
+import { presets } from './who.mjs';
 import os from 'node:os';
 
 const DAY = 86_400_000;
@@ -25,8 +27,9 @@ function where(command) {
 // What still answers when the person leaves is ended, and nothing more is asked.
 const open = new Set();
 let left = false;
+export function startAsking() { left = false; }
 export function endAsking() { left = true; for (const c of open) c.kill(); }
-const tell = (file, args, env) => new Promise((resolve) => { if (left) { resolve({ ok: false, out: '' }); return; } const child = execFile(file, args, { cwd: place(), env, timeout: 45_000, maxBuffer: 1 << 22, windowsHide: true }, (e, out) => { open.delete(child); resolve({ ok: !e, out: out ?? '' }); }); open.add(child); child.stdin?.end(); });
+const tell = (file, args, env, ms = 60_000) => new Promise((resolve) => { if (left) { resolve({ ok: false, out: '' }); return; } const child = execFile(file, args, { cwd: place(), env, timeout: ms, killSignal: 'SIGKILL', maxBuffer: 1 << 22, windowsHide: true }, (e, out) => { open.delete(child); resolve({ ok: !e, late: !!e?.killed, out: out ?? '' }); }); open.add(child); child.stdin?.end(); });
 
 const PLANS = { max_20x: 'Max 20x', max_5x: 'Max 5x' };
 const word = (t) => (typeof t === 'string' && t ? PLANS[t] ?? t[0].toUpperCase() + t.slice(1) : null);
@@ -53,7 +56,7 @@ export function fromBilling(b) {
 export function fromServer({ rate, days, now = Date.now() }) {
   const r = rate?.rateLimits;
   const limits = [r?.primary, r?.secondary].filter((w) => w && Number.isFinite(w.usedPercent) && !(w.resetsAt && w.resetsAt * 1000 < now)).map((w) => ({ title: windowOf(w.windowDurationMins), used: w.usedPercent, resets: w.resetsAt ? new Date(w.resetsAt * 1000).toISOString() : null, main: true }));
-  const used = (Array.isArray(days?.dailyUsageBuckets) ? days.dailyUsageBuckets : []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.startDate) && Number.isFinite(d.tokens)).slice(-28).map((d) => ({ day: d.startDate, tokens: d.tokens }));
+  const used = (Array.isArray(days?.dailyUsageBuckets) ? days.dailyUsageBuckets : []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.startDate) && Number.isFinite(d.tokens)).slice(-60).map((d) => ({ day: d.startDate, tokens: d.tokens }));
   return r ? { plan: word(r.planType), limits, used: used.length ? { days: used } : null } : null;
 }
 function askServer(file, args, env) {
@@ -110,15 +113,29 @@ const programOf = (agent) => (agent.account?.command ? { ...agent, command: agen
 export function accounts() {
   const here = own('.');
   const work = workers(AGENTS, here);
-  const mine = new Set(added(AGENTS).map((w) => w.name));
   const has = (name) => work.some((w) => w.name === name);
   const talk = [...AGENTS.filter((a) => a.chat && !a.run && whereIs(programOf(a), here)).map((a) => ({ name: a.id, agent: a.id, env: {} })), ...added(AGENTS).filter((w) => !w.run)].filter((w) => !has(w.name)).map((w) => ({ ...w, talks: true, command: programOf(agentOf(w.agent)).command }));
-  return [...work, ...talk].map((w) => ({ name: w.name, agent: w.agent ?? null, title: agentOf(w.agent)?.name ?? w.command, command: w.command, env: w.env, state: 'asking', plan: null, limits: [], can: !!agentOf(w.agent)?.account, chats: !!agentOf(w.agent)?.chat, talks: !!w.talks, added: mine.has(w.name) }));
+  const mine = new Set(added(AGENTS).map((w) => w.name));
+  return [...work, ...talk].map((w) => rowOf(w, mine.has(w.name)));
 }
-
+const rowOf = (w, isMine) => ({ name: w.name, agent: w.agent ?? null, title: agentOf(w.agent)?.name ?? w.command, command: w.command, env: w.env, state: 'asking', plan: null, limits: [], can: !!agentOf(w.agent)?.account, chats: !!agentOf(w.agent)?.chat, talks: !!w.talks, added: isMine, ...before(w.name) });
+// What it said the last time stands until it answers, with its age. A limit that began again since is left out.
+function before(name, now = Date.now()) { const readings = readingsOf(name, now); const last = readings.at(-1); return !last ? {} : clean({ readings, plan: last.plan ?? null, limits: stillTrue(last, now), at: last.at, past: pastOf(name) }); }
+/** The agents we know that are not on this computer, with how their own docs say to install them. */
+export function missing() {
+  const here = own('.');
+  const there = new Set(workers(AGENTS, here).map((w) => w.agent));
+  return AGENTS.filter((a) => a.chat && !there.has(a.id) && !whereIs(programOf(a), here)).map((a) => ({ agent: a.id, title: a.name, docs: a.docs, install: a.install?.[process.platform === 'win32' ? 'windows' : 'unix'] ?? null }));
+}
 const HOURS = 24;
 /** What was used at each hour this computer looked, the newest last. */
 const pastOf = (name) => { const at = path.join(home(), 'usage', name); return names(at).slice(0, HOURS).reverse().map((f) => Number(tail(path.join(at, f), 20))).filter(Number.isFinite); };
+/** What an account said of its limits before, the newest last: one reading for each hour somebody looked, for the last twelve days. */
+export function readingsOf(name, now = Date.now()) {
+  const at = path.join(home(), 'limits', name);
+  const first = new Date(now - 12 * DAY).toISOString();
+  return names(at).filter((f) => f >= first).reverse().map((f) => json(tail(path.join(at, f), 20_000))).filter((r) => Number.isFinite(r?.at) && r.at <= now && Array.isArray(r.limits));
+}
 /** Takes an account a person added off the list, after its agent signed it out. The folder stays, and is only passed over. */
 export async function takeOff(a) {
   const how = agentOf(a.agent)?.account;
@@ -142,8 +159,9 @@ export async function modelsOf(a) {
   return [...new Set([...(chat?.models ?? []), ...(said?.ok ? modelsIn(said.out) : [])])];
 }
 
-/** What an account says about itself. No tokens are spent, and its name and address stay out of it. */
-export async function askAccount(a, now = Date.now()) {
+/** What an account says about itself. No tokens are spent, and its name and address stay out of it. Whether it is signed in is known long before
+ *  what is used, so `first` hears that at once. */
+export async function askAccount(a, now = Date.now(), first = () => {}) {
   const how = agentOf(a.agent)?.account;
   const file = where(a.command);
   if (!file) return { ...a, state: 'gone' };
@@ -156,43 +174,83 @@ export async function askAccount(a, now = Date.now()) {
     if (!b) return { ...a, state: b === null ? 'out' : 'unknown' };
     ({ plan, limits } = fromBilling(b));
   } else {
-    const said = await tell(file, how.state, env);
-    if (!said.ok) return { ...a, state: 'out' };
+    const said = await tell(file, how.state, env, 10_000);
+    if (said.late) return { ...a, state: 'late' };
+    if (!said.ok) return { ...a, state: 'out', plan: null, limits: [] };
     const about = json(said.out);
     plan = word(about?.planTier) ?? word(about?.subscriptionType);
   }
+  first(clean({ ...a, state: 'in', plan: plan ?? a.plan, counting: true }));
   if (how.usage) { const u = json((await tell(file, how.usage, env)).out); limits = u?.command ? fromGroups(u) : fromUsage(u?.result ?? ''); }
   const live = how.server ? await askServer(file, how.server, env) : null;
   const told = live && fromServer({ ...live, now });
   if (told) { plan ??= told.plan; limits = told.limits; a = { ...a, used: told.used }; } else if (how.log) { const r = fromLog(newestLog(path.join(a.env[how.home] ?? process.env[how.home] ?? path.join(process.env.HOME ?? process.env.USERPROFILE ?? '', how.usual), how.log)), now); if (r) { plan ??= r.plan; limits = r.limits; } }
+  // Asked, and no answer about its limits this time: what it said before still stands, with its age.
+  if (!limits.length && a.limits.length) return clean({ ...a, state: 'in', plan: plan ?? a.plan, counting: false });
   const main = limits.find((l) => l.main);
   if (main) try { keepNew(path.join(own('usage'), a.name), `${new Date(now).toISOString().slice(0, 13)}.json`, String(main.used)); } catch { /* this hour has one */ }
-  return clean({ ...a, state: 'in', plan, limits, past: pastOf(a.name), at: now });
+  if (limits.length) try { keepNew(path.join(own('limits'), a.name), `${new Date(now).toISOString().slice(0, 13)}.json`, JSON.stringify({ at: now, plan, limits: clean(limits) })); } catch { /* this hour has one */ }
+  return clean({ ...a, state: 'in', plan, limits, past: pastOf(a.name), readings: readingsOf(a.name, now), at: now, counting: false });
 }
 
 export const worst = (a) => Math.max(-1, ...a.limits.filter((l) => l.main).map((l) => l.used));
 export const usable = (a) => !['out', 'gone'].includes(a.state) && worst(a) < FULL;
 /** What each account did through `openfactory run`: who is busy, and the last seven days. */
-export function workOf(tasks, now = Date.now()) {
+export function workOf(tasks, now = Date.now(), presets = []) {
   const by = {};
   for (const t of tasks) for (const s of t.steps) if (s.role !== 'person') {
-    const w = (by[s.worker] ??= { busy: 0, steps: 0, seconds: 0 });
+    const w = (by[presets.find((p) => p.name === s.worker)?.account ?? s.worker] ??= { busy: 0, steps: 0, seconds: 0 });
     if (s.running) w.busy += 1;
     else if (now - Date.parse(s.began) < 7 * DAY) { w.steps += 1; w.seconds += s.seconds ?? 0; }
   }
   return by;
 }
 
+/** Why an account can't have this name, or null when it can. */
+const refused = (id, all = accounts()) => {
+  const held = nameHeld(id);
+  return AGENTS.some((a) => a.id === id) ? `${id} is the name of an agent itself` : held.open ? `A sign-in for ${id} is going on already` : held.kept || all.some((a) => a.name === id) ? `There is an account called ${id} already` : presets().some((p) => p.name === id) ? `A preset is called ${id} already` : null;
+};
+/** A name for one more sign-in of an agent, so nobody has to think of one. */
+export function readyName(agent, brand, all = accounts()) {
+  const base = brand.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  let n = 2;
+  while (refused(`${base}-${n}`, all)) n += 1;
+  return refused('work', all) ? `${base}-${n}` : 'work';
+}
 /** The agents one more account can be made for. */
 export const kinds = () => AGENTS.filter((a) => a.account?.home && whereIs(programOf(a), own('.'))).map((a) => ({ value: a.id, label: a.name }));
-/** One more sign-in, with a folder of its own. The agent itself does the signing in. */
-export function newAccount(agent, name) {
-  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+/** One more sign-in, with a folder of its own. The agent itself does the signing in. The name is taken from here on. With `later` it counts as an
+ *  account only once `keepAccount` was called, and `leaveAccount` gives the name back. */
+export function newAccount(agent, name, { later = false } = {}) {
+  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-$/, '');
   if (!id) throw new Error('It needs a name with letters or digits');
-  if (accounts().some((w) => w.name === id) || fs.existsSync(path.join(place(), id))) throw new Error(`There is an account called ${id} already`);
-  keepNew(path.join(place(), id, 'home'), '.openfactory', 'The sign-in of an account you added to OpenFactory. Your agent keeps it here.\n');
-  keepNew(path.join(place(), id), 'account.json', JSON.stringify({ name: id, agent }, null, 2));
-  return accounts().find((a) => a.name === id);
+  const why = refused(id);
+  if (why) throw new Error(why);
+  const n = nameHeld(id).n + 1;
+  if (!once(path.join(place(), id), `begun-${n}.json`, JSON.stringify({ agent, pid: process.pid, at: new Date().toISOString() }))) throw new Error(`A sign-in for ${id} is going on already`);
+  once(path.join(place(), id, 'home'), '.openfactory', 'The sign-in of an account you added to OpenFactory. Your agent keeps it here.\n');
+  const a = { ...rowOf(signInOf(agentOf(agent), id), true), begun: n };
+  if (later) return a;
+  keepAccount(a);
+  return accounts().find((x) => x.name === id);
+}
+// False when that file is there already.
+const once = (at, name, text) => { try { keepNew(at, name, text); return true; } catch (e) { if (e.code === 'EEXIST') return false; throw e; } };
+/** From here on it is one of the person's accounts. */
+export const keepAccount = (a) => { once(path.join(place(), a.name), 'account.json', JSON.stringify({ name: a.name, agent: a.agent }, null, 2)); };
+/** Nothing came of this sign-in, so its name is free again. */
+export const leaveAccount = (a) => { once(path.join(place(), a.name), `left-${a.begun}`, ''); };
+/** Sign-ins whose screen ended before it knew what came of them. Whoever finds one asks the agent, and keeps or leaves it. */
+export function unsettled() {
+  return fs.readdirSync(place()).flatMap((name) => {
+    const { open, by, n } = nameHeld(name);
+    if (!open || (by && alive(by.pid) && same(by.pid, by.at, 60_000))) return [];
+    const agent = agentOf(by?.agent);
+    if (agent?.account?.home) return [{ ...rowOf(signInOf(agent, name), true), begun: n }];
+    leaveAccount({ name, begun: n }); // it broke off before it said whose sign-in it is, so there is none
+    return [];
+  });
 }
 /** What runs in the person's terminal: the agent's own sign-in, or a chat with this account, on the model they chose. */
 export function openWith(a, { signIn, model, words } = {}) {

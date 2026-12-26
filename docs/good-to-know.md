@@ -96,19 +96,29 @@ off. [How](goals.md)
 
 ## Everything from one screen
 
-Type `openfactory`, and these keys do the rest:
+Type `openfactory`. The first time, it shows the AI agents on this computer and whether each is signed in. What is signed in needs nothing from you. `Enter` signs in
+one that is not, in its own way, or says how to install one that is missing. `a` adds one more account of the same AI, if your plan allows it. OpenFactory installs nothing by itself. `Continue` is always there.
+
+Then you are in the box: **say what you want, press `Enter`, and one of your accounts does it** in the folder you are in. The account and the model stand in the box. `tab` takes
+the next one, `ctrl o` lists the models, and `/folder` and a path choose another folder. In your whole home folder a chat starts only after a second `Enter`.
+`Esc` leaves the box, and what you wrote stays there. So does `↓` in an empty box. Then letters are keys:
 
 | Key | What it does |
 |---|---|
 | `←` `→` | **Move.** Left goes out to the menu, right goes in. `↑` `↓` choose |
-| `a` | **Accounts.** Every sign-in: the plan, how much is used, when it starts again. `n` adds one more, `s` goes to the statistics, Enter opens one to sign in again or take it away |
+| `a` | **Accounts.** Every sign-in: the plan, how much is used, when it starts again. `n` adds one more, Enter opens one to sign in again or take it away |
+| `s` | **Usage.** How much of every plan is used, and where the tokens went: by day, account, model and project. `d` switches between 7 and 30 days |
 | `c` | **Chats.** All of them, the newest first |
 | `t` | **New chat.** Say what you want, choose the account, with `tab` the model and the folder, press Enter. It goes on when you close the screen |
-| `ctrl o`, `ctrl s`, `ctrl x` | **In a chat:** another model, another account, stop the answer. Letters are words there |
+| `?` | **Help.** All keys of where you are. In a box, `/help` shows them |
+| `,` | **Settings.** The account, model and folder new chats start with, your presets, the opening, and the look for a new version |
+| `ctrl o`, `ctrl s`, `ctrl x` | **In a chat:** another model, another account, stop the answer. Letters are words there. `/model`, `/account`, `/use`, `/new` and `/help` do the same by name. Any other text with a `/` goes to the agent as it is |
+| `Enter` while it answers | **Write ahead.** The message waits with the account, the model and the permission that stand beside it, and is sent when the answer ends well. After an error, a stop, a request for permission, or a question mark anywhere near the end of the answer it stays. `Enter` then sends the first one, exactly as its card says. With nothing else written, `ctrl s`, `ctrl o` and `ctrl b` change that message. One that could not be sent stays first and says why. `↑` takes back the last |
+| `↑` in an empty box | **Your messages before.** `PgUp` and `PgDn`, or `ctrl r` and `ctrl f`, scroll |
 | `y`, `ctrl b` | **In a chat with Claude Code:** allow exactly what it asks for, in this chat only. Or let it work by itself, and take that back with the same key |
-| `ctrl k` | **Find.** A few letters of any chat, factory, task or account. What waits for you stands first |
+| `ctrl k` | **Find.** A few letters of any chat, factory, task or account, or of what you want to do, like "new chat with" or "settings". What waits for you stands first |
 | `x` twice | **Take away.** Deletes the chosen chat for good (`ctrl d` twice inside one), or takes the chosen factory off the screen. The project stays |
-| `n` on the start page | **New factory.** In any folder. One that is not there yet is made |
+| `n` on the page of all factories (`f`) | **New factory.** In any folder. One that is not there yet is made |
 | `n` in a factory | **Give work.** Say what should be done, choose the workflow, who builds and who reviews. It runs by itself, also when you close the screen |
 | `Enter` on a task | **Follow it.** Each step, who did it, how long it took, what was handed over, where a review sent it back, and which files changed. While Claude Code or Codex works, you see what it reads, runs and changes |
 | `t` on a task | **Talk to its agent**, once that has stopped. It goes on in its own session. A question gets an answer and moves nothing, a change goes on along the workflow |
@@ -117,6 +127,11 @@ Type `openfactory`, and these keys do the rest:
 | `c` on an open line | **Hand it to a chat.** The words for your agent stand on the page first, and you choose the account |
 | `a`, `g`, `s` | **Decide.** Answer a question, send the work on or back, stop it |
 
+**A preset is an account and a model by one name,** like `plan` or `quick`. You make them under Settings. `tab` picks one in a new chat, `/use plan` in any chat, and it stands
+beside your accounts when you give work. When its account is gone, it says so, and nothing takes its place by itself.
+
+Settings and presets are plain files under `~/.openfactory/`. A change makes a new file, and the newest counts.
+
 In a project without a factory, the Setup page starts with "Set up a factory here". It adds the missing files and shows them. Then `c` has one of your accounts fit them to the project, in a chat on the screen.
 
 **Merging stays with you.** At that step one page shows the way so far, the files, and what the review said is open. `Enter` goes on one screen at a time. At the end, once you have read the words your agent gets, a new press has it do the step. The files are read again every few seconds, and when they change you start at the top. `d` shows the change, new files too. `b` sends the work back. OpenFactory itself never merges or pushes, and doesn't say that tests pass: what was run stands in the words of the agents.
@@ -124,17 +139,33 @@ In a project without a factory, the Setup page starts with "Set up a factory her
 **About accounts**
 
 - They need no factory. `openfactory accounts` opens this page in any folder, and `openfactory accounts --json` gives the same numbers to a script.
+- The page also lists the agents that are not on this computer, with the line from their own docs that installs them.
+- What an account said last stands until it answers, with its age. Claude Code can take half a minute to say what is used.
 - Each agent signs in by itself, in a folder of its own under `~/.openfactory/accounts/`. OpenFactory never reads a password or a key.
 - Claude Code and Codex are asked for their usage every five minutes while the screen is open, which costs nothing of your plan.
-- **Statistics** stand under the accounts: tokens in the last seven days, by day and by model, each account next to the others. `openfactory usage` prints them.
-  For Claude Code they are counted from the records it keeps on this computer, so work on another computer is not in them. Only the counts are taken, never
-  what was said. They stay in `~/.openfactory/counts/`, with the names of those records. Tokens read again from the cache are in the number, as in Codex's own. The first count of a long history takes a minute or two.
+- What each account used is on [the Usage page](#what-you-used).
 - Grok Build and Antigravity CLI say how much of a limit is used, but not the tokens of each day. OpenCode and Gemini CLI don't. Grok Build and Gemini CLI can hold several sign-ins, OpenCode and Antigravity one
   on each computer. All four build and review only as [workers you describe](run.md#your-workers). We follow their docs. OpenCode was tried with a stand-in model, the others not yet.
 - An account you add starts without the keys in your shell, because a key would win over its sign-in.
 - You choose who does the work. An account with 95% used is not suggested first, and nothing moves to another one by itself. From there on a chat asks before each message, and `1` or `2` moves it to one with more room.
 - Check what your plans allow before you use several accounts of one kind.
 - To take one away, open it and choose that. Its own agent signs it out first, and the folder stays. The sign-ins you had before OpenFactory can't be taken away here.
+
+## What you used
+
+Press `s`, or type `openfactory usage`. `--days 30` shows a month and the one before, `--json` gives the numbers to a script.
+
+- **Limits now:** what each agent says of its plan, when it starts again, and how old the number is. What needs a look stands first. When a limit will be used up
+  before it starts again, the page says when, as an estimate from the readings of this computer. With fewer than three readings, or only minutes between them, it says nothing.
+- **Tokens:** for Claude Code they are counted from the records it keeps on this computer, so work on another computer is not in them. **New** is what was sent for
+  the first time and what the model wrote. **From the cache** is what it read once more, and that is most of it: a long chat reads all of itself again with every
+  answer. Codex says one number for each day, with the cache in it, so it stands apart. An answer counts on the day it began.
+- **By project** shows only the name of the folder. A worktree counts for its project. One that was deleted before it was counted stands under its own name.
+- **Your chats and tasks:** which ones used most, and how often each account and model came to its end without an error. That is not the same as good work. With
+  fewer than ten cases it says so and gives no verdict.
+- **No money.** A plan is not billed by tokens, so the page never turns them into a price.
+- **All of it stays on this computer,** in `~/.openfactory/counts/` and `~/.openfactory/limits/`. Only counts are kept, with the names of the records and folders, never
+  what was said. The first count of a long history takes a minute or two, and the page fills while it runs.
 
 ## Open a line and hand it on
 
