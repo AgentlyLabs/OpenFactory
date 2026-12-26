@@ -86,8 +86,11 @@ waits for your answer, and it stops before the merge: that is for you or your le
 ## See how it runs
 
 ```bash
-npx github:AgentlyLabs/openfactory
+npm install -g github:AgentlyLabs/openfactory   # once
+openfactory                                       # from then on, in any project
 ```
+
+Without installing: `npx github:AgentlyLabs/openfactory`.
 
 This opens the screen at the top of this page: what shipped, how fast, who is at work and what waits for you, for all your factories. The
 first time, Enter adds the project you are in.
@@ -162,7 +165,7 @@ We run our own test setups with Claude Code and Codex. Tried another one? [Tell 
 
 ## Commands
 
-Each one starts with `npx github:AgentlyLabs/openfactory`:
+Each one starts with `openfactory` once it is [installed](#see-how-it-runs), or with `npx github:AgentlyLabs/openfactory`:
 
 | Add | To |
 |---|---|
