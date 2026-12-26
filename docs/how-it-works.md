@@ -80,7 +80,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 5,300 lines of plain JavaScript, with no build step.
+Under 5,600 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -94,6 +94,9 @@ Under 5,300 lines of plain JavaScript, with no build step.
 | [`src/page.mjs`](../src/page.mjs) | The report as one HTML page |
 | [`src/factories.mjs`](../src/factories.mjs) | The list of your factories, and how each one is doing |
 | [`src/flow.mjs`](../src/flow.mjs) | Takes a task along the steps of a workflow, until a person is needed |
+| [`src/events.mjs`](../src/events.mjs) | What an agent reports while it works, in one form for all of them |
+| [`src/roles.mjs`](../src/roles.mjs) | Which AI you chose for each role, and the one rule for who does each |
+| [`src/change.mjs`](../src/change.mjs) | What a task changed: the files and every line, from one reading |
 | [`src/pace.mjs`](../src/pace.mjs) | What was shipped and how fast, this week against the one before, and the verdict on a factory |
 | [`src/goals.mjs`](../src/goals.mjs) | Big pieces of work, and what is off in each |
 | [`src/open.mjs`](../src/open.mjs) | The keys and the loop of `open` |
@@ -105,6 +108,7 @@ Under 5,300 lines of plain JavaScript, with no build step.
 | [`src/talk.mjs`](../src/talk.mjs) | How a chat looks |
 | [`src/accounts.mjs`](../src/accounts.mjs) | Your accounts: what each has left, and one more sign-in |
 | [`src/usage.mjs`](../src/usage.mjs) | What each account used, by day and by model |
+| [`src/teams.mjs`](../src/teams.mjs) | Keeps a team under a name, and gives it to another project |
 | [`src/update.mjs`](../src/update.mjs) | Says when a newer version is out, and installs it when you ask |
 | [`src/lines.mjs`](../src/lines.mjs) | The lines of a page that open: why each matters, and the words an agent gets |
 | [`src/draw.mjs`](../src/draw.mjs) | Colours, panels, charts and small pictures for a terminal |

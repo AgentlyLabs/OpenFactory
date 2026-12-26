@@ -159,6 +159,21 @@ something else brings its own in `factory.json`:
 Two things keep a short list honest. Every report says how many rows of ours are left out, and `openfactory` names them. And what is broken
 is still found and still fails, under `instructions`: a key in a file, an open door in the settings, a file nothing can read.
 
+## The same team in every project
+
+```bash
+openfactory save ours           # in the project that has the team
+openfactory setup --from ours   # in any other one
+```
+
+`save` keeps the roles, workflows, extensions and departments, and from `.openfactory.json` the limits you watch and what you expect, in `~/.openfactory/teams/`.
+It names the files next to them that stay behind, like a script. The commands and the answers of the project
+stay behind, because the next one has its own. `openfactory save` alone lists your teams, and saving under the same name again renews it for the next project:
+those that started with it keep what they have. A project that has a `factory/` already is left alone, and one
+with an `.openfactory.json` of its own keeps that file.
+
+To share a team, share its project: `openfactory setup --from ../their-project` takes it straight from the folder. Files with a key in them are refused.
+
 ## Departments
 
 One project can hold several teams. Each stands in `factory/departments/<name>/` and has the form of a factory: its `factory.json`, roles,

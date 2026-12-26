@@ -11,7 +11,8 @@ import { NOTHING } from '../src/factories.mjs';
 import { finds, spot } from '../src/find.mjs';
 import { commandOf, fill, newChat, newFactory } from '../src/form.mjs';
 import { linesOf } from '../src/lines.mjs';
-import { changesOf, folderFrom, press } from '../src/open.mjs';
+import { changesOf } from '../src/change.mjs';
+import { folderFrom, press } from '../src/open.mjs';
 import { choices, frame, settle, talkingTo } from '../src/screen.mjs';
 
 const dims = { width: 132, height: 44 };
@@ -100,11 +101,12 @@ test('a task shows what it changed since it began, committed or not', () => {
   const run = { id: 't1', work, base: g('rev-parse', 'HEAD'), steps: [{}] };
   fs.writeFileSync(path.join(work, 'b.txt'), 'new\n'); g('add', '.'); g('commit', '-qm', 'b');
   fs.writeFileSync(path.join(work, 'a.txt'), 'one\n'); fs.writeFileSync(path.join(work, 'c.txt'), 'c\n');
-  assert.deepEqual(changesOf(run), { id: 'task:t1', as: '1 false', files: [{ file: 'a.txt', plus: 0, minus: 1 }, { file: 'b.txt', plus: 1, minus: 0 }, { file: 'c.txt', plus: null, minus: 0 }], plus: 1, minus: 1 });
+  const { id, as, files, plus, minus } = changesOf(run);
+  assert.deepEqual({ id, as, files, plus, minus }, { id: 'task:t1', as: '1 false', files: [{ file: 'a.txt', plus: 0, minus: 1 }, { file: 'b.txt', plus: 1, minus: 0 }, { file: 'c.txt', plus: null, minus: 0 }], plus: 1, minus: 1 });
   // A step that ended is read again, and a folder that is gone is no crash.
   assert.notEqual(changesOf({ ...run, steps: [{ running: true }] }).as, changesOf(run).as);
-  assert.deepEqual(changesOf({ ...run, work: path.join(work, 'gone') }).files, []);
-  assert.deepEqual(changesOf({ ...run, base: 'gone' }).files, []);
+  assert.match(changesOf({ ...run, work: path.join(work, 'gone') }).error, /folder is gone/);
+  assert.match(changesOf({ ...run, base: 'gone' }).error, /gone/);
 });
 
 test('what an agent was not allowed to do is shown whole, and y allows exactly that and nothing wider', () => {

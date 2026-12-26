@@ -13,15 +13,17 @@ import { history } from './history.mjs';
 import { clean } from './keys.mjs';
 import { show } from './open.mjs';
 import { frame, leftOf, SAID, soonest } from './screen.mjs';
-import { accounts, askAccount } from './accounts.mjs';
+import { accounts, askAccount, usable } from './accounts.mjs';
 import { many, sumOf, usage } from './usage.mjs';
 import { counted, paces, toPace, verdict } from './pace.mjs';
 import { toPage } from './page.mjs';
 import { toBoard, toDiff, toText } from './report.mjs';
-import { list, load, start, step, workers } from './run.mjs';
+import { installed, list, load, start, step, workers } from './run.mjs';
 import { limitProblem, toWatch, watch } from './watch.mjs';
-import { byPerson, flowOf, follow as goAlong, whereTo } from './flow.mjs';
+import { byPerson, doerOf, flowOf, follow as goAlong, talk, teamOf as rolesOf, whereTo } from './flow.mjs';
+import { assign, whoDoes, chosenFor } from './roles.mjs';
 import { goals, toGoals } from './goals.mjs';
+import { save, saved, teamIn, teamOf } from './teams.mjs';
 import { byNpm, latest, mayLook, newer, update } from './update.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -46,6 +48,10 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
   ${COMMAND} setup [folder]    set up a project that has code (--plan shows the files and writes none)
   ${COMMAND} fix [folder]      repair a setup that is no longer true
 
+  ${COMMAND} save <name>       keep the team of this project, to start others with it. Alone it lists your teams
+  ${COMMAND} setup --from <name>
+                              start with a team you saved, or with the one in another project's folder
+
   ${COMMAND} add <factory>     put one more department next to your team: ${extras().join(', ')} (--plan shows the files)
 
   ${COMMAND} [folder]          look: what works, what is broken, what is missing
@@ -63,9 +69,11 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
   ${COMMAND} run "<task>"      give a task to an agent, in a worktree of its own. For projects you trust
       --with <worker>         which one, from ~/.openfactory/workers.json or the agents found here
       --workflow <name>       follow a page of factory/workflows/, with a fresh agent for each step, until a person is needed
-      --review-with <worker>  another one for the steps that only read 
+      --review-with <worker>  another one for the steps that only read
+                              without these two, the AI you chose for each role on the Setup page works
                               --answer "<text>" replies to a question, --next <step> goes on after a step you did yourself
       --on <id>               go on with a task: another worker takes over, or --as reviewer reads it
+                              --say "<words>" talks to its newest agent, or to that of step n with --to <n>, once it has stopped
                               "run" alone lists your tasks and workers
 
   ${COMMAND} guide [name]      print the steps for an agent to follow
@@ -81,6 +89,9 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
 A folder that is called like a command: ./setup`;
 
 const fail = (message) => { console.error(`${message}\n\n${HELP}`); process.exitCode = 2; };
+
+// Something about this project or this team, not about how the command was typed: the list of commands would only bury it.
+const say = (message) => { console.error(message); process.exitCode = 2; };
 
 const jobFor = (r) => (r.facts.start === 'empty' ? 'new' : r.facts.start === 'setup' && everything(r).some((f) => f.level === 'problem') ? 'fix' : 'setup');
 const atTerminal = () => process.stdin.isTTY && process.stdout.isTTY;
@@ -101,10 +112,23 @@ function forAgent({ facts: { start }, meets, findings, departments }) {
   The check passes · It uses the program by · The check fails when a rule is broken · Bugs I found and left alone · Waiting on you · Not checked · A first job, if you want one.`);
 }
 
+// Those that can work now, for the choice nobody made. An agent that is here but not signed in, or whose plan is used up, is no good second one.
+async function signedIn(names, settled) {
+  if (settled || names.length < 2) return names;
+  const asked = await Promise.all(accounts().filter((a) => names.includes(a.name)).map((a) => askAccount(a).catch(() => a)));
+  const out = asked.filter((a) => !usable(a)).map((a) => a.name);
+  const good = names.filter((n) => !out.includes(n));
+  if (good.length && out.length) console.error(`Left out: ${out.join(', ')}. Not signed in, or its plan is nearly used up`);
+  return good.length ? good : names;
+}
+
 // Puts the building blocks in place and says so, before any agent has done a thing.
-function build(r, dir, job, dry, asJson) {
-  const files = plan(dir, { ...r.facts, departments: (r.departments ?? []).map((d) => d.facts.factory) }, `${RUN}#v${pkg.version}`);
+function build(r, dir, job, dry, asJson, team) {
+  let files;
+  try { files = plan(dir, { ...r.facts, departments: (r.departments ?? []).map((d) => d.facts.factory) }, `${RUN}#v${pkg.version}`, team); } catch (e) { say(e.message); return false; }
   const list = (some) => some.map((f) => `  ${f.file.padEnd(Math.max(...some.map((x) => x.file.length)))} ${f.why}`).join('\n');
+  const stays = team?.limits && !files.some((f) => f.file === '.openfactory.json') ? 'Your .openfactory.json stays as it is, so the limits of the saved team were not added.' : null;
+  if (stays && (dry || asJson)) console.error(stays);
   if (dry) return console.log(files.length ? `Would add these new files, and change none:\n\n${files.map((f) => `=== ${f.file}\n${f.text}`).join('\n')}` : 'No file would be added: what is missing here belongs in files you have.');
   const before = keep({ ...r, tool: pkg.version });
   const { done, refused } = put(dir, files);
@@ -112,9 +136,27 @@ function build(r, dir, job, dry, asJson) {
   const now = audit(dir);
   if (asJson) return console.log(JSON.stringify(clean({ version: 1, tool: pkg.version, job, files: done.map(({ file, why }) => ({ file, why })), refused: refused.map((f) => ({ file: f.file, why: f.error })), rows: { of: now.rows.length, before: r.met, now: now.met }, ask: JOBS[job].ask }), null, 2));
   console.log(done.length ? `The building blocks are in place. New files, nothing changed or committed:\n${list(done)}` : files.length ? 'No file could be added.' : 'This project has a setup already. Nothing was added or changed: the steps below say what to repair.');
+  if (stays) console.log(stays);
   if (refused.length) console.log(`Refused here, so write these yourself:\n\n${refused.map((f) => `=== ${f.file} (${f.error})\n${f.text}`).join('\n')}`);
   console.log(`This is the base: rules an agent can follow. What stands in angle brackets is open, and no check of this project was run yet.\nRows that pass: ${r.met} of ${r.rows.length} before, ${now.met} now.${before ? ` The result before is in ${before}` : ''}\n`);
   return undefined;
+}
+
+// Keeps the team of a project under a name, to start others with. Without a name it lists what is kept.
+function saveTeam(name, dir) {
+  if (!name) { const all = saved(); return console.log(all.length ? `Your teams:\n${all.map((n) => `  ${n}`).join('\n')}\n\nStart a project with one: ${COMMAND} setup --from ${all[0]}` : `No team kept yet. In a project with a factory/: ${COMMAND} save <name>`); }
+  try {
+    const { team, left } = teamIn(dir, audit(dir));
+    const again = save(name, team);
+    return console.log(`${again ? 'Saved again' : 'Saved'}: ${name}, with ${team.files.length} files${team.limits ? ' and your limits' : ''}.\nIn any other project: ${COMMAND} setup --from ${name}\nThe commands and the answers of this project stay here.${left.length ? `\nNot part of a team, so these stay here too:\n${left.map((f) => `  ${clean(f)}`).join('\n')}` : ''}`);
+  } catch (e) { return say(e.message); }
+}
+// A team by its name, or straight from the folder of a project that has one.
+function teamFrom(name) {
+  const kept = teamOf(name);
+  if (kept) return kept;
+  if (!/[\\/]/.test(name) && name !== '..' || !fs.existsSync(name) || !fs.statSync(name).isDirectory()) throw new Error(`No team called ${clean(name)}. ${saved().length ? `There are: ${saved().join(', ')}` : `Keep one first: ${COMMAND} save <name>`}. A project's folder works too, as ./path`);
+  return teamIn(name, audit(name)).team;
 }
 
 // One more department, as new files. It needs the main team, which it stands next to.
@@ -171,7 +213,7 @@ async function runTask(argv) {
   for (const k of Object.keys(process.env)) if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|PREFIX|OBJECT_DIRECTORY|NAMESPACE)$/.test(k)) delete process.env[k];
   const lines = (text) => text.split('\n').map(clean).join('\n');
   const value = (flag) => { const i = argv.indexOf(flag); return i < 0 ? undefined : argv.splice(i, 2)[1] ?? ''; };
-  const [who, as, id, name, reader, answer, next] = ['--with', '--as', '--on', '--workflow', '--review-with', '--answer', '--next'].map(value);
+  const [who, as, id, name, reader, answer, next, say, to] = ['--with', '--as', '--on', '--workflow', '--review-with', '--answer', '--next', '--say', '--to'].map(value);
   const role = as ?? 'builder';
   const wrong = argv.find((a) => a.startsWith('-'));
   if (wrong) return fail(`Unknown option ${wrong}`);
@@ -179,6 +221,7 @@ async function runTask(argv) {
   if (argv.length > 1) return fail('Put the task in quotes, as one text');
   if (argv.length && !argv[0].trim()) return fail('The task is empty');
   try {
+    if (say === undefined ? to !== undefined : id === undefined || [who, as, reader, answer, next].some((x) => x !== undefined)) return fail('--say goes with --on <id>, and --to <step> with it. The agent of that step answers');
     const all = workers(AGENTS, '.');
     if (!argv.length && id === undefined) {
       const tasks = list().map((t) => `  ${t.id}\n    ${t.steps.map((s) => `${s.role} ${s.worker}: ${s.ok ? s.verdict ?? (s.ask ? `asks: ${s.ask}` : 'done') : s.why}`).join(' · ') || 'no step ended yet'}${t.flow && t.steps.length && whereTo(t).stop ? `\n    waits: ${whereTo(t).stop}` : ''}`);
@@ -192,17 +235,41 @@ async function runTask(argv) {
     if (flowing && as !== undefined) return fail('In a workflow the page says who does a step, so it takes no --as');
     if (!flowing && [reader, answer, next].some((x) => x !== undefined)) return fail('--review-with, --answer and --next go with a task that follows a workflow');
     if (!before && [answer, next].some((x) => x !== undefined)) return fail('--answer and --next go with --on <id>');
-    // Without another word, who built goes on building and who read goes on reading.
-    const used = (reads) => before?.steps.findLast((s) => s.reads === reads)?.worker ?? before?.workers?.[Number(reads)];
-    const names = [who ?? used(false), reader ?? used(true) ?? who];
-    const [worker, other] = names.map((n) => (n === undefined ? all[0] : all.find((w) => w.name === n)));
-    if (!worker || (flowing && !other)) return fail(`No worker ${(worker ? names[1] : names[0]) ?? 'found'}. There are: ${all.map((w) => w.name).join(', ') || 'none'}`);
+    // Who does a role is settled when a task begins and kept with it, so a later choice changes nothing. One that is named now wins, then who did
+    // this role in the task. A task of an older version kept only who was named, and there who built goes on building.
+    const chosen = before ? {} : chosenFor('.');
+    const did = before?.steps.filter((s) => s.role !== 'person') ?? [];
+    const given = before?.given ?? [];
+    let does = before?.does ?? {};
+    const nameFor = (by, reads) => whoDoes({ by, reads, flowing, who, reader, did, does, given, workers: before?.workers ?? undefined }) ?? all[0]?.name;
+    const workerFor = (by, reads) => { const n = nameFor(by, reads); const w = all.find((x) => x.name === n); if (!w) throw new Error(`No worker ${n ?? 'found'}${n && n === chosen[by] ? `, which you chose for the role "${by}" on the Setup page` : ''}. There are: ${all.map((x) => x.name).join(', ') || 'none'}`); installed(w, [before?.project ?? '.']); return w; };
+    const names = all.map((w) => w.name);
+    let task = before;
+    if (say !== undefined) {
+      const s = await talk(before, { words: say, to, workers: all, tell: ({ worker: w, role: by }) => console.error(lines(`${w.name}, ${by}, goes on in its session. Task: ${id}`)) });
+      if (!s.ok || s.verdict === 'not ready') process.exitCode = 1;
+      if (!s.ok || s.only || s.ask || !flowing) return console.log(lines(`${s.only ? s.handover.split('\n').slice(0, -1).join('\n').trimEnd() : s.handover}\n\n${s.ok ? s.only ? 'Only an answer: the task stands where it stood.' : s.ask ? `It asks: ${s.ask}` : `Done, ${s.changed ? 'files changed' : 'no file changed'}.` : `${s.worker} ${s.why}${s.lastWords ? `\nIts last words: ${s.lastWords}` : ''}`}\nLog: ${s.log}`));
+      task = load(id);
+    }
     if (flowing) {
-      if (before && (answer !== undefined || next !== undefined)) byPerson(before, { answer, next });
-      const task = before ?? start('.', argv[0], { flow: flowOf(git('.', ['rev-parse', '--show-toplevel']).stdout.trim() || '.', name), workers: [worker.name, other.name] });
+      const flow = before ? null : flowOf(git('.', ['rev-parse', '--show-toplevel']).stdout.trim() || '.', name);
+      // Whoever is missing is said before anything starts.
+      if (flow) {
+        const team = rolesOf(flow.roles);
+        does = assign(team, { names: await signedIn(names, who !== undefined || (reader !== undefined && chosen.builder) || team.every((r) => chosen[r.id])), who, reader, chosen });
+        const needed = flow.steps.map((x) => doerOf(flow, x.id)).filter(Boolean);
+        for (const { role: by, reads } of needed) workerFor(by, reads);
+        console.error(lines([...new Set(needed.map((x) => x.role))].map((by) => `${by}: ${does[by]}`).join(' · ')));
+      }
+      if (before && (answer !== undefined || next !== undefined)) {
+        const comes = doerOf(before.flow, next ?? before.steps.findLast((s) => s.ask)?.step);
+        if (comes) workerFor(comes.role, comes.reads);
+        byPerson(before, { answer, next });
+      }
+      task ??= start('.', argv[0], { flow, does });
       if (task.left) console.error('Your changes that are not committed are not part of this task.');
       console.error(lines(`Task: ${task.id}, following ${task.flow.file}\nFolder: ${task.work}`));
-      const r = await goAlong(task.id, { pick: (reads) => (reads ? other : worker), tell: ({ worker: w, role: by, at, done }) => console.error(lines(done ? `  ${done.ok ? 'done' : done.why}, ${done.seconds} s${done.next ? `, next: ${done.next}` : ''}` : `${at.title}: ${w.name} as ${by}`)) });
+      const r = await goAlong(task.id, { pick: workerFor, tell: ({ worker: w, role: by, at, done }) => console.error(lines(done ? `  ${done.ok ? 'done' : done.why}, ${done.seconds} s${done.next ? `, next: ${done.next}` : ''}` : `${at.title}: ${w.name} as ${by}`)) });
       const ask = r.run.steps.at(-1)?.ask;
       if (r.failed || ask) process.exitCode = 1;
       const on = `${COMMAND} run --on ${task.id}`;
@@ -211,7 +278,9 @@ async function runTask(argv) {
       const how = r.failed ? `"${r.at.title}" stopped: ${r.failed.why}\nLog: ${r.failed.log}\nGo on: ${on} ${r.reads ? '--review-with' : '--with'} <worker>` : r.end ? 'The workflow is at its end.' : `${r.stop.replace(/[.?!]$/, '')}${/[?!]$/.test(r.stop) ? r.stop.at(-1) : '.'}\n${ask ? `Answer: ${on} --answer "..."` : `Go on after it: ${on} --next <step>`}`;
       return console.log(lines(`${r.run.steps.findLast((s) => s.handover)?.handover ?? ''}\n\n${how}\nThe work is in ${task.work}, ${branch ? `on the branch ${branch}` : 'on no branch'}${loose ? ', and not all of it is committed' : ''}. Nothing was pushed, merged or put live by OpenFactory.`));
     }
-    const task = before ?? start('.', argv[0], { workers: [worker.name, worker.name] });
+    if (!before) does = assign([{ id: 'builder' }, { id: 'reviewer', reads: true }], { names: await signedIn(names, who !== undefined || chosen.builder), who, chosen });
+    const worker = workerFor(role, role === 'reviewer');
+    task ??= start('.', argv[0], { does });
     if (role === 'reviewer' && !task.steps.length) return fail('Nothing was built in this task yet');
     if (task.left) console.error('Your changes that are not committed are not part of this task.');
     console.error(`${worker.name} starts as ${role}. Task: ${task.id}\nFolder: ${task.work}`);
@@ -286,24 +355,28 @@ async function main(argv) {
   if (argv.includes('--version')) return console.log(pkg.version);
   const ci = argv.indexOf('--compare');
   const from = ci >= 0 ? argv[ci + 1] : null;
-  const unknown = argv.find((a) => a.startsWith('-') && !['--json', '--compare', '--only-broken', '--html', '--plan', '--facts', '--branch'].includes(a));
+  const unknown = argv.find((a) => a.startsWith('-') && !['--json', '--compare', '--only-broken', '--html', '--plan', '--facts', '--branch', '--from'].includes(a));
   if (unknown) return fail(`Unknown option ${unknown}`);
   if (ci >= 0 && !from) return fail('--compare needs a file');
   const fi = argv.indexOf('--facts');
   const bi = argv.indexOf('--branch');
   if (bi >= 0 && !argv[bi + 1]) return fail('--branch needs a name');
-  const words = argv.filter((a, i) => (bi < 0 || i !== bi + 1) && !a.startsWith('-') && (ci < 0 || i !== ci + 1) && (fi < 0 || i !== fi + 1));
-  const command = ['audit', 'check', 'guide', 'report', 'watch', 'pace', 'goals', 'add', ...Object.keys(JOBS)].includes(words[0]) ? words.shift() : 'audit';
+  const ti = argv.indexOf('--from');
+  if (ti >= 0 && (!argv[ti + 1] || argv[ti + 1].startsWith('-'))) return fail('--from needs the name of a saved team, or the folder of a project');
+  const words = argv.filter((a, i) => (ti < 0 || i !== ti + 1) && (bi < 0 || i !== bi + 1) && !a.startsWith('-') && (ci < 0 || i !== ci + 1) && (fi < 0 || i !== fi + 1));
+  const command = ['audit', 'check', 'guide', 'report', 'watch', 'pace', 'goals', 'add', 'save', ...Object.keys(JOBS)].includes(words[0]) ? words.shift() : 'audit';
 
   if (command === 'guide') {
     const file = GUIDES[words[0] ?? 'setup'];
     return file ? console.log(fs.readFileSync(path.join(ROOT, file), 'utf8')) : fail(`No guide called ${words[0]}`);
   }
-  const extra = command === 'add' ? words.shift() ?? '' : null;
+  const extra = ['add', 'save'].includes(command) ? words.shift() ?? '' : null;
+  if (ti >= 0 && !['new', 'setup'].includes(command)) return fail('--from goes with setup and new');
   const dir = words[0] ?? '.';
   if (words.length > 1) return fail(`One folder at a time: ${words.join(' ')}`);
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return fail(`Not a folder: ${dir}`);
 
+  if (command === 'save') return argv.some((a) => a.startsWith('-')) ? fail('save takes a name and a folder, and no options') : saveTeam(extra, dir);
   if (command === 'add') return addDepartment(extra, dir, argv.includes('--plan'));
   if (command === 'pace') {
     const { pace: p, departments } = clean(paces(dir, { branch: bi < 0 ? undefined : argv[bi + 1] }));
@@ -349,7 +422,9 @@ async function main(argv) {
     if (job !== command && !asJson) console.log(job === 'new' ? 'There is no program here yet, so this starts a new project.' : `This folder isn't empty, so this is "${COMMAND} ${job}".`);
     if (command !== 'fix') {
       if (tooWide(dir)) return fail('This is your home folder or the whole disk. Go to the folder of one project first.');
-      build(r, dir, job, argv.includes('--plan'), asJson);
+      let team;
+      try { team = ti < 0 ? null : teamFrom(argv[ti + 1]); } catch (e) { return say(e.message); }
+      if (build(r, dir, job, argv.includes('--plan'), asJson, team) === false) return undefined;
       if (argv.includes('--plan') || asJson) return undefined;
     }
     if (atTerminal()) return handOver(job, dir);

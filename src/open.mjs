@@ -7,14 +7,17 @@ import { spawn } from 'node:child_process';
 import { modelsOf, takeOff, accounts, askAccount, chatsOf, endAsking, kinds, newAccount, openWith, workOf } from './accounts.mjs';
 import { AGENTS } from './agents.mjs';
 import { segments, setDepth } from './draw.mjs';
+import { changesOf, stageOf } from './change.mjs';
 import { git, program } from './read.mjs';
 import { projectFolder } from './base.mjs';
 import { ask, cleanEnv, endAll, NOTHING, statusOf, withTasks, copyOf, isIn } from './factories.mjs';
 import { finds, spot } from './find.mjs';
+import { answerOf } from './events.mjs';
 import { flowsOf } from './flow.mjs';
-import { fill, formOf, newAccountForm, newFactory, newChat, newTask } from './form.mjs';
+import { fill, formOf, newAccountForm, newFactory, newChat, newRole, newTask } from './form.mjs';
 import { clean } from './keys.mjs';
-import { own, apart, home, list, load, newLog, stopRun, workers } from './run.mjs';
+import { choose, chosenFor } from './roles.mjs';
+import { own, apart, home, list, load, newLog, stopRun, tail, workers } from './run.mjs';
 import { OURS, removeChat, canChat, chatOf, chats, newChatIn, send } from './chats.mjs';
 import { roomOf, talkingTo, hasSide, stops, arrange, choices, frame, inside, opening, page, readToEnd, roomIn, settle, TABS, topOf, welcome } from './screen.mjs';
 import { found, wantsOf } from './talk.mjs';
@@ -44,6 +47,11 @@ export function press({ sure, ...state }, key, { high = 20, long = Infinity, top
   if (act?.twice && !sure) return { ...state, sure: true };
   if (act?.stop) return sure ? { ...state, stop: act.stop } : { ...state, sure: true };
   if (act) return { ...state, act };
+  // The step that is the person's: Enter says yes to it, or has their own agent do it, once they have read what that agent is told.
+  if (key === 'return' && state.open && here.approve && state.sent?.id !== here.id) {
+    if (here.own) return { ...state, act: here.acts.find((a) => a.key === 'g') };
+    return ready ? { ...state, start: { helper: 0, task: here.task } } : { ...state, paged: true, from: Math.max(0, Math.min(top + high, long - high)) }; // one screen on, so nothing is passed over
+  }
   // Nobody hands on words they have not seen, so before the end of them the key does nothing.
   if (state.open && here.task && state.sent?.id !== here.id && /^[1-9]$/.test(key)) return !ready ? state : { ...state, start: { helper: Number(key) - 1, task: here.task } };
   // In the sidebar the page follows, so a person sees where they are going before they go in.
@@ -95,17 +103,19 @@ export const helpersIn = (folder) => { try { return AGENTS.filter((a) => TALKS.i
 /** What a person typed as a folder, as its whole path. */
 export const folderFrom = (typed, base) => path.resolve(base, typed === '~' || /^~[\\/]/.test(typed) ? path.join(os.homedir(), typed.slice(1)) : typed);
 
-const stageOf = (run) => `${run.steps.length} ${!!run.steps.at(-1)?.running}`; // a step that ends has changed more than when it began
-/** What a task changed so far, against where it began. A new file that Git does not know yet has no count. */
-export function changesOf(run) {
-  let r = { status: 1 };
-  let fresh = [];
-  try {
-    r = git(run.work, ['diff', '--no-ext-diff', '--no-textconv', '--numstat', run.base, '--'], { timeout: 5000 });
-    fresh = r.status === 0 ? git(run.work, ['ls-files', '--others', '--exclude-standard'], { timeout: 5000 }).stdout.split('\n').filter(Boolean) : [];
-  } catch { /* its folder is gone, for one that was merged and cleaned up */ }
-  const files = r.status !== 0 ? [] : clean([...r.stdout.split('\n').filter(Boolean).map((l) => { const [plus, minus, ...file] = l.split('\t'); return { file: file.join(' '), plus: Number(plus) || 0, minus: Number(minus) || 0 }; }), ...fresh.map((file) => ({ file, plus: null, minus: 0 }))]);
-  return { id: `task:${run.id}`, as: stageOf(run), files, plus: files.reduce((n, f) => n + f.plus, 0), minus: files.reduce((n, f) => n + f.minus, 0) };
+/** What the agent of a running step has done so far, the newest of it. Null for one that reports only at its end. */
+export function liveOf(run) {
+  const s = run.steps.at(-1);
+  if (!s?.running || !s.speaks) return null;
+  const file = path.join(run.at, `${s.n}.out`);
+  // Its newest lines. One line alone can be longer than that, and then more is read.
+  for (const most of [400_000, 4_000_000, 32_000_000]) {
+    let text = '';
+    try { text = tail(file, most); } catch { /* it has just begun */ }
+    const { items } = answerOf(s.speaks, text, run.work);
+    if (items.length || Buffer.byteLength(text) < most || most > 30_000_000) return { id: `task:${run.id}`, items: items.slice(-20), some: text.length > 0 };
+  }
+  return null;
 }
 
 const version = () => JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -116,6 +126,8 @@ const EVERY_MS = 60_000;
 const ACCOUNTS_MS = 300_000;
 const TASKS_MS = 2000; // the tasks are small files, so they are read far more often
 const HELD_MS = 130; // a key that is held down repeats faster than this
+const STANDS_MS = 700; // so long the end of a page has to stand there before Enter starts anything: longer than a held key waits to repeat
+const WORK_MS = 3000; // what a task changed is read again this often while its page is open
 const HAND_MS = 12; // two keys closer together than this were pasted
 const TICK_MS = 110;
 const LIGHT_MS = 3600; // the light goes over the name, then the maker's
@@ -139,8 +151,20 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
     const opens = () => { const t = Date.now() - began; return t < LIGHT_MS || (t < LONGEST_MS && state.factories.some((f) => !state.status[f.folder])); };
     const now = () => (bare() ? welcome({ folder, wide, tick: state.tick }, dims()) : opens() && !state.form && !state.find ? opening(state, Math.min(1, (Date.now() - began) / LIGHT_MS), dims()) : frame({ ...look(), now: Date.now() }, dims()));
     // Only the lines that changed are written, so nothing flickers and a quiet screen costs nothing.
+    let onPage = null; // the line that is open, and since when its end stands on the screen
+    let endAt = 0;
+    let asked0;
+    let startOf; // a start that waits a moment, in case the key is only held down
+    let work = { at: 0, every: WORK_MS };
     const draw = () => {
       if (away) return;
+      // What was read of one page never stands on the next.
+      // Another question on the same page is a new one, so its end has to stand there anew.
+      const asks = `${state.open?.id} ${!!state.open?.approve} ${state.open?.steps?.length}`;
+      if (asks !== asked0) { asked0 = asks; endAt = 0; }
+      if ((state.open?.id ?? null) !== onPage) { onPage = state.open?.id ?? null; endAt = 0; tasksAt = 0; state = { ...state, diff: undefined, changed: undefined, live: null }; }
+      const ended = state.open && !state.form && !state.find && readToEnd(state, page({ ...look(), now: Date.now() }, dims().width, dims().height), dims());
+      endAt = ended ? endAt || Date.now() : 0;
       const lines = now();
       const talkOf = state.view === 'chat' && state.chats?.find((c) => c.id === state.chat);
       const box = talkOf && wantsOf(talkOf).length ? `${talkOf.id} ${talkOf.turns.length}` : null;
@@ -155,8 +179,32 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
       // Its page goes with it when it leaves the list.
       state = settle(arrange({ ...state, factories: list, at, ...(state.at && !at ? { line: 0, from: 0, open: null } : {}) }));
     };
-    const again = () => { if (away) return; last = []; stdout.write('\x1b[2J'); draw(); };
+    const again = () => { if (away) return; endAt = 0; last = []; stdout.write('\x1b[2J'); draw(); };
     let tasksAt = 0;
+    // The files as they are now, whoever changed them. What a person had read before that counts for nothing.
+    const readWork = (x) => {
+      const began0 = Date.now();
+      const fresh = changesOf(x);
+      work = { at: Date.now(), every: Math.max(WORK_MS, (Date.now() - began0) * 10) };
+      const was = state.changed;
+      const moved = !!was && was.stamp !== fresh.stamp;
+      const stage = !!was && was.as !== fresh.as;
+      state = { ...state, changed: { ...fresh, moved: !stage && (moved || !!was?.moved) }, ...(stage ? { diff: undefined } : {}), ...(state.open.approve && (!was || moved || stage) ? { from: 0, paged: false } : {}) };
+      if (!was || moved || stage) endAt = 0;
+      return !was || moved || stage;
+    };
+    // Enter and the numbers start an agent only as a press of their own, and for the work as it stands on the screen.
+    const startSoon = (start, enter) => {
+      if (heldNow || (enter && Date.now() - endAt < STANDS_MS)) return draw();
+      const { id } = state.open;
+      startOf = setTimeout(safe(() => {
+        startOf = undefined;
+        if (left || away || state.form || state.open?.id !== id) return;
+        if (state.open.steps && readWork(load(id.slice(5)))) return draw();
+        hand(start);
+      }), HELD_MS);
+      return draw();
+    };
     let soon = 0; // until then a task was just started or answered, so it is looked for at once
     // What the tasks say now, without a word from anything slower.
     const readTasks = () => {
@@ -179,7 +227,8 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
       if (state.sent?.id?.startsWith('task:')) { const x = tasks.find((y) => `task:${y.id}` === state.sent.id); if (!x || x.steps.length > state.sent.steps) state = { ...state, sent: undefined }; }
       state = settle(state);
       const x = state.open?.steps && tasks.find((y) => `task:${y.id}` === state.open.id);
-      if (x && (state.changed?.id !== state.open.id || state.changed.as !== stageOf(x))) state = { ...state, changed: changesOf(x) };
+      if (x && (!state.changed || state.changed.as !== stageOf(x) || t - work.at > work.every)) readWork(x);
+      state = { ...state, live: x ? liveOf(x) : null };
     };
     // Chats are files too. The open one is looked at often while it answers, so its words appear as they are written.
     let chatsAt = 0;
@@ -316,11 +365,12 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
       const room = roomIn(state.accounts);
       if (of.kind === 'chat') { const all = state.accounts ?? accounts(); return newChat({ names: all.map((a) => a.name), room, chats: chatsOf(all), account: of.account, words: of.words, ours: of.ours, folder: at?.folder ?? folderHere ?? home() }); }
       if (of.kind === 'factory') return newFactory(folderHere && !wide ? folderHere : `~${path.sep}`);
-      if (of.kind !== 'new') { const t = state.status[at.folder]?.tasks?.find((x) => x.id === of.task); return t ? formOf(of, t, names(at), room) : undefined; }
+      if (!['new', 'role'].includes(of.kind)) { const t = state.status[at.folder]?.tasks?.find((x) => x.id === of.task); return t ? formOf(of, t, names(at), room) : undefined; }
+      if (of.kind === 'role') return newRole({ ...of, names: names(at), now: state.status[at.folder]?.ai?.[of.role], room });
       let flows = [];
       let why = '';
       try { flows = flowsOf(copyOf(at.folder)); } catch (e) { why = clean(e.message).replace(/\.$/, ''); }
-      return newTask({ flows, why, names: names(at), room, loose: fs.existsSync(at.folder) && git(at.folder, ['status', '--porcelain']).stdout.trim() !== '' });
+      return newTask({ flows, why, team: flows[0]?.team, names: names(at), room, ai: chosenFor(at.folder), loose: fs.existsSync(at.folder) && git(at.folder, ['status', '--porcelain']).stdout.trim() !== '' });
     };
     const setUp = (at) => {
       const job = state.status[at.folder]?.setup?.start === 'empty' ? 'new' : 'setup';
@@ -373,13 +423,14 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
     const lend = ({ name, file, args, folder: cwd, env: more = {}, after }) => {
       give();
       let done = false;
-      const over = (note) => { if (done || left) return; done = true; away = null; state = { ...state, note, ...(note ? { from: 0, paged: false } : {}) }; back(); again(); read(); after?.(); };
+      const over = (note) => { if (done || left) return; done = true; away = null; tasksAt = 0; state = { ...state, changed: undefined, diff: undefined, note, ...(note ? { from: 0, paged: false } : {}) }; back(); again(); read(); after?.(); };
       const failed = (e) => over(`${name} could not start here: ${e.code === 'ENOENT' && !fs.existsSync(cwd) ? 'the folder is gone' : e.message}`);
       try { away = spawn(file, args, { cwd, stdio: 'inherit', env: { ...apart(cleanEnv(fs.realpathSync.native(cwd), { own: true })), ...more } }); } catch (e) { return failed(e); }
       away.on('error', safe(failed)).on('exit', safe((status, signal) => over(signal ? `${name} was stopped (${signal})` : status ? `${name} ended with an error (${status})` : undefined)));
       return undefined;
     };
     let lastKey = 0;
+    let heldNow = false; // this key is the one before it, still held down
     let pasting = false;
     let prior; // the key before this one
     let sureOf; // a yes that waits a moment, in case the key is only held down
@@ -390,6 +441,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
       if (/^paste-(start|end)$/.test(k ?? '')) { pasting = k === 'paste-start'; return; }
       if (pasting && Date.now() - lastKey > 1000) pasting = false; // its end got lost on the way
       const quick = pasting || Date.now() - lastKey < HAND_MS;
+      clearTimeout(startOf); startOf = undefined;
       if (state.sure && k !== 'escape' && k !== 'ctrl-c') {
         const held = quick || sureOf || Date.now() - lastKey < HELD_MS || Date.now() - asked < 300;
         clearTimeout(sureOf); sureOf = undefined; lastKey = Date.now();
@@ -402,6 +454,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
     const deal = (char, key, k, quick) => {
       const was = state;
       const twice = quick && prior === 'return' && k === 'enter'; // the two halves of one line break from Windows
+      heldNow = prior === k && Date.now() - lastKey < HELD_MS;
       prior = k;
       if (twice) return;
       // Counted from when this one is dealt with: a pasted text comes at once, and drawing a long one takes a while.
@@ -418,6 +471,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
       if (state.form && k !== 'ctrl-c') {
         const was = state.form;
         const { args, ...form } = fill(state.form, key?.ctrl || key?.meta ? '' : char, k, { quick }) ?? {};
+        if (args && heldNow) return draw(); // a held key sends nothing
         state = { ...state, paged: false, from: 0, form: args || !form.kind ? undefined : form };
         if (args && form.kind === 'chat') {
           const [name, model, words, at] = args;
@@ -444,6 +498,13 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
         }
         if (args) {
           const at = state.factories[state.at - 1];
+          // A yes is for the files the person saw. When they changed meanwhile it says so, and the next Enter is for the files as they are.
+          if (was.stamp && form.task && state.open?.id === `task:${form.task}`) {
+            readWork(load(form.task));
+            const { stamp } = state.changed;
+            if (stamp !== was.stamp) { state = { ...state, form: { ...was, stamp } }; return wrong('Files changed since you opened this, so nothing was sent. Esc goes back to look, Enter sends it as it is now'); }
+          }
+          if (form.kind === 'role') { try { choose(at.folder, ...args); } catch (e) { return wrong(clean(e.message)); } state = settle({ ...state, status: { ...state.status, [at.folder]: { ...state.status[at.folder], ai: chosenFor(at.folder) } } }); return draw(); }
           state = { ...state, note: undefined, ...(form.kind === 'new' ? { open: null, tab: TABS.indexOf('Work'), expect: { folder: at.folder, known: list().map((t) => t.id) } } : { sent: { id: `task:${form.task}`, steps: load(form.task).steps.length, says: 'It goes on …' } }) };
           begin(args, at);
         }
@@ -477,17 +538,19 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
         // Any key goes past the opening.
         if (!bare() && opens()) { began = 0; return draw(); }
       }
+      if (heldNow && k === 'return' && state.open?.approve) return draw();
       const view = state;
       const { width, height } = dims();
       const high = inside(height);
       const all = page({ ...look(), now: Date.now() }, width, height);
       const { again: fresh, hide: gone, remove: away, start, to, act, stop: halt, add: more, ...next } = press({ ...state, canAdd: look().canAdd }, k ?? key?.sequence, { high, long: all.length, top: topOf(state, all, high), wide: hasSide(width), ready: readToEnd(state, all, { width, height }), lines: choices(state) });
       state = settle({ ...next, on: to ?? (next.at === state.at && next.tab === state.tab && next.line === state.line ? state.on : undefined), note: next.open === state.open ? next.note : undefined, turned: calm ? undefined : next.at !== state.at || next.tab !== state.tab ? state.tick : state.turned }, true);
-      if (start) return hand(start);
+      if (start) return startSoon(start, k === 'return');
       const at = state.factories[state.at - 1];
       if (halt) stopTask(halt);
-      if (act?.form) try { state = { ...state, form: formFor(act.form, at), from: 0, paged: false }; } catch (e) { return wrong(clean(e.message)); }
+      if (act?.form) try { state = { ...state, form: { ...formFor(act.form, at), ...(state.open?.approve && state.changed ? { stamp: state.changed.stamp } : {}) }, from: 0, paged: false }; } catch (e) { return wrong(clean(e.message)); }
       if (act?.setup) setUp(at);
+      if (act?.diff) state = { ...state, from: 0, paged: true, diff: state.diff ? undefined : true };
       if (act?.takeOff) { const a = state.accounts.find((x) => x.name === act.takeOff); takeOff(a).then(safe(() => { if (!left) { asking = false; state = settle({ ...state, open: null, line: 0, from: 0 }); readAccounts(); draw(); } }), safe((e) => { if (!left) wrong(clean(e.message)); })); }
       if (act?.signIn) {
         try { return lend({ ...openWith(state.accounts.find((x) => x.name === act.signIn), { signIn: true }), folder: home(), after: () => { asking = false; readAccounts(); } }); } catch (e) { return wrong(clean(e.message)); }
