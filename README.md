@@ -8,6 +8,8 @@
 
 <p align="center"><b>The open standard for AI factories.</b><br>Connect the AI plans you already pay for, set up a factory, and run it all from one screen.</p>
 
+<p align="center"><b><a href="https://openfactory.agently.dev">Website, with a live demo</a></b> · <a href="#start-here">Start here</a> · <a href="#one-screen-for-all-of-it">The screen</a></p>
+
 <p align="center">
   <a href="https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml"><img src="https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
   <a href="https://github.com/AgentlyLabs/openfactory/tags"><img src="https://img.shields.io/github/v/tag/AgentlyLabs/openfactory?label=version" alt="version"></a>
@@ -51,11 +53,11 @@ You decide the risky things: money, access, deleting, production. A project that
 ## One screen for all of it
 
 ```bash
-npm install -g github:AgentlyLabs/openfactory   # once
-openfactory                                       # from then on, in any project
+npm install -g @agentlylabs/openfactory   # once
+openfactory                               # from then on, in any project
 ```
 
-Without installing: `npx github:AgentlyLabs/openfactory`. The first time, Enter adds the project you are in.
+Without installing: `npx @agentlylabs/openfactory`. The first time, Enter adds the project you are in.
 
 **Only want your AI plans in one place?** `openfactory accounts` shows how much of each is used, by the hour and by the week, and opens a chat with any of
 them. No project and no factory needed.
