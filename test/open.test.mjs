@@ -6,10 +6,10 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ask, endAll, factories as listed, fromTasks, hide, remember, statusOf, withLive } from '../src/factories.mjs';
 import { agents, projectOf, running } from '../src/live.mjs';
-import { bars, plain, setDepth, size } from '../src/draw.mjs';
+import { bars, chart, plain, ruler, setDepth, size } from '../src/draw.mjs';
 import { depthOf, press } from '../src/open.mjs';
 import { pace, paceOfList, paces, verdict } from '../src/pace.mjs';
-import { arrange, frame, opening, TABS, welcome } from '../src/screen.mjs';
+import { arrange, choices, frame, inside, opening, page, readToEnd, settle, TABS, topOf, welcome } from '../src/screen.mjs';
 import { watch } from '../src/watch.mjs';
 import { CLI, complete, project } from './helpers.mjs';
 
@@ -25,24 +25,139 @@ const homeFor = (list) => {
 };
 const cli = (home, ...args) => spawnSync(process.execPath, [CLI, 'open', ...args], { encoding: 'utf8', env: { ...process.env, OPENFACTORY_HOME: home, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: '' } });
 
-test('the keys switch the factory and the page, and go round at the end', () => {
-  const s = { factories, at: 1, tab: 0, from: 7, status: {} };
-  assert.deepEqual([press(s, 'down').at, press(s, 'up').at, press(press(press(s, 'down'), 'down'), 'down').at], [2, 0, 1]);
-  assert.deepEqual([press(s, 'right').tab, press(s, 'left').tab], [1, TABS.length - 1]);
-  assert.equal(press(s, 'down').from, 0);
-  assert.equal(press({ ...s, from: 0 }, 'space', 10, 15).from, 5);
-  assert.equal(press({ ...s, from: 0 }, 'space', 10, 4).from, 0);
-  assert.ok(press(s, 'q').quit && press(s, 'ctrl-c').quit && press(s, 'r').again);
-  assert.deepEqual(press(s, 'z'), s);
+test('the keys choose a line, open it and lead back, and pages go round at the end', () => {
+  const lines = [{ id: 'a', task: 'do a' }, { id: 'b' }, { id: 'c', to: { tab: 'Numbers', id: 'number:x' } }];
+  const s = { factories, at: 1, tab: 0, from: 0, line: 0, open: null, status: {} };
+  const keys = (from, ...k) => k.reduce((x, key) => press(x, key, { high: 10, long: 15, lines }), from);
+  assert.deepEqual([keys(s, 'down').line, keys(s, 'up').line, keys(s, 'down', 'down', 'down').line], [1, 0, 2]);
+  assert.deepEqual([keys(s, 'right').tab, keys(s, 'left').tab, keys(s, 'down', 'right').line], [1, TABS.length - 1, 0]);
+  assert.equal(keys(s, 'space').from, 5);
+  assert.equal(press(s, 'space', { high: 10, long: 4 }).from, 0);
+  assert.equal(keys(s, 'space', 'down').from, 0);
+  // A page without such lines moves instead.
+  assert.equal(press(s, 'down', { high: 10, long: 15 }).from, 1);
+  assert.equal(keys(s, 'down', 'return').open, lines[1]);
+  assert.equal(keys(s, 'down', 'return', 'escape').line, 1);
+  assert.equal(keys(s, 'down', 'return', 'escape').open, null);
+  const there = keys(s, 'down', 'down', 'return', 'return');
+  assert.deepEqual([there.tab, there.to, there.open], [TABS.indexOf('Numbers'), 'number:x', null]);
+  // A task starts only from an open line that has one, and it is the one that was opened.
+  assert.deepEqual(keys(s, 'return', '1').start, { helper: 0, task: 'do a' });
+  assert.deepEqual(press(keys(s, 'return'), '2', { lines: [] }).start, { helper: 1, task: 'do a' });
+  assert.equal(keys(s, '1').start, undefined);
+  assert.equal(keys(s, 'down', 'return', '1').start, undefined);
+  assert.ok(keys(s, 'q').quit && keys(s, 'ctrl-c').quit && keys(s, 'r').again);
+  assert.deepEqual(keys(s, 'z'), s);
   // Hiding takes the key twice, and any other key in between takes it back.
-  assert.equal(press(s, 'x').hide, undefined);
-  assert.equal(press(press(s, 'x'), 'x').hide, factories[0]);
-  assert.equal(press(press(press(s, 'x'), 'z'), 'x').hide, undefined);
-  assert.deepEqual(press({ ...s, at: 0 }, 'x'), { ...s, at: 0 });
-  // On the page of all factories there are no pages to turn, and Enter opens the first.
-  const all = { ...s, at: 0 };
-  assert.deepEqual(press(all, 'right'), all);
-  assert.equal(press(all, 'return').at, 1);
+  assert.equal(keys(s, 'x').hide, undefined);
+  assert.equal(keys(s, 'x', 'x').hide, factories[0]);
+  assert.equal(keys(s, 'x', 'z', 'x').hide, undefined);
+  assert.equal(keys(s, 'return', 'x', 'x').hide, undefined);
+  // From the page of all factories Enter goes in, and Esc leads back to the same one, then out.
+  const all = keys(s, 'escape');
+  assert.deepEqual([all.at, all.line], [0, 0]);
+  assert.deepEqual(keys(all, 'x'), all);
+  assert.deepEqual(keys(all, 'right'), all);
+  assert.equal(keys(all, 'down', 'return').at, 2);
+  assert.equal(keys(all, 'down', 'return', 'escape').line, 1);
+  assert.ok(keys(all, 'escape').quit);
+});
+
+test('an open line says what it is, why it matters and what to do, and shows the words before an agent gets them', () => {
+  const s = { ...fine, problems: [], rows: [{ station: 'build', id: 'instructions', title: 'The instructions are true', state: 'fail' }, { station: 'check', id: 'own', title: 'Our own rule', state: 'pass', evidence: [{ file: 'a.md' }] }],
+    findings: [{ row: 'instructions', level: 'problem', file: 'AGENTS.md', message: 'Says to run a command that is gone' }], needs: [{ who: 'lead', what: 'Which name?', why: 'Two are free', since: null }, { who: '', what: 'Only on the board', closed: true, since: null }],
+    working: [{ who: 'builder', what: 'fix the login', since: null }], numbers: [{ id: 'w', title: 'Wait', max: 5, unit: 'min', state: 'over', value: 9, why: 'agents stand still' }] };
+  const at = (tab, line, more = {}) => {
+    const state = { factories, now, at: 1, tab, line, status: { '/one': s }, ...more };
+    return screen({ ...state, open: choices(state)[line] }).map((l) => l.trim()).join('\n');
+  };
+  const helpers = [{ name: 'Claude Code', file: '/x' }];
+  assert.match(at(4, 0, { helpers }), /The instructions are true[^]*Why it matters[^]*Says to run a command that is gone[^]*In AGENTS\.md[^]*What your agent is told[^]*show\s+me\s+the\s+change[^]*\[1\] {2}Fix it with Claude Code/);
+  assert.match(at(4, 0), /Give these words to your agent/);
+  assert.doesNotMatch(at(4, 1, { helpers }), /What your agent is told/);
+  assert.match(at(3, 0, { helpers }), /9 min\. The limit is at most 5 min[^]*Change\s+nothing\s+before\s+I\s+say\s+yes[^]*Look into it with/);
+  assert.match(at(2, 0, { helpers }), /Which name\?[^]*lead[^]*Two are free[^]*Do\s+nothing\s+before\s+I\s+answer[^]*Talk it through with/);
+  assert.doesNotMatch(at(2, 1, { helpers }), /Talk it through/);
+  // Each reason on the Overview leads to the line it is about.
+  const over = choices({ factories, at: 1, tab: 0, status: { '/one': s } }).filter((x) => x.id.startsWith('why:'));
+  assert.deepEqual(over.map((x) => [x.to?.tab, x.to?.id]), [['Work', 'need:lead|Which name?'], ['Numbers', 'number:w'], ['Setup', 'row:instructions']]);
+  for (const x of over) assert.ok(choices({ factories, at: 1, tab: TABS.indexOf(x.to.tab), status: { '/one': s } }).some((l) => l.id === x.to.id), x.to.id);
+  // The chosen line is marked once, and stays in sight in a low window.
+  const many = { ...fine, needs: Array.from({ length: 40 }, (_, i) => ({ who: '', what: `question ${i}`, since: null })) };
+  const low = screen({ factories, now, at: 1, tab: 2, line: 35, status: { '/one': many } }, 110, 24);
+  assert.equal(low.filter((l) => l.includes('▸')).length, 1);
+  assert.match(low.join('\n'), /▸ ! question 35/);
+});
+
+test('a choice keeps to its line while the list changes, whatever the texts say', () => {
+  const asks = (...w) => ({ ...fine, needs: w.map((what) => ({ who: '', what, since: null })) });
+  const at = (s, more = {}) => ({ factories, at: 1, tab: 2, line: 0, from: 0, open: null, status: { '/one': s }, ...more });
+  const chosen = settle(at(asks('a', 'b', 'c'), { line: 2 }), true);
+  assert.equal(settle({ ...chosen, status: { '/one': asks('b', 'c') } }).line, 1);
+  assert.equal(settle({ ...chosen, status: { '/one': asks('b') } }).line, 0);
+  assert.equal(new Set(choices(at(asks('same', 'same'))).map((x) => x.id)).size, 2);
+  // A factory that runs comes first on the screen, whichever comes first in the list, and the choice stays with it at every refresh.
+  const status = { '/one': { ...fine, live: false }, '/two': { ...fine, live: true } };
+  let s = settle(arrange({ factories, at: 0, line: 0, status }), true);
+  const first = s.on;
+  for (let i = 0; i < 3; i += 1) { s = settle(arrange({ ...s, factories })); assert.equal(s.on, first); }
+  // One reading that failed doesn't move it, and before anybody chose, the list starts at its top.
+  const failed = settle({ ...chosen, status: { '/one': { ...fine, error: 'x' } } });
+  assert.equal(settle({ ...failed, status: { '/one': asks('new', 'a', 'b', 'c') } }).line, 3);
+  let fresh = settle(arrange({ factories, at: 0, line: 0, status: {} }));
+  fresh = settle(arrange({ ...fresh, status }));
+  assert.deepEqual([fresh.line, fresh.factories[0].folder], [0, '/two']);
+  assert.equal(settle({ ...at(fine), at: 0, open: { id: 'x' } }).open, null);
+  // The mark is the screen's own: the same sign in a text is only a sign.
+  const many = asks('A ▸ B', ...Array.from({ length: 30 }, (_, i) => `question ${i}`));
+  const low = screen({ now, ...at(many, { line: 25 }) }, 110, 24);
+  assert.match(low.join('\n'), /▸ ! question 24/);
+  assert.ok(!low.join('').includes('\u0001'));
+  // Paging goes on from what is in sight.
+  const state = at(many, { line: 25 });
+  const all = page({ ...state, now }, 110, 24);
+  const top = topOf(state, all, inside(24));
+  assert.ok(top > 0);
+  assert.ok(press(state, 'space', { high: 5, long: all.length, top }).from >= Math.min(top + 5, all.length - 5));
+});
+
+test('an agent gets only words that were on the screen, all of them', () => {
+  const dims = { width: 80, height: 24 };
+  const hidden = String.fromCodePoint(0xe0041, 0xe0042, 0x200b);
+  const ask = `${'長い質問'.repeat(30)} ${'x'.repeat(300)} ${'word '.repeat(200)}the end${hidden}`;
+  const s = { ...fine, needs: [{ who: '', what: ask, since: null }] };
+  const state = { factories, at: 1, tab: 2, line: 0, from: 0, status: { '/one': s }, helpers: [{ name: 'Claude Code', file: '/x' }], now };
+  const line = choices(state)[0];
+  assert.ok(!line.task.includes(hidden) && line.task.includes('the end'));
+  const open = { ...state, open: line };
+  const all = page(open, dims.width, dims.height);
+  const told = all.map(plain).join('').replace(/\s/g, '');
+  assert.ok(told.includes(line.task.replace(/\s/g, '')), 'every word is there');
+  for (const l of all) assert.ok(size(l) <= dims.width);
+  assert.equal(readToEnd(open, all, dims), false);
+  const opts = (st) => ({ high: inside(24), long: all.length, top: topOf(st, all, inside(24)), ready: readToEnd(st, all, dims), lines: [line] });
+  let st = press(open, '1', opts(open));
+  assert.deepEqual([st.start, st.from], [undefined, 0]);
+  for (let i = 0; i < 20 && !readToEnd(st, all, dims); i += 1) st = press(st, 'space', opts(st));
+  st = press(st, '1', opts(st));
+  assert.equal(st.start.task, line.task);
+  assert.equal(readToEnd({ ...open, from: 9999 }, all, { width: 50, height: 24 }), false);
+  assert.equal(readToEnd({ ...open, from: 9999, status: { '/one': { ...s, error: 'gone' } } }, all, dims), false);
+// However long the parts are, what the agent may do stands at the end, whole.
+  const long = 'y'.repeat(9000);
+  const big = { ...fine, needs: [{ who: long, what: long, why: long, since: null }], rows: [{ station: 'build', id: 'r', title: long, state: 'fail' }],
+    findings: Array.from({ length: 9 }, (_, n) => ({ row: 'r', level: 'problem', file: `${n}${long}`, message: `${n} ${long}` })), numbers: [{ id: 'n', title: long, max: 1, state: 'over', value: 2, why: long }] };
+  for (const [tab, end] of [[2, /Do nothing before I answer\.$/], [3, /Change nothing before I say yes\.$/], [4, /show me the change before you commit anything\. To check it again: .*$/]]) {
+    const { task } = choices({ ...state, tab, status: { '/one': big } })[0];
+    assert.match(task, end);
+    assert.ok(task.length < 5000, String(task.length));
+  }
+  // Signs a script or an emoji needs stay, hidden ones go.
+  const kept = 'می‌خواهم 👩‍💻 ❤️‍🔥';
+  const signs = choices({ ...state, status: { '/one': { ...fine, needs: [{ who: '', what: `${kept}\u034f\u180b\u2800\u200d\u200d x`, since: null }] } } })[0].task;
+  assert.ok(signs.includes(`"${kept} x"`), signs);
+  // When it did not work, that stands at the top.
+  assert.match(plain(page({ ...open, note: 'It ended' }, 80, 24).slice(0, 4).join('\n')), /It ended/);
 });
 
 test('the screen shows the chosen factory, and marks another one that needs a look', () => {
@@ -347,6 +462,23 @@ test('every page fits its window in colour, says first what could not be read, a
       assert.doesNotMatch(lines.join(''), /\ufffd|[\ud800-\udbff](?![\udc00-\udfff])/);
     }
     for (const height of [18, 20, 22, 26]) assert.match(plain(welcome({ folder: 'x' }, { width: 100, height }).join('\n')), /Enter[^]*q quit/, `the keys stay at ${height} lines`);
+  } finally { setDepth(0); }
+});
+
+test('a line shows where the limit is, a chart rises when its page opens, and dark tones stay grey in 256 colours', () => {
+  setDepth(24);
+  try {
+    const mark = (v, limit) => plain(ruler(v, limit, true, 40, 'bad')).indexOf('┃');
+    assert.ok(mark(2, 10) > mark(20, 10), 'far past the limit, its mark stands further left');
+    for (const v of [0, undefined, 5, 1e9]) assert.equal(size(ruler(v, 10, true, 40, 'good')), 40);
+    const rows = (grow) => chart([1, 8], 8, 4, { grow }).filter((l) => plain(l).trim()).length;
+    assert.ok(rows(0.2) < rows(1));
+    const s = { ...fine, pace: { branch: 'main', days: Array(14).fill(3), now: { shipped: 21, hours: 2, repairs: 0, undone: 0 }, before: { shipped: 21, hours: 2, repairs: 0, undone: 0 }, partial: false } };
+    const at = (o) => screen({ at: 1, tab: 1, status: { '/one': s }, ...o }).join('');
+    assert.notEqual(at({ turned: 4, tick: 4 }), at({ turned: 4, tick: 40 }));
+    setDepth(8);
+    assert.match(at({}), /\x1b\[48;5;23[2-9]m/);
+    assert.doesNotMatch(at({}), /\x1b\[48;5;1[67]m/);
   } finally { setDepth(0); }
 });
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.11.0
+
+- **New: every line on the screen opens.** Choose it with the arrows, press Enter, and it says what it is, why it matters and what to do. An open point of
+  the setup, a number past its limit or a question for you can go to your own agent with one key, and you see the words first.
+  [How](docs/good-to-know.md#open-a-line-and-hand-it-on)
+- **New look inside.** Large numbers, this week against the one before, a mark where each limit is, and a count on each tab that wants a look.
+- The arrows up and down now choose a line. `Esc` leads back, and to all factories.
+- Fixed: in terminals with 256 colours the dark ground turned blue.
+
 ## 1.10.1
 
 - The screen is calmer. The opening is the builder at the belt again, and inside there are only the facts: no characters, no boxes, and nothing said

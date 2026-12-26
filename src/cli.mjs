@@ -8,7 +8,7 @@ import { AGENTS, AGENTS_DIR } from './agents.mjs';
 import { ANSWERS_FILE, audit } from './audit.mjs';
 import { extras, keep, plan, planDepartment, put, tooWide } from './base.mjs';
 import { git, program, readInside } from './read.mjs';
-import { endAll, hide, remember, statusOf, withLive } from './factories.mjs';
+import { cleanEnv, endAll, hide, remember, statusOf, withLive } from './factories.mjs';
 import { history } from './history.mjs';
 import { clean } from './keys.mjs';
 import { show } from './open.mjs';
@@ -135,7 +135,7 @@ async function handOver(job, dir) {
   const answer = await rl.question(`Or open it here: ${found.map((a, i) => `${i + 1} ${a.name}`).join(', ')}. Number, or Enter to stop: `);
   rl.close();
   const agent = found[Number(answer) - 1];
-  if (agent) process.exitCode = spawnSync(agent.file, [ask], { stdio: 'inherit', cwd: dir }).status ?? 1;
+  if (agent) process.exitCode = spawnSync(agent.file, [ask], { stdio: 'inherit', cwd: dir, env: cleanEnv(fs.realpathSync.native(dir), { own: true }) }).status ?? 1;
 }
 
 // Reads two files, compares and says so. Both are the team's: the limits in the project, the numbers wherever its job wrote them.

@@ -86,11 +86,14 @@ function end(child) {
 /** Ends all that is still being read, for when the person leaves. */
 export function endAll() { for (const stopIt of [...running]) stopIt(); }
 
-// The PATH without the programs of a project: npx puts the project's node_modules/.bin first on it.
-function cleanEnv(folder) {
+// The PATH without the programs of a project: npx puts the project's node_modules/.bin first on it. An agent a person starts is their `own`, and
+// keeps what they put there themselves, like the project's Python.
+export function cleanEnv(folder, { own = false } = {}) {
+  const real = (d) => { try { return fs.realpathSync.native(d); } catch { return path.resolve(d); } };
+  const npm = (d) => /(^|[\\/])node_modules([\\/]|$)/.test(d);
   const env = { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' };
   const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH');
-  if (key) env[key] = env[key].split(path.delimiter).filter((d) => path.isAbsolute(d) && !/(^|[\\/])node_modules([\\/]|$)/.test(d) && !within(folder, path.resolve(d))).join(path.delimiter);
+  if (key) env[key] = env[key].split(path.delimiter).filter((d) => path.isAbsolute(d) && !npm(d) && !npm(real(d)) && (own || !(within(folder, path.resolve(d)) || within(folder, real(d))))).join(path.delimiter);
   return env;
 }
 
@@ -125,7 +128,7 @@ export const ask = (command, args, cwd, { ms = 60_000, says = (l) => l.at(-1) } 
   child.on('exit', (code) => { grace = setTimeout(() => { if (running.has(give)) { end(child); finish(code); } }, 1000); });
 });
 
-const items = (v) => (Array.isArray(v) ? v : []).filter((x) => text(x?.what)).map((x) => ({ who: text(x.who) ? x.who : '', what: x.what, since: Number.isFinite(Date.parse(x.since)) ? x.since : null }));
+const items = (v) => (Array.isArray(v) ? v : []).filter((x) => text(x?.what)).map((x) => ({ who: text(x.who) ? x.who : '', what: x.what, since: Number.isFinite(Date.parse(x.since)) ? x.since : null, ...(text(x.why) ? { why: x.why } : {}), ...(/^https:\/\/\S+$/.test(x.link ?? '') ? { link: x.link } : {}), ...(x.closed === true ? { closed: true } : {}) }));
 
 /** What the tasks of `openfactory run` say about one folder: who is at work, and what waits for a person. */
 export function fromTasks(tasks, folder) {

@@ -4,7 +4,10 @@ const RGB = { base: [23, 23, 28], raised: [35, 35, 43], line: [58, 58, 70], text
 // 0: none. 8: the 256 colours every terminal has. 24: all of them.
 let depth = 0;
 export const setDepth = (d) => { depth = d; };
-const code = ([r, g, b], ground) => (depth === 24 ? `\x1b[${ground};2;${r};${g};${b}m` : `\x1b[${ground};5;${r === g && g === b ? 232 + Math.min(23, Math.round(r / 11)) : 16 + 36 * Math.round(r / 51) + 6 * Math.round(g / 51) + Math.round(b / 51)}m`);
+// In 256 colours a dark tone has to stay grey, or the whole ground turns blue.
+const step = (v) => (v < 48 ? 0 : v < 115 ? 1 : Math.round((v - 35) / 40));
+const near = ([r, g, b]) => (Math.max(r, g, b) - Math.min(r, g, b) <= 18 ? 232 + Math.max(0, Math.min(23, Math.round(((r + g + b) / 3 - 8) / 10))) : 16 + 36 * step(r) + 6 * step(g) + step(b));
+const code = (c, ground) => (depth === 24 ? `\x1b[${ground};2;${c.join(';')}m` : `\x1b[${ground};5;${near(c)}m`);
 const rgb = (c) => (typeof c === 'string' ? RGB[c] : c);
 export const ink = (s, c) => (depth && s ? `${code(rgb(c), 38)}${s}\x1b[39m` : s);
 export const on = (s, c) => (depth ? `${code(rgb(c), 48)}${s}\x1b[49m` : s);
@@ -14,9 +17,9 @@ export const mix = (a, b, t) => rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] -
 
 const segments = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 // Wide signs, like Chinese and emoji, take two places in a terminal.
-const wide = (s) => (/\p{Extended_Pictographic}|[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]/u.test(s) ? 2 : 1);
+const wide = (s) => (/\p{Extended_Pictographic}|[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{1f1e6}-\u{1f1ff}\u{20000}-\u{3ffff}]/u.test(s) ? 2 : 1);
 const NARROW = /^[\x20-\x7e\u00a0-\u00a8\u00aa-\u00ad\u00af-\u02ff\u2010-\u2027\u2190-\u2193\u2500-\u25a9\u25cb-\u25cf\u2800-\u28ff\u2713\u2717]*$/;
-export const plain = (s) => s.replace(/\x1b\[[\d;]*m/g, '');
+export const plain = (s) => s.replace(/\x1b\[[\d;]*m|\u0001/g, '');
 export const size = (s) => { const p = plain(s); return NARROW.test(p) ? p.length : [...segments.segment(p)].reduce((n, { segment }) => n + wide(segment), 0); };
 /** Shortens plain words. A line with colours is cut only as a last resort, and loses them. */
 export function cut(s, most) {
@@ -35,36 +38,82 @@ export const ends = (a, b, width) => `${pad(cut(a, Math.max(0, width - size(b) -
 /** A whole line of the screen on its ground. */
 export const ground = (s, width) => { const l = size(s) > width ? cut(s, width) : s; return depth ? `${code(RGB.base, 48)}${code(RGB.text, 38)}${pad(l, width).replaceAll('\x1b[39m', code(RGB.text, 38)).replaceAll('\x1b[49m', code(RGB.base, 48))}\x1b[0m` : l; };
 
-/** A part of a page: its title, and the lines under it. The title is quiet, unless something there needs a look. */
-export function panel(title, lines, width, tone = 'line') {
-  return [...(title ? [bold(ink(cut(title, width), tone === 'line' ? 'dim' : tone))] : []), ...lines.map((l) => (size(l) > width ? cut(l, width) : l)), ''];
+// Stands before the line a person is on, and only a card reads it. Nothing from outside holds one: control signs never get this far.
+export const HERE = '\u0001';
+export const pick = (chosen, line) => (chosen ? HERE + line : line);
+const POINTER = '▸';
+/** A card: a lighter ground with air around it. Without colour it is its title and its lines. */
+export function card(title, lines, width, tone = 'dim') {
+  const inner = width - 4;
+  const all = [...(title ? [bold(ink(cut(title, inner), tone))] : []), ...lines];
+  if (!depth) return [...all.map((l) => (l[0] === HERE ? `${HERE}${cut(`${POINTER} ${l.slice(1)}`, width)}` : cut(l, width))), ''];
+  const row = (line) => {
+    const here = line[0] === HERE;
+    const l = here ? line.slice(1) : line;
+    const under = code(here ? RGB.line : RGB.raised, 48);
+    return `${here ? HERE : ''}${under}${here ? ink(POINTER, 'pink') : ' '} ${pad(size(l) > inner ? cut(l, inner) : l, inner).replaceAll('\x1b[49m', under)}  \x1b[49m`;
+  };
+  return [ink('▄'.repeat(width), 'raised'), ...all.map(row), ink('▀'.repeat(width), 'raised')];
 }
-const GAP = 4;
-/** Parts next to each other, as high as the highest. Each is made for its width. */
+const GAP = 2;
+/** Cards next to each other, as high as the highest. Each is made for its width. */
 export function beside(width, ...makes) {
   const each = Math.floor((width - GAP * (makes.length - 1)) / makes.length);
-  const done = makes.map((m) => panel(m.title, m.lines(each), each, m.tone));
-  return Array.from({ length: Math.max(...done.map((l) => l.length)) }, (_, row) => done.map((l, i) => (i === done.length - 1 ? l[row] ?? '' : pad(l[row] ?? '', each + GAP))).join(''));
+  const wide = makes.map((_, i) => (i === makes.length - 1 ? width - (each + GAP) * i : each));
+  const inner = makes.map((m, i) => m.lines(wide[i] - 4));
+  const high = Math.max(...inner.map((l) => l.length));
+  const done = makes.map((m, i) => card(m.title, [...inner[i], ...Array(high - inner[i].length).fill('')], wide[i], m.tone));
+  return done[0].map((_, row) => done.map((l, i) => (i === done.length - 1 ? l[row] : pad(l[row], wide[i] + GAP))).join(''));
+}
+/** Plain words over as many lines as they need, all of them. A word wider than a line goes on in the next. */
+export function whole(text, width) {
+  const out = [''];
+  for (const w of text.split(' ')) {
+    if (out.at(-1) && size(out.at(-1)) + 1 + size(w) <= width) { out[out.length - 1] += ` ${w}`; continue; }
+    if (out.at(-1)) out.push('');
+    for (const { segment } of segments.segment(w)) { if (size(out.at(-1)) + wide(segment) > width) out.push(''); out[out.length - 1] += segment; }
+  }
+  return out;
+}
+/** Plain words over as many lines as they need, and never more than `most`. */
+export function wrap(text, width, most = 2) {
+  const out = [''];
+  for (const w of text.split(' ')) {
+    const next = out.at(-1) ? `${out.at(-1)} ${w}` : w;
+    if (size(next) <= width || !out.at(-1)) out[out.length - 1] = next; else out.push(w);
+  }
+  return (out.length > most ? [...out.slice(0, most - 1), out.slice(most - 1).join(' ')] : out).map((l) => cut(l, width));
 }
 
 const EIGHTHS = ' ▁▂▃▄▅▆▇█';
-/** Columns that rise from the ground, brighter the higher they get. */
-export function chart(list, width, high) {
+/** How wide one column of a chart is. */
+export const column = (n, width) => Math.max(1, Math.min(8, Math.floor(width / n)));
+/** Columns that rise from the ground. The last `now` of them are bright, the ones before are quiet. */
+export function chart(list, width, high, { now = list.length, grow = 1 } = {}) {
   const most = Math.max(...list, 1);
-  const step = Math.max(1, Math.min(8, Math.floor(width / list.length)));
-  const gap = step > 2 ? 1 : 0;
-  return Array.from({ length: high }, (_, row) => list.map((v) => {
-    const full = v > 0 ? Math.max(1, Math.round((v / most) * high * 8)) : 0;
+  const across = column(list.length, width);
+  const gap = across > 2 ? 1 : 0;
+  return Array.from({ length: high }, (_, row) => list.map((v, i) => {
+    const full = v > 0 ? Math.max(1, Math.round((v / most) * high * 8 * grow)) : 0;
     const here = Math.max(0, Math.min(8, full - (high - 1 - row) * 8));
-    const sign = v === 0 && row === high - 1 ? ink('·'.repeat(step - gap), 'line') : ink(EIGHTHS[here].repeat(step - gap), mix('deep', 'pink', 1 - row / high));
+    const bright = i >= list.length - now;
+    const sign = v === 0 && row === high - 1 ? ink('·'.repeat(across - gap), 'line') : ink(EIGHTHS[here].repeat(across - gap), bright ? mix('deep', 'pink', 1 - row / (high * 2)) : mix('line', 'block', 1 - row / high));
     return sign + ' '.repeat(gap);
   }).join(''));
 }
 /** One sign for each value. Nothing at all is a dot, and a time nobody measured a gap, so neither looks like a small one. */
 export const bars = (list) => { const most = Math.max(...list, 0); return list.map((v) => (v === null ? ' ' : v > 0 ? EIGHTHS[Math.min(8, Math.ceil((v / most) * 8))] : '·')).join(''); };
-export function gauge(part, width, colour) {
-  const n = Math.max(part > 0 ? 1 : 0, Math.min(width, Math.round(part * width)));
-  return ink('━'.repeat(n), colour) + ink('─'.repeat(width - n), 'line');
+/** A line up to the value, with a mark where the limit is. What lies past a limit that may not be passed has its own colour. */
+export function ruler(value, limit, most, width, colour, grow = 1) {
+  const scale = Math.max(value ?? 0, limit) * 1.12 || 1;
+  const at = Math.min(width - 1, Math.round((limit / scale) * width));
+  const n = value > 0 ? Math.max(1, Math.round((value / scale) * width * grow)) : 0;
+  return Array.from({ length: width }, (_, i) => (i === at ? ink('┃', 'text') : i < n ? ink('━', most && colour === 'bad' && i < at ? 'warn' : colour) : ink('─', 'line'))).join('');
+}
+/** One block for each thing, in the colour of how it stands. */
+export function blocks(colours, width) {
+  const each = Math.max(1, Math.min(4, Math.floor(width / Math.max(1, colours.length)) - 1));
+  return cut(colours.map((c) => ink((c === 'line' ? '─' : '━').repeat(each), c)).join(' '), width);
 }
 export const pill = (words, colour) => (depth ? on(ink(bold(` ${words} `), 'base'), colour) : `[${words}]`);
 export const spinner = (tick) => ink('⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'[tick % 10], 'pink');
@@ -78,6 +127,19 @@ export function picture(rows, colours) {
     if (!depth) return up && down ? '█' : up ? '▀' : '▄';
     return up && down ? on(ink('▀', up), down) : up ? ink('▀', up) : ink('▄', down);
   }).join(''));
+}
+
+const DIGITS = { 0: '####.##.##.####', 1: '.#.##..#..#.###', 2: '###..#####..###', 3: '###..####..####', 4: '#.##.####..#..#', 5: '####..###..####', 6: '####..####.####', 7: '###..#..#..#..#', 8: '####.#####.####', 9: '####.####..####', '.': '....#', '%': '#.#..#.#.#..#.#', '–': '......###......' };
+/** A value in large digits, three lines high, with its unit in small. What has no digit, or no room, stays as it is. */
+export function large(value, width, colour = 'text') {
+  const [n, unit = ''] = value.split(' ');
+  const signs = [...n].map((c) => DIGITS[c]);
+  if (!depth) return [value];
+  if (signs.some((x) => !x)) return ['', bold(ink(value, colour)), ''];
+  const rows = Array.from({ length: 5 }, (_, y) => signs.map((x) => x.slice((y * x.length) / 5, ((y + 1) * x.length) / 5)).join('.'));
+  if (rows[0].length + unit.length + 1 > width) return ['', bold(ink(value, colour)), ''];
+  const drawn = picture(['.'.repeat(rows[0].length), ...rows], { '#': RGB[colour] });
+  return drawn.map((l, i) => (i === 2 && unit ? `${l} ${dim(unit)}` : l));
 }
 
 const LETTERS = {

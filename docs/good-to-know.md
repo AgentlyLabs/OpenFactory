@@ -94,6 +94,15 @@ Git. A line that can't be read is said, never skipped in silence.
 A file for each feature that takes days says when it was last tried, what changed in the plan and what is held back, and the screen shows what is
 off. [How](goals.md)
 
+## Open a line and hand it on
+
+On the screen, `↑` and `↓` choose a line and `Enter` opens it: what it is, why it matters, and what you can do. `Esc` leads back.
+
+- **An open point of the setup** has "Fix it", **a number past its limit** "Look into it", and **something that waits for you** "Talk it through".
+- You see the words first. At their end, press the number beside it, and your own agent opens in the same terminal with exactly those. It works by its usual rules, so it asks
+  you what it always asks. When you leave it, you are back on the page.
+- Claude Code and Codex start this way when they are on your computer. With another agent, give it the words yourself.
+
 ## Your own numbers and agents on the screen
 
 **Live factories find their own way onto the screen.** When Claude Code is open in a Git project on this computer, the project joins the list, with
@@ -125,9 +134,10 @@ What it prints, each part optional:
 {
   "facts": [{ "id": "check-time", "value": 8, "at": "2026-12-25T12:00:00Z", "trend": [12, 9, 8], "over": "3 days" }],
   "working": [{ "who": "builder", "what": "add search", "since": "2026-12-25T11:48:00Z" }],
-  "needs": [{ "who": "lead", "what": "Which name?", "since": "2026-12-25T11:30:00Z" }]
+  "needs": [{ "who": "lead", "what": "Which name?", "why": "Two are free", "link": "https://example.com/42", "since": "2026-12-25T11:30:00Z" }]
 }
 ```
 
-The limits for `facts` are the ones under `watch`, above. A fact with `"enough": false` rests on too few cases: it is shown, and never counts
+`why` and `link` stand there when the line is opened. `"closed": true` says that only you can read the question where it was asked, so no agent is
+offered. The limits for `facts` are the ones under `watch`, above. A fact with `"enough": false` rests on too few cases: it is shown, and never counts
 as fine. Agents under `working` take the place of the ones the screen finds, so nobody is counted twice.

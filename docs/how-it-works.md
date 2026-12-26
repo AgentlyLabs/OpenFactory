@@ -63,7 +63,7 @@ You run this because of a link, on a project you care about. What holds each pro
 
 | Promise | How | Test |
 |---|---|---|
-| Runs none of your code | Apart from `run`, and a status command you wrote down in your home folder for `open`, it starts one program, `git` (and for `open` also `ps`, to see which agents are alive), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
+| Runs none of your code | Apart from `run`, an agent you start from the screen, and a status command you wrote down in your home folder for `open`, it starts one program, `git` (and for `open` also `ps`, to see which agents are alive), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
 | Sends nothing | There is no network code in the source | `the package runs nothing on install and depends on nothing` |
 | The audit writes nothing | Only `new` and `setup` make files in a project. `run` and `open` keep their notes in your home folder, and `run` its work in a worktree there. No code renames or deletes | `the package runs nothing on install and depends on nothing` |
 | A setup changes no file of yours | It opens each file as a new one, which fails when one is there, and follows no link out of the project | `the building blocks never replace a file or leave the project` |
@@ -73,7 +73,8 @@ You run this because of a link, on a project you care about. What holds each pro
 | Brings nothing along | No dependencies, no install scripts | `the package runs nothing on install and depends on nothing` |
 
 In a terminal, an audit that fails offers to open your coding agent, and so do `new`, `setup` and `fix`. That happens only when you pick one.
-[`run`](run.md) starts the agent you name, and says what it may do.
+[`run`](run.md) starts the agent you name, and says what it may do. The screen starts one only when you open a line and press its number: your
+own agent, in this terminal, with the words you see there and by its usual rules.
 
 One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a project you don't trust, run it from another folder and add the path.
 
@@ -97,6 +98,7 @@ Under 3,500 lines of plain JavaScript, with no build step.
 | [`src/goals.mjs`](../src/goals.mjs) | Big pieces of work, and what is off in each |
 | [`src/open.mjs`](../src/open.mjs) | The keys and the loop of `open` |
 | [`src/screen.mjs`](../src/screen.mjs) | Its screens |
+| [`src/lines.mjs`](../src/lines.mjs) | The lines of a page that open: why each matters, and the words an agent gets |
 | [`src/draw.mjs`](../src/draw.mjs) | Colours, panels, charts and small pictures for a terminal |
 | [`src/agents.mjs`](../src/agents.mjs) | Loads `agents/*.md` |
 | [`factories/software/`](../factories/software/factory.json) | The pillars set up for software: its roles, workflows, their texts and the nine rows, held to [STANDARD.md](../STANDARD.md) by a test. The default |
