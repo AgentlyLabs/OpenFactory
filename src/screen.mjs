@@ -9,6 +9,7 @@ import { DAYS, table, trendLine, typical, verdict } from './pace.mjs';
 import { asksFirst, brandOf, item, picker, wantsOf, called, field, heat, mark, named, percent, talk } from './talk.mjs';
 import { taskLine, took } from './tasks.mjs';
 import { many, sumOf } from './usage.mjs';
+import { otherPeriod, usagePage, weekOf } from './usage-page.mjs';
 import { withUnit } from './watch.mjs';
 
 export const TABS = ['Overview', 'Performance', 'Work', 'Numbers', 'Setup'];
@@ -171,24 +172,12 @@ const accountCard = (a, w, { busy, now, tick, grow }) => {
   return [head, '', ...(past.length > 2 ? curve(past, w, 3, heat(worst(a), a.agent), grow) : [state, dim('The curve of its use begins today'), '']), '',
     ...a.limits.slice(0, 3).flatMap((l, i) => [...(i ? [''] : []), ends(`${bold(percent(l.used))} ${dim(ofWhat(l.title))}`, dim(l.resets ? `resets ${soonest(l.resets, now)}` : ''), w), run(l.used * grow, w, heat(l.used, a.agent))])];
 };
-// The last seven days of every account that says so, side by side, and which models did the work.
-function statistics(accounts, width, now) {
-  const all = accounts.map((a) => [a, sumOf(a.used, 7, now)]).filter(([, s]) => s).sort((x, y) => y[1].tokens - x[1].tokens);
-  if (!all.length) return [];
-  const sum = (k) => all.reduce((n, [, s]) => n + s[k], 0);
-  const most = Math.max(...all.map(([, s]) => s.tokens), 1);
-  const models = [...all.flatMap(([a, s]) => s.models.map(([m, t]) => [m, t, a.agent])).reduce((by, [m, t, agent]) => by.set(m, [m, (by.get(m)?.[1] ?? 0) + t, agent]), new Map()).values()].sort((x, y) => y[1] - x[1]).slice(0, 5);
-  const top = Math.max(...models.map((m) => m[1]), 1);
-  return [...beside(width, { title: 'Last 7 days, in tokens', lines: (w) => { const long = Math.max(6, w - 58); return [ends(`${bold(many(sum('tokens')))} ${dim(`in all, ${many(sum('today'))} today`)}`, dim(sum('before') ? `${many(sum('before'))} the week before` : ''), w), '',
-    ...all.map(([a, s]) => ends(`${pad(cutNamed(a, 20), 22)}${w < 70 ? '' : run((s.tokens / most) * 100, long, brandOf(a.agent))}`, `${ink(bars(s.days), 'pink')}  ${left(bold(many(s.tokens)), 6)} ${dim(left(s.partial ? 'so far' : `${many(s.today)} today`, 12))}`, w)), ...(all.some(([, s]) => s.partial) ? ['', dim('Still counting what is here from before. It goes on by itself')] : [])]; } }),
-  ...(models.length ? beside(width, { title: 'By model', lines: (w) => models.map(([m, t, agent]) => ends(`${pad(cut(m, 26), 28)}${w < 60 ? '' : run((t / top) * 100, Math.max(6, w - 40), brandOf(agent))}`, left(bold(many(t)), 7), w)) }) : [])];
-}
-const usedBy = (a, now) => { const s = sumOf(a.used, 7, now); return !s ? [] : [['Last 7 days', [`${many(s.tokens)} tokens, ${many(s.today)} of them today${s.before ? `. ${many(s.before)} the week before` : ''}`, `Each day: ${s.days.map(many).join(' · ')}`, ...(s.written ? [`${many(s.written)} were written by the model, the others it read`] : []), ...s.models.slice(0, 4).map(([m, t]) => `${m}: ${many(t)}`)]]]; };
+const usedBy = (a, now) => { const s = sumOf(a.used, 7, now); return !s ? [] : [['Last 7 days', [s.split ? `${many(s.fresh)} new tokens, ${many(s.today)} of them today. ${many(s.before)} the week before` : `${many(s.tokens)} tokens with the cache in it, ${many(s.today)} of them today. ${many(s.before)} the week before`, ...(s.split ? [`${many(s.again)} were read again from the cache`] : []), `Each day: ${s.days.map(many).join(' · ')}`, 'More under Usage: s']]]; };
 /** Every account, with what is used of it. */
 const accountsPage = ({ accounts = [], work = {}, now, tick, grow, line }, width) => [
   ...grid(accounts.map((a, i) => ({ title: '', tone: i === line ? 'pink' : 'dim', lines: (w) => { const [first, ...rest] = accountCard(a, w, { busy: work[a.name]?.busy, now, tick, grow }); return [i === line ? pick(true, pick(true, first)) : first, ...rest]; } })), width),
   ...beside(width, { title: '', tone: line === accounts.length ? 'pink' : 'dim', lines: () => [line === accounts.length ? pick(true, pick(true, `${ink('+', 'pink')} ${bold('Another account')}`)) : `${ink('+', 'pink')} Another account`] }),
-  ...statistics(accounts, width, now), '', ` ${ink('●', 'good')} ${dim(cut("You sign in with each company's own app. OpenFactory never sees a password.", width - 3))}`];
+  '', ` ${ink('●', 'good')} ${dim(cut("You sign in with each company's own app. OpenFactory never sees a password.", width - 3))}`];
 const accountsSay = (accounts) => { const near = accounts.filter((a) => worst(a) >= 80).sort((a, b) => worst(b) - worst(a))[0]; const all = accounts.filter((a) => a.state === 'in').length; return near ? pill(`! ${called(near).filter(Boolean).join(' ')} ${worst(near) >= 100 ? 'is used up' : 'is close to its limit'}`, 'warn') : all ? pill(`${all} connected`, 'good') : ''; };
 
 /** The lines of the page a person is on that open. */
@@ -321,7 +310,7 @@ export function readToEnd(state, all, dims) {
 }
 
 /** The lines of a page, before any are scrolled away. */
-export function page({ find, changed, live, diff, factories, at, tab = 0, status, now, tick = 0, turned, line = 0, open = null, helpers, note, sure, sent, form, canAdd, view, chat, chats = [], accounts, work, home }, width, height = 50) {
+export function page({ find, changed, live, diff, factories, at, tab = 0, status, now, tick = 0, turned, line = 0, open = null, helpers, note, sure, sent, form, canAdd, view, chat, chats = [], accounts, work, home, own, days }, width, height = 50) {
   const grow = turned === undefined ? 1 : 1 - (1 - Math.min(1, (tick - turned + 1) / 7)) ** 3; // what is measured rises when a page opens
   const room = roomOf(width);
   const f = view ? undefined : factories[at - 1];
@@ -330,6 +319,7 @@ export function page({ find, changed, live, diff, factories, at, tab = 0, status
   if (form) return [...noted(note, room), ...asked(form, room)];
   if (view === 'chat') { const c = chats.find((x) => x.id === chat); return c ? [...talk(c, room, tick), ...(note ? ['', ...noted(note, room)] : [])] : card('', [dim('This chat is gone')], room); }
   if (view === 'chats') return [...noted(note, room), ...chatsPage(chats, room, now, tick, line)];
+  if (view === 'usage') return [...noted(note, room), ...usagePage({ accounts, own, days, now, grow, low: height < 34 }, room)];
   if (view) return open ? opened(open, { width: room, now, tick, note, sent, sure }) : [...noted(note, room), ...accountsPage({ accounts, work, now, tick, grow, line }, room)];
   const shown = (s) => {
     const here = choices({ factories, at, tab, status })[line];
@@ -378,15 +368,16 @@ export const hasSide = (width) => sideOf(width) > 0;
 /** Every place in the sidebar, from top to bottom, and which of them the person is at. Going to one shows its page. */
 export function stops({ view, chat, chats = [], factories = [], accounts = [], at = 0, line = 0 }) {
   const all = [{ to: { view: 'chats', at: 0 } }, ...listed(chats, chat).map((c) => ({ to: { view: 'chat', chat: c.id, at: 0, up: 0, draft: '', caret: 0, next: undefined, model: undefined, models: undefined } })),
-    ...(factories.length ? [{ to: { view: undefined, at: 0 } }] : []), ...factories.map((_, i) => ({ to: { view: undefined, at: i + 1, tab: 0 } })), ...accounts.map((_, i) => ({ to: { view: 'accounts', at: 0, line: i } }))];
-  const here = all.findIndex(({ to }) => to.view === view && (view === 'chat' ? to.chat === chat : view === 'accounts' ? to.line === line : view === 'chats' || to.at === at));
+    { to: { view: 'usage', at: 0 } }, ...accounts.map((_, i) => ({ to: { view: 'accounts', at: 0, line: i } })),
+    ...(factories.length ? [{ to: { view: undefined, at: 0 } }] : []), ...factories.map((_, i) => ({ to: { view: undefined, at: i + 1, tab: 0 } }))];
+  const here = all.findIndex(({ to }) => to.view === view && (view === 'chat' ? to.chat === chat : view === 'accounts' ? to.line === line : !!view || to.at === at));
   return { all, here: here < 0 ? 0 : here };
 }
 // The newest chats, and always the one that is open.
 const listed = (chats, id) => { const i = chats.findIndex((c) => c.id === id); return i < CHATS ? chats.slice(0, CHATS) : [...chats.slice(0, CHATS - 1), chats[i]]; };
 const cutNamed = (a, w) => (size(named(a)) > w ? `${mark(a.agent)} ${cut(called(a).filter(Boolean).join(' '), w - 2)}` : named(a));
-/** Beside every page and always in this order: chats, factories, accounts. What does not fit is cut from the end of the longest. */
-function sidebar({ view, chat, chats = [], accounts = [], side, line = 0 }, { factories, at, status, tick }, high) {
+/** Beside every page and always in this order: chats, usage, accounts, factories. What does not fit is cut from the end of the longest. */
+function sidebar({ view, chat, chats = [], accounts = [], side, line = 0 }, { factories, at, status, tick, now }, high) {
   const w = SIDE - 5;
   const head = (words, key, here) => (here && side ? `${ink('▎', 'pink')}${on(pad(ends(ink(words, 'pink'), dim(key), w + 1), SIDE - 3), 'raised')}` : ` ${ends(here ? ink(words, 'pink') : dim(words), dim(key), w + 1)}`);
   const row = (here, l) => (here ? `${HERE}${ink('▎', side ? 'pink' : 'line')}${on(pad(` ${l}`, SIDE - 3), 'raised')}` : `  ${l}`);
@@ -396,11 +387,12 @@ function sidebar({ view, chat, chats = [], accounts = [], side, line = 0 }, { fa
       return row(!view && i + 1 === at, ends(`${ink('■', n ? 'warn' : isQuiet(s) ? 'dim' : 'pink')} ${cut(f.name, w - (n ? 12 : 8))}`, !s ? spinner(tick) : n ? ink(`${n} for you`, 'warn') : s.working?.length ? `${spinner(tick)} ${dim(String(s.working.length))}` : ink(sign, colour), w)); }),
     accounts.map((a) => { const used = worst(a); return row(side && view === 'accounts' && accounts[line] === a, ends(cutNamed(a, w - 12), used < 0 ? dim(a.state === 'asking' ? '…' : a.state === 'out' ? 'signed out' : '') : `${run(used, 5, heat(used, a.agent))} ${left(used >= 90 ? percent(used) : dim(percent(used)), 4)}`, w)); }),
   ];
-  const room = high - 10;
+  const room = high - 13;
   while (parts.reduce((n, p) => n + Math.max(1, p.length), 0) > Math.max(3, room)) { const long = parts.reduce((a, b) => (b.length > a.length ? b : a)); if (long.length < 2) break; if (long.at(-1).startsWith(HERE)) long.shift(); else long.pop(); }
   for (const p of parts) p.forEach((l, i) => { p[i] = l.replaceAll(HERE, ''); });
   const none = [`  ${dim('none yet')}`];
-  const all = [head('CHATS', 'c', view === 'chats'), ...(parts[0].length ? parts[0] : none), '', head('FACTORIES', 'f', !view && !at), ...(parts[1].length ? parts[1] : none), '', head('ACCOUNTS', 'a', view === 'accounts' && !side), ...(parts[2].length ? parts[2] : none)];
+  const all = [head('CHATS', 'c', view === 'chats'), ...(parts[0].length ? parts[0] : none), '', head('USAGE', 's', view === 'usage'), `  ${dim(cut(weekOf(accounts, now), w))}`, '',
+    head('ACCOUNTS', 'a', view === 'accounts' && !side), ...(parts[2].length ? parts[2] : none), '', head('FACTORIES', 'f', !view && !at), ...(parts[1].length ? parts[1] : none)];
   return [...all, ...Array(Math.max(0, high - all.length - 2)).fill(''), `  ${bold('Agently')}`, `  ${dim('agently.dev')}`].slice(0, high);
 }
 /** What the field of an open chat needs to know: who answers next, and what is left of that plan. */
@@ -443,11 +435,11 @@ export function frame(state, { width, height }) {
   const sum = (k) => read.reduce((n, x) => n + x[k].length, 0);
   const busy = sum('working') + (state.chats ?? []).filter((c) => c.running).length;
   const age = s?.at ?? Math.min(...read.map((x) => x.at));
-  const list = side ? sidebar(state.form ? { ...state, view: 'form', side: false } : state, { factories, at, status, tick }, height - 4) : [];
+  const list = side ? sidebar(state.form ? { ...state, view: 'form', side: false } : state, { factories, at, status, tick, now: state.now }, height - 4) : [];
   const [sign, colour, words] = s ? LOOK[verdict(s).state] : [];
-  const title = ends(bold(cut(['chat', 'account', 'factory'].includes(state.form?.kind) ? { chat: 'New chat', account: 'Accounts', factory: 'New factory' }[state.form.kind] : f?.name ?? (state.view === 'chat' ? state.chats?.find((c) => c.id === state.chat)?.title ?? 'Chat' : state.view === 'chats' ? 'Chats' : state.view ? 'Accounts' : 'Everything'), room - 20)), s ? pill(`${sign} ${words}`, colour) : state.form ? '' : state.view === 'accounts' ? accountsSay(state.accounts ?? []) : !state.view ? dim(`${state.chats?.length ?? 0} chats   ${factories.length} ${factories.length === 1 ? 'factory' : 'factories'}   ${state.accounts?.length ?? 0} accounts`) : '', room);
+  const title = ends(bold(cut(['chat', 'account', 'factory'].includes(state.form?.kind) ? { chat: 'New chat', account: 'Accounts', factory: 'New factory' }[state.form.kind] : f?.name ?? (state.view === 'chat' ? state.chats?.find((c) => c.id === state.chat)?.title ?? 'Chat' : state.view === 'chats' ? 'Chats' : state.view === 'usage' ? 'Usage' : state.view ? 'Accounts' : 'Everything'), room - 20)), s ? pill(`${sign} ${words}`, colour) : state.form ? '' : ['accounts', 'usage'].includes(state.view) ? accountsSay(state.accounts ?? []) : !state.view ? dim(`${state.chats?.length ?? 0} chats   ${factories.length} ${factories.length === 1 ? 'factory' : 'factories'}   ${state.accounts?.length ?? 0} accounts`) : '', room);
   const count = !s || s.error ? {} : { Work: [s.needs.length, 'warn'], Numbers: [s.numbers.filter((n) => n.state === 'over').length, 'bad'], Setup: [s.rows.filter(isOpen).length, 'bad'] };
-  const tabs = ['chat', 'account', 'factory'].includes(state.form?.kind) ? dim({ chat: 'No factory needed', account: 'As many of each as you have', factory: 'In a project you have, or a new one' }[state.form.kind]) : f ? TABS.map((t, i) => { const [n, tone] = count[t] ?? [0]; const label = room >= 70 && n ? ` ${n}` : ''; return i === tab ? pill(`${t}${label}`, 'pink') : ` ${dim(t)}${label ? ink(label, tone) : ''} `; }).join(room >= 70 ? '  ' : '') : dim(state.view === 'chat' ? cut(state.chats?.find((c) => c.id === state.chat)?.folder ?? '', room) : state.view === 'chats' ? 'Talk to any of your accounts. No factory needed' : state.view ? 'Use the plans you already have. Add more than one of each if yours allow it.' : 'How every factory is doing');
+  const tabs = ['chat', 'account', 'factory'].includes(state.form?.kind) ? dim({ chat: 'No factory needed', account: 'As many of each as you have', factory: 'In a project you have, or a new one' }[state.form.kind]) : f ? TABS.map((t, i) => { const [n, tone] = count[t] ?? [0]; const label = room >= 70 && n ? ` ${n}` : ''; return i === tab ? pill(`${t}${label}`, 'pink') : ` ${dim(t)}${label ? ink(label, tone) : ''} `; }).join(room >= 70 ? '  ' : '') : dim(state.view === 'chat' ? cut(state.chats?.find((c) => c.id === state.chat)?.folder ?? '', room) : state.view === 'chats' ? 'Talk to any of your accounts. No factory needed' : state.view === 'usage' ? 'What is used of your plans, and by what. Counted here, sent nowhere' : state.view ? 'Use the plans you already have. Add more than one of each if yours allow it.' : 'How every factory is doing');
   const shown = all.slice(top, top + high).map((l) => l.replaceAll(HERE, ''));
   const main = [state.find ? bold('Find') : title, '', state.find ? dim(cut('Everything on this screen, what waits for you first', room)) : tabs, '', ...shown, ...(say.length ? [...Array(Math.max(0, high - shown.length)).fill(''), ...say] : [])];
   const some = f || state.view ? choices(state) : factories;
@@ -461,7 +453,7 @@ export function frame(state, { width, height }) {
     : state.view === 'chat' ? [['enter', 'send'], ['ctrl o', 'model'], ['ctrl s', 'account'], ...(talkingTo(state).canAlone ? [['ctrl b', talkingTo(state).alone ? 'ask first' : 'by itself']] : []), ...(talkingTo(state).running ? [['ctrl x', 'stop it']] : [['ctrl d', 'delete']]), ...(all.length > high ? [['↑↓', 'scroll']] : []), ...(state.draft || !side ? [] : [['←', 'menu']]), ['esc', 'back']]
     : here?.approve && !(state.sent?.id === here.id) ? [['esc', 'back'], ...(here.own ? [['enter', here.stuck ? 'choose' : 'say yes']] : state.helpers?.length ? [['enter', ready ? 'have it done' : 'read on, then again']] : []), ...acts.filter(([k]) => ['b', 't', 'd'].includes(k)), ...more]
     : here ? [['esc', 'back'], ...acts, ...(here.to ? [['enter', 'go there']] : here.task && state.helpers?.length ? [ready ? ['1', here.verb.toLowerCase()] : ['space', 'read on, then 1 starts it']] : []), ...(here.task && !ready && state.helpers?.length ? [] : more), ['q', 'quit']]
-    : [...(some.length ? [['↑↓', 'choose'], ['enter', 'open']] : []), ...(side ? [['←', tab && f ? 'page' : 'menu']] : []), ...(f ? [['n', 'give work'], [side ? '→' : '←→', 'page'], ['esc', 'back']] : state.view === 'chats' ? [['t', 'new chat'], ...(some.length ? [['x', 'delete']] : []), ['esc', 'back']] : state.view ? [...(state.view === 'accounts' && state.accounts?.some((a) => a.used) ? [['s', 'statistics']] : []), ['t', 'new chat'], ['esc', 'back']] : canAdd(state) ? [['p', 'add this project']] : [['n', 'new factory']]), ['ctrl k', 'find'], ...(state.view || (f && width < 150) ? [] : side ? [['t', 'new chat']] : [['t', 'new chat'], ['c', 'chats'], ['a', 'accounts']]), ...more, ...(width >= 132 && !f ? [['r', 'refresh'], ...(!state.view && factories.length ? [['x', 'remove']] : [])] : []), ['q', 'quit']]).map(([k, w]) => `${ink(k, 'text')} ${dim(w)}`).join('   ');
+    : [...(some.length ? [['↑↓', 'choose'], ['enter', 'open']] : []), ...(side ? [['←', tab && f ? 'page' : 'menu']] : []), ...(f ? [['n', 'give work'], [side ? '→' : '←→', 'page'], ['esc', 'back']] : state.view === 'chats' ? [['t', 'new chat'], ...(some.length ? [['x', 'delete']] : []), ['esc', 'back']] : state.view ? [...(state.view === 'usage' ? [['d', `${otherPeriod(state.days)} days`], ...(all.length > high ? [['↑↓', 'scroll']] : [])] : [['s', 'usage']]), ['t', 'new chat'], ['esc', 'back']] : canAdd(state) ? [['p', 'add this project']] : [['n', 'new factory']]), ['ctrl k', 'find'], ...(state.view || (f && width < 150) ? [] : side ? [['t', 'new chat']] : [['t', 'new chat'], ['c', 'chats'], ['a', 'accounts']]), ...more, ...(width >= 132 && !f ? [['r', 'refresh'], ...(!state.view && factories.length ? [['x', 'remove']] : [])] : []), ['q', 'quit']]).map(([k, w]) => `${ink(k, 'text')} ${dim(w)}`).join('   ');
   return [
     ends(`  ${ink('■', 'pink')} ${bold('OpenFactory')} ${dim('by')} ${bold(ink('Agently', 'pink'))}${!state.newer ? '' : width < 100 ? `   ${ink(`↑ ${state.newer.version}`, 'pink')}` : `   ${pill(`↑ ${state.newer.version} is out`, 'pink')} ${dim(inChatNow && !state.side || state.form || state.find ? '' : state.newer.can ? 'u updates' : '')}`}`, `${busy ? `${ink('●', 'good')} ${busy} at work` : dim('○ nobody at work')}   ${sum('needs') ? ink(`● ${sum('needs')} for you`, 'warn') : dim('○ 0 for you')}  `, width),
     '',

@@ -4,9 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
-import { modelsOf, takeOff, accounts, askAccount, chatsOf, endAsking, kinds, newAccount, openWith, workOf } from './accounts.mjs';
+import { modelsOf, takeOff, accounts, askAccount, readingsOf, chatsOf, endAsking, kinds, newAccount, openWith, workOf } from './accounts.mjs';
 import { AGENTS } from './agents.mjs';
+import { ownWork } from './analytics.mjs';
 import { segments, setDepth } from './draw.mjs';
+import { countedBefore } from './usage.mjs';
+import { otherPeriod } from './usage-page.mjs';
 import { changesOf, stageOf } from './change.mjs';
 import { git, program } from './read.mjs';
 import { projectFolder } from './base.mjs';
@@ -80,7 +83,8 @@ export function press({ sure, ...state }, key, { high = 20, long = Infinity, top
     case 'space': case 'pagedown': return page(high);
     case 'pageup': case 'b': return page(-high);
     case 'r': return { ...state, again: true };
-    case 's': return state.view === 'accounts' && !state.open ? { ...state, side: false, paged: true, from: Math.max(0, long - high) } : state; // the statistics stand at the end
+    case 's': return state.view === 'usage' ? state : go({ view: 'usage' });
+    case 'd': return state.view === 'usage' ? { ...state, days: otherPeriod(state.days) } : state;
     case 't': return { ...state, act: { form: { kind: 'chat' } } };
     case 'c': return state.view === 'chats' ? state : go({ view: 'chats' });
     case 'a': return state.view === 'accounts' ? state : go({ view: 'accounts' });
@@ -340,19 +344,22 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
       try { all = accounts(); } catch (e) { if (state.view) wrong(clean(e.message)); return; }
       asking = true;
       const old = new Map((state.accounts ?? []).map((a) => [a.name, a]));
-      state = settle({ ...state, accounts: all.map((a) => (old.has(a.name) ? { ...a, ...old.get(a.name), can: a.can } : a)) });
+      state = settle({ ...state, accounts: all.map((a) => (old.has(a.name) ? { ...a, ...old.get(a.name), can: a.can } : { ...a, readings: readingsOf(a.name), used: countedBefore(a.name) ?? undefined })) });
       const put = safe((a) => { if (!left) state = settle({ ...state, accounts: state.accounts.map((x) => (x.name === a.name ? { ...a, used: a.used ?? x.used } : x)) }); });
       readUsage();
       Promise.all(all.map((a) => askAccount(a).then(put, () => put({ ...a, state: 'unknown' })))).then(() => { asking = false; });
     };
+    // What our own records say of each chat and task. A finished one is read once.
+    const readOwn = () => { try { state = { ...state, own: ownWork({ chats: chats(), tasks: list() }) }; } catch { /* the page of the tasks says why */ } };
     // Counting takes a while the first time, so a process of its own does it, and goes on where it stopped.
     let counting = false;
     const readUsage = () => {
       if (away || counting) return;
       counting = true;
       const at = own('.');
-      ask(process.execPath, [cli, 'usage', '--json'], at, { ms: 90_000, says: (l) => l[0] }).then(safe(({ value }) => {
+      ask(process.execPath, [cli, 'usage', '--json', '--days', '30'], at, { ms: 90_000, says: (l) => l[0] }).then(safe(({ value }) => {
         counting = false;
+        readOwn();
         if (left || !value?.accounts) return;
         const by = new Map(value.accounts.map((a) => [a.name, a]));
         state = settle({ ...state, accounts: (state.accounts ?? []).map((a) => (by.has(a.name) ? { ...a, used: by.get(a.name) } : a)) });
@@ -555,7 +562,8 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
       if (act?.signIn) {
         try { return lend({ ...openWith(state.accounts.find((x) => x.name === act.signIn), { signIn: true }), folder: home(), after: () => { asking = false; readAccounts(); } }); } catch (e) { return wrong(clean(e.message)); }
       }
-      if (state.view === 'accounts' && view.view !== 'accounts') readAccounts();
+      if (state.view === 'usage' && view.view !== 'usage') readOwn();
+      if (['accounts', 'usage'].includes(state.view) && view.view !== state.view) readAccounts();
       if (act?.run) { state = { ...state, note: undefined, sent: { id: state.open.id, steps: state.open.steps.length, says: 'It goes on …' } }; begin(act.run, at); }
       if (more) { try { take(add()); state = settle({ ...state, canAdd: undefined, at: state.factories.findIndex((f) => f.folder === folderHere) + 1, tab: TABS.indexOf('Setup'), line: 0, on: undefined }); read(); } catch (e) { wrong(clean(e.message)); } }
       if (state.quit) return leave();

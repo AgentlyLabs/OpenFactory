@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.17.0
+
+- **New: a Usage page** (`s`, or `openfactory usage`). How much of every plan is used now and when it starts again, with what needs a look first. When a limit will be
+  used up before that, an estimate says when. Below stand the tokens of 7 or 30 days, by account, model and project, and how the work of each account ended.
+- **New tokens and tokens from the cache stand apart.** Before, one number held both, and most of it was the cache.
+- `openfactory usage --days 30` shows a month. `--json` keeps its fields and adds the new ones.
+- The first count after this update goes over the history again, now for 60 days. The page shows what it has so far while it runs.
+
 ## 1.16.0
 
 - **New: use your team in every project.** `openfactory save <name>` keeps the roles, workflows, extensions, departments and limits of a project, and
