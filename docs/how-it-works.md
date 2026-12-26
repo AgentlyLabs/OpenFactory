@@ -64,7 +64,7 @@ You run this because of a link, on a project you care about. What holds each pro
 | Promise | How | Test |
 |---|---|---|
 | Runs none of your code | Apart from `run`, an agent, a chat or a sign-in you start from the screen, the agents that say how much of your plan is used, and a status command you wrote down in your home folder for `open`, it starts one program, `git` (and for `open` also `ps`, to see which agents are alive), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
-| Sends nothing | There is no network code in the source | `the package runs nothing on install and depends on nothing` |
+| Sends nothing | There is no network code in the source. The screen asks `git` and `npm` for the public list of versions, and says nothing about you; `OPENFACTORY_NO_UPDATE_CHECK=1` turns that off | `the package runs nothing on install and depends on nothing` |
 | The audit writes nothing | Only `new` and `setup` make files in a project. `run` and `open` keep their notes in your home folder, and `run` its work in a worktree there. No code renames anything, and only a chat or the note of a hidden project is ever deleted, when a person asks | `the package runs nothing on install and depends on nothing` |
 | A setup changes no file of yours | It opens each file as a new one, which fails when one is there, and follows no link out of the project | `the building blocks never replace a file or leave the project` |
 | Stays in the folder | Every path is resolved before it is read | `nothing outside the project is read, and nothing endless` |
@@ -105,6 +105,7 @@ Under 5,000 lines of plain JavaScript, with no build step.
 | [`src/talk.mjs`](../src/talk.mjs) | How a chat looks |
 | [`src/accounts.mjs`](../src/accounts.mjs) | Your accounts: what each has left, and one more sign-in |
 | [`src/usage.mjs`](../src/usage.mjs) | What each account used, by day and by model |
+| [`src/update.mjs`](../src/update.mjs) | Says when a newer version is out, and installs it when you ask |
 | [`src/lines.mjs`](../src/lines.mjs) | The lines of a page that open: why each matters, and the words an agent gets |
 | [`src/draw.mjs`](../src/draw.mjs) | Colours, panels, charts and small pictures for a terminal |
 | [`src/agents.mjs`](../src/agents.mjs) | Loads `agents/*.md` |
