@@ -9,7 +9,7 @@ import { agents, projectOf, running } from '../src/live.mjs';
 import { bars, chart, plain, ruler, setDepth, size } from '../src/draw.mjs';
 import { depthOf, press } from '../src/open.mjs';
 import { pace, paceOfList, paces, verdict } from '../src/pace.mjs';
-import { arrange, choices, frame, inside, opening, page, readToEnd, settle, TABS, topOf, welcome } from '../src/screen.mjs';
+import { arrange, choices, frame, inside, opening, page, readToEnd, settle, TABS, topOf } from '../src/screen.mjs';
 import { watch } from '../src/watch.mjs';
 import { CLI, complete, project } from './helpers.mjs';
 
@@ -17,6 +17,7 @@ const now = Date.parse('2026-12-25T12:00:00Z');
 const fine = { at: now, rows: [{ id: 'a', title: 'Rules', state: 'pass' }], findings: [], numbers: [], working: [], needs: [], problems: [], pace: null };
 const factories = [{ name: 'One', folder: '/one' }, { name: 'Two', folder: '/two' }];
 const screen = (state, width = 110, height = 50) => frame({ factories, now, ...state }, { width, height });
+const first = (more) => ({ factories: [], status: {}, view: 'home', writing: true, wish: {}, accounts: [], chats: [], missing: [], here: '/my-app', ...more });
 const homeFor = (list) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openfactory-home-'));
   if (list) fs.mkdirSync(path.join(dir, 'factories'));
@@ -62,7 +63,7 @@ test('the keys choose a line, open it and lead back, and pages go round at the e
   assert.equal(keys(all, 'right').at, 1);
   assert.equal(keys(all, 'down', 'return').at, 2);
   assert.equal(keys(all, 'down', 'return', 'escape').line, 1);
-  assert.ok(keys(all, 'escape').quit);
+  assert.deepEqual([keys(all, 'escape').view, keys(all, 'escape').quit, keys(all, 'q').quit], ['home', undefined, true]);
 });
 
 test('an open line says what it is, why it matters and what to do, and shows the words before an agent gets them', () => {
@@ -284,10 +285,10 @@ test('the verdict gives its reasons, and shipping much less than the week before
   assert.equal(statusNumber([1, 'x']).trend, undefined);
 });
 
-test('the opening and the welcome fit every window, and say the same without colour', () => {
+test('the opening and the first pages fit every window, and say the same without colour', () => {
   for (const depth of [0, 8, 24]) {
     setDepth(depth);
-    for (const [width, height] of [[40, 10], [60, 18], [80, 24], [200, 60]]) for (const lines of [opening({ factories, status: { '/one': fine }, tick: 7 }, 0.5, { width, height }), welcome({ folder: 'x'.repeat(90), tick: 3 }, { width, height }), welcome({ folder: '~', wide: true }, { width, height })]) {
+    for (const [width, height] of [[40, 10], [60, 18], [80, 24], [200, 60]]) for (const lines of [opening({ factories, status: { '/one': fine }, tick: 7 }, 0.5, { width, height }), ...(height < 18 ? [] : [frame(first({ here: `/${'x'.repeat(90)}`, tick: 3 }), { width, height }), frame(first({ view: 'accounts', meet: true }), { width, height })])]) {
       assert.equal(lines.length, height);
       for (const l of lines) assert.ok(size(l) <= width, `${size(l)} wide in ${width}`);
     }
@@ -300,7 +301,7 @@ test('the opening and the welcome fit every window, and say the same without col
   assert.ok(colour.every((l) => size(l) === 110), 'each line fills its ground');
   assert.deepEqual(colour.map((l) => plain(l).trimEnd().replace(' ✓ Runs', '[✓ Runs')).length, without.length);
   assert.ok(!without.join('').includes('\x1b'));
-  assert.match(welcome({ folder: 'my-app' }, { width: 100, height: 40 }).join('\n'), /Enter\] +add my-app/);
+  assert.match(frame(first(), { width: 100, height: 40 }).join('\n'), /What do you want to do\?[^]*my-app[^]*Connect your AI/);
 });
 
 test('colours follow what the terminal says, and NO_COLOR wins', () => {
@@ -451,7 +452,7 @@ test('every page fits its window in colour, says first what could not be read, a
   try {
     for (const [width, height] of [[60, 34], [84, 40], [110, 50], [200, 60]]) for (const tick of [0, 5, 9]) {
       for (const lines of [...TABS.map((_, tab) => at({ at: 1, tab, tick, status: { '/one': fine } }, width, height)), at({ at: 0, tick, status: { '/one': fine } }, width, height),
-        ...[0, 0.3, 0.7, 1].map((t) => opening({ factories, tick }, t, { width, height })), welcome({ folder: 'x', tick }, { width, height })]) {
+        ...[0, 0.3, 0.7, 1].map((t) => opening({ factories, tick }, t, { width, height })), frame(first({ tick }), { width, height }), frame(first({ view: 'accounts', meet: true, tick }), { width, height })]) {
         assert.equal(lines.length, height);
         for (const l of lines) assert.equal(size(l), width);
       }
@@ -462,7 +463,7 @@ test('every page fits its window in colour, says first what could not be read, a
       for (const l of lines) assert.equal(size(l), width);
       assert.doesNotMatch(lines.join(''), /\ufffd|[\ud800-\udbff](?![\udc00-\udfff])/);
     }
-    for (const height of [18, 20, 22, 26]) assert.match(plain(welcome({ folder: 'x' }, { width: 100, height }).join('\n')), /Enter[^]*q quit/, `the keys stay at ${height} lines`);
+    for (const height of [18, 20, 22, 26]) assert.match(plain(frame(first({ view: 'accounts', meet: true }), { width: 100, height }).join('\n')), /enter[^]*q quit/, `the keys stay at ${height} lines`);
   } finally { setDepth(0); }
 });
 

@@ -97,7 +97,7 @@ test('which AI works for a role is chosen on the Setup page, and suggested when 
   assert.deepEqual([commandOf(form).args, commandOf(fill(form, '', 'left')).args, commandOf(fill(form, '', 'right')).args], [['reviewer', 'codex'], ['reviewer', 'claude'], ['reviewer', null]]);
   const give = newTask({ flows: [{ id: 'feature', name: 'Feature' }], names: ['claude', 'codex'], ai: { reviewer: 'codex', builder: 'gone' } });
   const filled = [...'x'].reduce((x, c) => fill(x, c, c), give);
-  assert.deepEqual(commandOf(filled).args, ['run', 'x', '--workflow', 'feature', '--with', 'claude']); // the one chosen for building is gone
+  assert.deepEqual(commandOf(filled).args, ['run', 'x', '--workflow', 'feature', '--review-with', 'codex', '--with', 'claude']); // the one chosen for building is gone, and the run gets both names as they stand here
   assert.equal(give.fields[3].options[0].does, 'reviewer: codex');
   assert.equal(give.fields[2].options[give.fields[2].at].value, 'claude');
 });
@@ -183,6 +183,10 @@ test('one rule says who does each role, and whoever reads is another one where t
   // The form says it for a role nobody chose for as well, by the same rule: the one named for building does all that is open.
   const f = newTask({ flows: [{ id: 'feature', name: 'F' }], names, team: [...team, { id: 'checker', reads: true }], ai: { editor: 'c' } });
   assert.equal(f.fields[3].options[0].does, 'editor: c · checker: a');
+  // Of several reviewers one was chosen: the form names no other, and no name goes along that would decide it.
+  const some = newTask({ flows: [{ id: 'feature', name: 'F' }], names, team: [...team, { id: 'checker', reads: true }], ai: { writer: 'a', editor: 'c' } });
+  assert.equal(some.fields[3].options[0].does, 'editor: c · checker: whoever is free when it starts');
+  assert.deepEqual(commandOf([...'x'].reduce((x, c) => fill(x, c, c), some)).args, ['run', 'x', '--workflow', 'feature']);
   // A first review goes to somebody else than who built it.
   const simple = taskOf({ ...run(built), flow: undefined });
   assert.deepEqual(commandOf(formOf(taskLine(simple).acts[0].form, simple, ['claude', 'codex'])).args.slice(3), ['--with', 'codex', '--as', 'reviewer']);

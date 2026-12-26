@@ -7,7 +7,7 @@ import { fromLog, fromUsage, usable, workOf } from '../src/accounts.mjs';
 import { plain, size } from '../src/draw.mjs';
 import { NOTHING, withTasks } from '../src/factories.mjs';
 import { commandOf, fill, formOf, newAccountForm, newChat, newTask } from '../src/form.mjs';
-import { choices, frame, roomIn, settle, welcome } from '../src/screen.mjs';
+import { choices, frame, roomIn, settle } from '../src/screen.mjs';
 import { taskLine, taskOf } from '../src/tasks.mjs';
 
 const now = Date.parse('2026-12-26T12:00:00Z');
@@ -159,7 +159,6 @@ test('one more account gets a folder of its own, joins the workers, and shows on
     for (const width of [60, 100, 140]) for (const l of frame(state, { width, height: 34 })) assert.ok(size(l) <= width);
     assert.match(frame(state, { width: 130, height: 40 }).map(plain).join('\n'), /Claude[^]*96% of the week/);
     assert.match(choices(state).flatMap((l) => l.parts.flat(2)).join('\n'), /This week: 4% left, 96% used/);
-    assert.match(plain(welcome({ folder: 'x' }, { width: 100, height: 40 }).join('\n')), /No factory needed:[^]*a your AI accounts[^]*t open a chat/);
     assert.ok(choices(state).slice(0, -1).every((l) => l.acts.some((x) => x.signIn)));
     assert.equal(choices(state).at(-1).act.form.kind, 'account');
   } finally { for (const [k, v] of Object.entries(old)) if (v === undefined) delete process.env[k]; else process.env[k] = v; }

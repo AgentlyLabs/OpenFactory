@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="assets/screen.webp" width="100%" alt="A small block worker stands at a conveyor belt above the name OpenFactory. Then the screen opens a real factory: an overview, a number past its limit with the words an agent would get, and the changes shipped each day.">
+  <img src="assets/screen.webp" width="100%" alt="A small block worker stands at a conveyor belt above the name OpenFactory. Then the screen: connect your AI, say what you want, a chat that works while the next message waits, how much of each plan is used, and a factory with work that waits for a decision.">
 </p>
 
 <h1 align="center">OpenFactory</h1>
 
-<h3 align="center">Made by <a href="https://agently.dev">Agently</a></h3>
+<h3 align="center">Made by <a href="https://agently.dev/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=openfactory">Agently</a></h3>
 
-<p align="center"><b>The open standard for AI factories.</b><br>Connect the AI plans you already pay for, set up a factory, and run it all from one screen.</p>
+<p align="center"><b>The open standard for AI factories.</b><br>Connect the AI plans you already pay for, say what you want, and run it all from one screen.</p>
 
 <p align="center"><b><a href="https://openfactory.agently.dev">Website, with a live demo</a></b> · <a href="#start-here">Start here</a> · <a href="#one-screen-for-all-of-it">The screen</a></p>
 
@@ -28,13 +28,13 @@ ship, with any model and any coding agent.
 
 > ### Don't want to host it yourself? Use Agently Rooms
 >
-> **[Agently](https://agently.dev)** is the company behind OpenFactory. It gives your team AI agents that each do one job, share one memory of your
+> **[Agently](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** is the company behind OpenFactory. It gives your team AI agents that each do one job, share one memory of your
 > company, and bring you only the decisions.
 >
 > **An Agently Room is this same idea, as an app.** A lead and its agents plan the work, do it and report back in one place, for any kind of work,
 > not only software. Nothing to host, and nothing to set up in a repo.
 >
-> **[Try Agently Rooms for free](https://agently.dev)** · [Download for Mac](https://agently.dev/download/mac) · [How the two compare](#the-same-idea-as-an-app-agently-rooms)
+> **[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** · [Download for Mac](https://agently.dev/download?utm_source=github&utm_medium=readme&utm_campaign=openfactory) · [How the two compare](#the-same-idea-as-an-app-agently-rooms)
 
 ## Start here
 
@@ -59,21 +59,25 @@ openfactory                               # from then on, in any project
 
 The screen says when a newer version is out, and `u` installs it. From the terminal: `openfactory update`. A copy from pnpm, yarn or bun is updated with that program. On 1.14.0 or older, run the install line again.
 
-Without installing: `npx @agentlylabs/openfactory`. The first time, Enter adds the project you are in.
+Without installing: `npx @agentlylabs/openfactory`.
 
-**Only want your AI plans in one place?** `openfactory accounts` shows how much of each is used, by the hour and by the week, and opens a chat with any of
-them. No project and no factory needed.
+**The first start finds the AI tools you have and connects them.** Then you say what you want, and one of your accounts does it. No project and no
+factory needed.
+
+<img src="assets/screen-home.png" width="100%" alt="The first page with sample data: a box that asks what you want to do, with a wish typed into it, the folder and the account that will do it, two presets below, a few examples and the last chats">
 
 | | Key | |
 |---|---|---|
-| **1. Connect** | `a` | The AI plans you already have, as many accounts as you like: live limits, and tokens by day and by model |
-| **2. Set up** | `n` | A factory in any folder. Your own agent fits it to the project, in a chat on the screen |
-| **3. Chat** | `t` | With any of them, right in the screen. Change the model or the account at any message. When a plan runs out, it offers the one with the most room |
-| **4. Give work** | `n` in a factory | It is built, tried and reviewed by itself, in a copy of its own |
-| **5. Decide** | `Enter` | Follow each step, answer questions, send work on or back |
-| **6. Track** | start page | All your factories: what ships, how fast, what needs a look. `ctrl k` finds anything |
+| **1. Connect** | `a` | The AI plans you already have, as many accounts as your plans allow |
+| **2. Say it** | `t` | Pick the account and the model, or a preset of both. Write the next message while it still works. When a plan runs out, it offers the one with the most room |
+| **3. Watch your use** | `s` | How much of each plan is used and when it starts again, tokens by day, project and model, and how the work ended |
+| **4. Set up a factory** | `n` in `f` | In any folder. Your own agent fits it to the project, in a chat on the screen |
+| **5. Give work, and decide** | `n`, `Enter` | It is built, tried and reviewed by itself, in a copy of its own. You answer questions and send work on or back |
+| **6. Track** | `f` | All your factories: what ships, how fast, what needs a look |
 
-<img src="assets/screen-accounts.png" width="100%" alt="The Accounts page with sample accounts: two for Claude Code, one each for ChatGPT, Grok and Antigravity, with how much of the five hours and of the week is used and when it starts again. Below them, the tokens of the last seven days for each account and each model">
+`ctrl k` finds or does anything, `?` shows the keys, and `,` opens the settings.
+
+<img src="assets/screen-usage.png" width="100%" alt="The Usage page with sample accounts: how much of each plan is used in five hours and in the week and when it starts again, and below that the new tokens of the last seven days for each account">
 
 **You choose who does the work.** Each agent signs in by itself, and OpenFactory never reads a password or a key. Check what your plans allow before you
 use several accounts of one kind.
@@ -162,7 +166,7 @@ or for work outside code. They are two products: a room doesn't check a repo aga
 Agently is free to start, without a card, on a Mac with Apple silicon: with free models, or with your own Claude, ChatGPT or OpenCode plan.
 [What Agently is and does](docs/agently.md)
 
-**[Try Agently Rooms for free](https://agently.dev)** or [download it for Mac](https://agently.dev/download/mac).
+**[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** or [download it for Mac](https://agently.dev/download?utm_source=github&utm_medium=readme&utm_campaign=openfactory).
 
 ## Make it yours
 
@@ -252,12 +256,12 @@ almost four times as long and wasn't right more often. Codex skipped the review.
 **OpenFactory is the open standard for AI factories. Its tool sets up the first one, a software factory, and tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.16.0 setup`. It adds the building blocks that are
+1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.17.0 setup`. It adds the building blocks that are
    missing, as new files: how agents work here, what they must ask first, a page for each
    workflow, and a CI job that runs the tests. It never changes, replaces or
    deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
-2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.16.0/steps/setup.md).
+2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.17.0/steps/setup.md).
 3. **Make it fit, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
    nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Asked only to look?
    Leave out the word `setup`, and nothing is written. Asked for a plan first? Add `--plan`, show it and wait.
@@ -266,7 +270,7 @@ If a person gave you this link to set up their project, this is all it takes:
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, and the command finds out which one it is. Without Node 18 or newer, read
-[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.16.0/STANDARD.md) and the steps, and test each row by reading.
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.17.0/STANDARD.md) and the steps, and test each row by reading.
 <!-- /agent-block -->
 
 </details>
@@ -280,5 +284,5 @@ We build our own software by this standard. **False alarms are the most useful t
 <sub>The ideas are [Boris Cherny's](https://x.com/bcherny/status/2135821781680509089), from his tips on building with Claude Code. The translation to any agent and
 any model is ours, and unofficial: neither he nor Anthropic wrote, reviewed or endorsed it.</sub>
 
-MIT licensed. Made by [Agently](https://agently.dev): AI agents for teams that each do one job, work from one shared memory of the company, and
+MIT licensed. Made by [Agently](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory): AI agents for teams that each do one job, work from one shared memory of the company, and
 bring people only the decisions. [What Agently is and does](docs/agently.md).

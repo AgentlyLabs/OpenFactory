@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { chatOf, holds, newChatIn, takeBack, waitIn } from '../src/chats.mjs';
+import { edit, nameOf } from '../src/edit.mjs';
+import { readyName } from '../src/accounts.mjs';
+import { AGENTS } from '../src/agents.mjs';
+import { finds } from '../src/find.mjs';
+import { isNew, own } from '../src/run.mjs';
+import { dropPreset, goesOn, greets, keepPreset, presetFor, presets, set, settings, startsWith, withPresets } from '../src/who.mjs';
+
+const home = () => { process.env.OPENFACTORY_HOME = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'of-core-'))); return process.env.OPENFACTORY_HOME; };
+const type = (s, ...keys) => keys.reduce((x, k) => edit(x, k.length === 1 ? k : '', k), s);
+
+test('text is edited the same way everywhere, one whole sign at a time', () => {
+  assert.deepEqual(type({ text: '' }, 'a', 'b', 'left', 'c'), { text: 'acb', caret: 2 });
+  assert.deepEqual(type({ text: 'one two' }, 'meta-left', 'x'), { text: 'one xtwo', caret: 5 });
+  assert.deepEqual(type({ text: 'one two' }, 'ctrl-w', 'backspace'), { text: 'one', caret: 3 });
+  assert.equal(type({ text: 'hi 👩‍💻' }, 'backspace').text, 'hi ');
+  assert.equal(edit({ text: 'a' }, '', 'escape'), null);
+  assert.equal(edit({ text: 'a' }, '\x0b', 'ctrl-k'), null);
+  assert.deepEqual([{ name: 'k', ctrl: true }, { name: 'b', meta: true }, { name: 'up' }, {}, { name: 'escape', meta: true }].map(nameOf), ['ctrl-k', 'meta-b', 'up', undefined, 'escape']);
+});
+
+test('settings and presets are small files, the newest counts and none is replaced', () => {
+  const at = home();
+  set('account', 'work'); set('opening', false); set('account', 'home'); set('made-up', 1); set('opening', 'yes');
+  assert.deepEqual(settings(), { account: 'home' });
+  assert.equal(keepPreset({ name: 'Plan it!', account: 'work', model: 'opus' }), 'plan-it');
+  assert.throws(() => keepPreset({ name: 'plan it', account: 'x' }), /already/);
+  assert.throws(() => keepPreset({ name: 'work', account: 'x' }, { taken: ['work'] }), /An account/);
+  assert.throws(() => keepPreset({ name: 'x', account: 'x', model: '--yolo' }), /not an option/);
+  keepPreset({ name: 'plan', account: 'home' }, { was: 'plan-it' });
+  assert.deepEqual(presets(), [{ name: 'plan', account: 'home', model: '' }]);
+  assert.throws(() => presetFor('plan', [{ name: 'work' }]), /works with home, and that account is not here any more/);
+  assert.equal(presetFor('plan', [{ name: 'home', state: 'in' }]).of.name, 'home');
+  dropPreset('plan');
+  assert.throws(() => presetFor('plan', []), /no preset/);
+  assert.equal(fs.readdirSync(path.join(at, 'presets')).length, 4);
+});
+
+test('work can be given to a preset, on its model and with the rights of its role', () => {
+  home();
+  const run = AGENTS.find((a) => a.id === 'claude-code').run;
+  const w = [{ name: 'work', agent: 'claude-code', run, speaks: 'claude-code' }, { name: 'mine', run: { builder: ['{task}'], reviewer: ['{task}'] } }];
+  keepPreset({ name: 'quick', account: 'work', model: 'haiku' }); keepPreset({ name: 'lost', account: 'gone' }); keepPreset({ name: 'own', account: 'mine', model: 'x' });
+  const all = withPresets(w);
+  assert.deepEqual(all.map((x) => x.name), ['work', 'mine', 'quick']);
+  const q = all[2];
+  assert.deepEqual([q.of, q.run.events, q.run.reviewer.slice(-2)], ['work', run.events, ['--model', 'haiku']]);
+  assert.ok(q.run.reviewer.includes('--disallowedTools') && q.run.resume.builder.includes('haiku') && !run.builder.includes('haiku'));
+});
+
+test('one rule says who goes on in a chat, and one who a new chat starts with', () => {
+  home();
+  const chat = { turns: [{ account: 'a', model: 'opus', allow: ['x'], alone: true }, { account: 'b', model: null }] };
+  const claude = (name) => ({ name, agent: 'claude-code', state: 'in' });
+  assert.deepEqual(goesOn(chat, claude('a')), { model: 'opus', allow: ['x'], alone: true });
+  assert.deepEqual(goesOn(chat, claude('b'), { allow: ['y'] }), { model: '', allow: ['y'], alone: false });
+  assert.deepEqual(goesOn(chat, claude('a'), { model: '', alone: false }), { model: '', allow: ['x'], alone: false });
+  assert.throws(() => goesOn(chat, claude('a'), { model: '--x' }), /not an option/);
+  const all = [{ name: 'a', state: 'out' }, { name: 'b', state: 'in' }, { name: 'c', state: 'in' }];
+  assert.equal(startsWith({}, all, { set: {} }).account.name, 'b');
+  assert.deepEqual([startsWith({}, all, { set: { account: 'c', model: 'm' } }).model, startsWith({ account: 'b' }, all, { set: { account: 'c', model: 'm' } }).model], ['m', '']);
+  assert.equal(startsWith({ account: 'gone' }, all, { set: {} }).account, undefined); // said, and never another one in its place
+});
+
+test('a message written ahead waits, goes once, and only after an answer that ended well', () => {
+  home();
+  const id = newChatIn('/p', 'hello');
+  waitIn(id, { text: 'one', account: 'a' }); waitIn(id, { text: 'two', account: 'a' });
+  assert.deepEqual(chatOf(id).waits.map((w) => w.text), ['one', 'two']);
+  assert.deepEqual([takeBack(id, 1), takeBack(id, 1)], [true, false]);
+  assert.deepEqual(chatOf(id).waits.map((w) => w.text), ['two']);
+  const t = (more) => holds({ turns: [{ done: true, items: [{ kind: 'text', text: 'Done.' }], ...more }] });
+  assert.equal(t(), null);
+  const says = (text) => t({ items: [{ kind: 'text', text }] });
+  for (const q of ['Which one?\n1. Red\n2. Blue', 'Shall I? Let me know.', '**Ready?**', '続けますか？はい', 'Red or blue?\n\nI wait.', 'deploy to https://x.com?', '_Delete them?_', 'Shall I?...', '```\nShall I?', 'I changed `a?.b`.']) assert.equal(says(q), 'it asked you something', q);
+  for (const no of ['Done.', `Why? ${'All of it is done. '.repeat(100)}`]) assert.equal(says(no), null, no);
+  assert.match(t({ stopped: true }), /stopped/);
+  for (const bad of [{ running: true }, { error: 'x' }, { done: false }, { wants: [{ what: 'x' }] }, { items: [{ kind: 'text', text: 'Red or blue?' }] }]) assert.ok(t(bad), JSON.stringify(bad));
+});
+
+test('the first start is known by its own mark, and a home from before it is never new', () => {
+  const top = home();
+  fs.rmSync(top, { recursive: true });
+  assert.equal(isNew(), true);
+  own('counts'); // `openfactory usage` came first
+  assert.deepEqual([greets(), greets({ view: 'usage' }), greets({ dirs: ['.'] })], [true, false, false]);
+  set('met', true);
+  assert.deepEqual([isNew(), greets()], [true, false]);
+  fs.rmSync(top, { recursive: true }); fs.mkdirSync(path.join(top, 'chats'), { recursive: true });
+  assert.deepEqual([isNew(), greets()], [false, false]);
+});
+
+test('an account and a preset never share a name, and find lists what rests last', () => {
+  home();
+  keepPreset({ name: 'work', account: 'claude-code' });
+  assert.equal(readyName('claude-code', 'Claude', []), 'claude-2');
+  const chat = (id, running) => ({ id, title: id, running, turns: [] });
+  const s = { working: [], needs: [], rows: [], numbers: [] };
+  const list = finds({ chats: [chat('rests', false), chat('runs', true)], factories: [{ name: 'quiet', folder: '/q' }, { name: 'busy', folder: '/b' }], status: { '/q': s, '/b': { ...s, working: [{ who: 'x', what: 'y' }] } }, accounts: [{ name: 'claude-code', agent: 'claude-code', state: 'in' }] }).filter((x) => ['chat', 'factory', 'account'].includes(x.kind));
+  assert.deepEqual(list.map((x) => x.title), ['busy', 'runs', 'Claude', 'rests', 'quiet']);
+});

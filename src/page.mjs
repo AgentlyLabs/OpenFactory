@@ -62,6 +62,6 @@ ${tile('Undone', h.recent.undone, `commit${h.recent.undone === 1 ? '' : 's'} tha
 </div>
 ${h.partial ? '<p class="soft small" style="margin-top:18px">This counts only part of the history, so the real numbers can be higher.</p>' : ''}
 ${h.instructions.length ? `<h2>How old the instructions are</h2><div class="card"><table><tr><th>File</th><th>Last changed</th><th>Commits since</th></tr>${h.instructions.map((f) => `<tr><td><code>${esc(f.file)}</code></td><td>${ago(f.days)}</td><td>${f.since}</td></tr>`).join('')}</table><p class="soft small" style="margin-top:12px">Many commits since the last change can mean that a file no longer says what is true.</p></div>` : ''}` : '<h2>The work</h2><div class="card"><p>Git shows no history here. The numbers start with the first commit.</p></div>'}
-<p class="soft small" style="margin-top:40px">Made by <a href="https://github.com/AgentlyLabs/openfactory">OpenFactory</a> ${esc(version)} from the files and the Git history on this computer. Nothing was sent anywhere.</p>
+<p class="soft small" style="margin-top:40px">Made by <a href="https://github.com/AgentlyLabs/openfactory">OpenFactory</a> ${esc(version)} from the files and the Git history on this computer. Nothing was sent anywhere. OpenFactory is made by <a href="https://agently.dev/?utm_source=github&amp;utm_medium=report&amp;utm_campaign=openfactory">Agently</a>.</p>
 </main></body></html>`;
 }

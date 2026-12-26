@@ -1,5 +1,7 @@
 // What a terminal screen is made of: colours, panels, bars and small pictures. Every part is plain text with colour codes, and without
 // colour it says the same.
+import os from 'node:os';
+import path from 'node:path';
 const RGB = { base: [23, 23, 28], raised: [35, 35, 43], line: [58, 58, 70], text: [236, 236, 241], dim: [146, 146, 160], pink: [240, 120, 190], deep: [160, 74, 128], good: [127, 209, 160], warn: [242, 192, 99], bad: [242, 116, 96], white: [255, 255, 255], block: [84, 84, 98] };
 // 0: none. 8: the 256 colours every terminal has. 24: all of them.
 let depth = 0;
@@ -70,7 +72,20 @@ export function beside(width, ...makes) {
   return done[0].map((_, row) => done.map((l, i) => (i === done.length - 1 ? l[row] : pad(l[row], wide[i] + GAP))).join(''));
 }
 /** Plain words over as many lines as they need, all of them. A word wider than a line goes on in the next. */
-export const whole = (text, width) => text.split('\n').flatMap((l) => filled(l, width));
+export const whole = (text, width) => once('rows', text, width, () => text.split('\n').flatMap((l) => filled(l, width)));
+const LONG = 400; const MOST = 24_000_000; // letters
+const had = new Map(); let holds = 0;
+/** What is made of a long text for one width. It is made once and kept, the last used longest, for the screen is drawn many times a second. */
+export function once(kind, text, width, make) {
+  if (text.length < LONG) return make();
+  const name = `${kind} ${width} ${depth}`;
+  const by = had.get(text) ?? new Map();
+  had.delete(text);
+  if (!by.has(name)) { by.set(name, make()); holds += text.length; }
+  had.set(text, by);
+  for (const [t, m] of had) { if (holds <= MOST || t === text) break; had.delete(t); holds -= t.length * m.size; }
+  return by.get(name);
+}
 function filled(line, width) {
   const out = [''];
   for (const w of line.split(' ')) {
@@ -123,8 +138,12 @@ export function blocks(colours, width) {
   return cut(colours.map((c) => ink((c === 'line' ? '─' : '━').repeat(each), c)).join(' '), width);
 }
 /** A label: coloured words on a quiet ground of the same colour. */
+/** One that is not chosen: the same shape, at rest. */
+export const rest = (words) => (depth ? on(ink(` ${words} `, 'text'), 'raised') : `[${words}]`);
 export const pill = (words, colour) => (depth ? on(ink(` ${words} `, mix(colour, 'white', 0.12)), mix('base', colour, 0.17)) : `[${words}]`);
 const VIOLET = [176, 130, 255];
+/** A folder as people write it, with ~ for their home. */
+export const short = (p = '') => { const h = os.homedir(); return (p === h || p.startsWith(h + path.sep) ? `~${p.slice(h.length)}` : p).replace(/[\x00-\x1f\x7f-\x9f]+/g, ' '); };
 export const FLOW = [VIOLET, [240, 120, 190]];
 /** A bar whose colour runs along it. */
 export const run = (value, width, [from, to]) => { const n = value > 0 ? Math.max(1, Math.min(width, Math.round((value / 100) * width))) : 0; return Array.from({ length: width }, (_, i) => (i < n ? ink('━', mix(from, to, n < 2 ? 1 : i / (n - 1))) : ink('─', 'line'))).join(''); };

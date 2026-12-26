@@ -85,7 +85,7 @@ test('the words come first in a new chat and Enter starts it, while pasted lines
   assert.deepEqual(fill(f, '', 'return').args, ['a', null, 'Hi']);
 });
 
-test('chats, factories and accounts stand beside every page, and a chat fits every window', () => {
+test('chats, accounts and factories stand beside every page, and a chat fits every window', () => {
   const turn = (text, more) => ({ n: 1, text, account: 'work', agent: 'claude-code', items: [], live: '', error: null, running: false, ...more });
   const long = { id: 'c1', title: '長い '.repeat(40), folder: '/p', account: 'work', running: true, at: new Date().toISOString(), turns: [turn('word '.repeat(300), { items: [{ kind: 'text', text: 'x'.repeat(900) }, { kind: 'did', what: 'y'.repeat(400), state: 'done' }] }), turn('the last words', { running: true, live: 'almost' })] };
   const accounts = [{ name: 'work', agent: 'claude-code', title: 'Claude Code', state: 'in', limits: [{ title: 'week', used: 91, main: true }] }, { name: 'gone', agent: 'codex', title: 'Codex', state: 'gone', limits: [] }];
@@ -105,9 +105,9 @@ test('left leads out to the sidebar and right leads in, and the page follows', (
   const go = (x, ...k) => k.reduce((y, key) => press(y, key), x);
   assert.deepEqual([go(s, 'left').tab, go(s, 'left', 'left').side], [0, true]);
   const side = go(s, 'left', 'left');
-  assert.deepEqual([go(side, 'down').view, go(side, 'down').line, go(side, 'down', 'down').line, go(side, 'down', 'down', 'down').line], ['accounts', 0, 1, 1]);
-  assert.deepEqual([go(side, 'up').at, go(side, 'up', 'up').chat, go(side, 'up', 'up', 'up').view], [0, 'c1', 'chats']);
-  assert.deepEqual([go(side, 'down', 'right').side, go(side, 'right').at], [false, 1]);
+  assert.deepEqual([go(side, 'down').at, go(side, 'up').at, go(side, 'up', 'up').line, go(side, 'up', 'up', 'up').line, go(side, 'up', 'up', 'up').view], [1, 0, 1, 0, 'accounts']);
+  assert.deepEqual([go(side, ...Array(4).fill('up')).view, go(side, ...Array(5).fill('up')).chat, go(side, ...Array(6).fill('up')).view, go(side, ...Array(8).fill('up')).view], ['usage', 'c1', 'home', 'chats']);
+  assert.deepEqual([go(side, 'up', 'right').side, go(side, 'right').at], [false, 1]);
   assert.equal(go(side, 'left').side, true);
   // Without room for a sidebar left goes one step back instead.
   assert.equal(press({ ...s, tab: 0 }, 'left', { wide: false }).at, 0);

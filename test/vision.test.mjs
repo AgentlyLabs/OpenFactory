@@ -43,7 +43,7 @@ const all = { factories: [{ name: 'Shop', folder: '/shop' }, { name: 'Site', fol
 test('ctrl k finds everything by name, what waits for the person first, and leads to exactly that line', () => {
   const list = finds({ ...all, find: { words: '', at: 0 } });
   assert.equal(list[0].kind, 'for you');
-  for (const kind of ['for you', 'factory', 'chat', 'account', 'start']) assert.ok(list.some((x) => x.kind === kind), kind);
+  for (const kind of ['for you', 'factory', 'chat', 'account', 'do']) assert.ok(list.some((x) => x.kind === kind), kind);
   const one = finds({ ...all, find: { words: 'site price', at: 0 } });
   assert.equal(one.length, 1);
   const to = settle({ ...all, ...one[0].to, tab: 2 }, true);
@@ -56,7 +56,7 @@ test('ctrl k finds everything by name, what waits for the person first, and lead
   const later = finds({ ...more, find: { words: '', at: 0 } });
   assert.equal(later[spot({ at: chat, on: list[chat].id }, later)].kind, 'chat');
   assert.equal(new Set(list.map((x) => x.id)).size, list.length);
-  for (const d of [{ width: 60, height: 14 }, { width: 80, height: 24 }, dims]) { const out = frame({ ...all, find: { words: '', at: list.length - 1 } }, d); assert.equal(out.length, d.height); assert.ok(out.every((l) => size(l) <= d.width)); assert.match(out.map(plain).join('\n'), /New account/); }
+  for (const d of [{ width: 60, height: 14 }, { width: 80, height: 24 }, dims]) { const out = frame({ ...all, find: { words: '', at: list.length - 1 } }, d); assert.equal(out.length, d.height); assert.ok(out.every((l) => size(l) <= d.width)); assert.ok(out.map(plain).join('\n').includes(list.at(-1).title)); }
 });
 
 test('a factory shows its six building blocks and its team, whatever the roles are called', () => {
@@ -91,7 +91,12 @@ test('a chat can begin in another folder, and a factory in any, but never in the
   assert.throws(() => projectFolder(path.join(top, 'file')), /not a folder/);
   assert.deepEqual(commandOf(type(newFactory(''), 'shop')).args, ['shop']);
   assert.equal(commandOf(newFactory('')).missing, 'folder');
-  assert.match(text({ ...all, form: newFactory('~/') }), /New factory[^]*In which folder/);
+  const paste = (f, t) => [...t].reduce((x, c) => fill(x, c, undefined, { quick: true }), f).fields[0].value;
+  assert.deepEqual(['/tmp/other', '~/x', 'C:\\work'].map((t) => paste(newFactory('~/here'), t)), ['/tmp/other', '~/x', 'C:\\work'], 'a whole path that is pasted replaces the one suggested');
+  assert.equal(type(newFactory('~/here'), '/sub').fields[0].value, '~/here/sub', 'what is typed goes on after it');
+  assert.equal(type(newFactory('~/here'), '-2').fields[0].value, '~/here-2');
+  assert.equal(type(newFactory('~/here'), '-2/x').fields[0].value, '~/here-2/x');
+  assert.match(text({ ...all, form: newFactory('~/') }), /New factory[^]*The folder of your project/);
 });
 
 test('a task shows what it changed since it began, committed or not', () => {

@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.17.0
+
+- **New: start by saying what you want.** `openfactory` opens on a box. Write, press `Enter`, and one of your accounts does it in the folder you are in. The account and
+  the model stand in the box and can be changed there. Your factories are one key away, under `f`.
+- **New: connect your AI.** The first start shows which agents are here and signed in. `Enter` signs in one that is not, or says how to install it. With everything
+  signed in, one `Enter` leads to the box. You find the page later through `ctrl k`.
+- **New: presets.** An account and a model by one name, for a new chat (`tab`), any chat (`/use`) and for work you give.
+- **New in chats: write ahead.** A message written while the agent answers waits with its account, model and permission, and is sent when the answer ends well. A question mark near the end of the answer holds it,
+  and so does a request for permission, an error or a stop. `↑` takes it back, and in an empty box brings back what
+  you said before. `/` lists the commands.
+- **New: settings (`,`) and help (`?`).** The help, the bottom line and the keys come from one table.
+- Find (`ctrl k`) also does things: a chat with a chosen account, a preset, settings. Lines with the same name say what tells them apart.
+- Accounts appear at once with the numbers they gave last, and say how old those are. Agents that are not installed are listed with how to get them.
+- After a sign-in the screen says whether it worked, and what to press when it did not.
+- Leaving with words you have not sent asks once, in the bottom line. `/new` keeps what you had begun to write on the first page. A text of any length can be pasted.
+- One more account counts only once it is signed in, and its name is taken while you sign in. A sign-in you leave gives the name back. When OpenFactory is closed
+  in between, the next start looks whether it worked. An account or a preset can't have the name of an agent, like `codex`.
+- What you stop no longer counts as failed.
+- Giving work names a reviewer only when it is settled. With several, one that nobody chose says "whoever is free when it starts".
+- `Esc` on the page of all factories now leads to the first page. `q` still leaves.
+- **New: a Usage page** (`s`, or `openfactory usage`). How much of every plan is used now and when it starts again, with what needs a look first. When a limit will be
+  used up before that, an estimate says when. Below stand the tokens of 7 or 30 days, by account, model and project, and how the work of each account ended.
+- **New tokens and tokens from the cache stand apart.** Before, one number held both, and most of it was the cache.
+- `openfactory usage --days 30` shows a month. `--json` keeps its fields and adds the new ones.
+- The first count after this update goes over the history again, now for 60 days. The page shows what it has so far while it runs.
+- The page of the setup report names who makes OpenFactory. The links to Agently in the README can be counted, and the download opens its page.
+
 ## 1.16.0
 
 - **New: use your team in every project.** `openfactory save <name>` keeps the roles, workflows, extensions, departments and limits of a project, and
