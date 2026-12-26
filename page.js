@@ -11,7 +11,7 @@ for (const b of document.querySelectorAll('[data-copy]')) {
 const box = document.querySelector('[data-live]');
 const glass = box.querySelector('.glass'), pre = glass.querySelector('pre'), who = box.querySelector('.who'), spots = [...box.querySelectorAll('[data-spot]')];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const NAMES = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'return', Escape: 'escape', c: 'c', a: 'a', f: 'f', t: 't', o: 'o' };
+const NAMES = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'return', Escape: 'escape', c: 'c', a: 'a', f: 'f', t: 't', o: 'o', s: 's' };
 if (!window.DEMO) box.hidden = true;
 else {
   const all = window.DEMO;
