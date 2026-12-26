@@ -41,7 +41,7 @@ Everything on this page also works from the screen: `openfactory`, then `n`. [Wh
 
 ## Your workers
 
-Without a list, `run` takes the agents it finds here that we tried it with: Claude Code and Codex. A second sign-in is added on the screen (`c`, then `n`).
+Without a list, `run` takes the agents it finds here that we tried it with: Claude Code and Codex. A second sign-in is added on the screen (`a`, then `n`).
 To add others, make `~/.openfactory/workers.json`:
 
 ```json

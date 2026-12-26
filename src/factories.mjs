@@ -175,7 +175,8 @@ export async function statusOf(factory, cli, now = () => Date.now()) {
   // Its own command knows better who works on what, so it is not counted twice.
   const working = [...(Array.isArray(told.value?.working) ? items(told.value.working) : here.filter((a) => a.busy).map(({ who, what, since }) => ({ who, what, since })))];
   const needs = [...big.flatMap((g) => g.ask.map((what) => ({ who: g.title, what, since: null }))), ...items(told.value?.needs)];
-  const factoryOf = (d) => ({ home: !!d.value?.facts?.factory, start: d.value?.facts?.start ?? null });
+  const factoryOf = (d) => { const f = d.value?.facts?.factory; const flows = f?.workTypes ?? []; const all = flows.flatMap((w) => w.steps ?? []); return { home: !!f, start: d.value?.facts?.start ?? null,
+    ...(f?.roles?.length ? { team: { roles: f.roles.map(({ id, name, edits, reviews, hands }) => ({ id, name: name ?? id, edits: !!edits, reviews: !!reviews, hands: hands ?? [] })), flows: flows.map((w) => w.name ?? w.id), asks: all.filter((x) => x.asks).length, checks: all.filter((x) => x.uses?.includes('check')).length, steps: all.length } } : {}) }; };
   return withTasks(clean({
     setup: factoryOf(setup), apart: { working, needs, live: working.length > 0 || here.some((a) => a.recent) },
     at: now(), pace: flow.value?.pace ?? null, rows: setup.value?.rows ?? [], findings: setup.value?.findings ?? [], met: setup.value?.met ?? 0, without: setup.value?.facts?.standard?.without ?? [],

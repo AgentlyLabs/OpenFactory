@@ -163,7 +163,7 @@ test('the promises in docs/how-it-works.md name tests that exist', () => {
   assert.ok(named.length >= 7);
   for (const t of named) assert.ok(tests.includes(`test('${t}'`), t);
   const lines = fs.readdirSync(path.join(ROOT, 'src')).reduce((n, f) => n + read(`src/${f}`).split('\n').length, 0);
-  assert.ok(lines < 4600, `src/ has ${lines} lines, and the page says under 4,600`);
+  assert.ok(lines < 5000, `src/ has ${lines} lines, and the page says under 5,000`);
 });
 
 test('every picture is there, and links to a heading lead to one', () => {

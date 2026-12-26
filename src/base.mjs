@@ -97,6 +97,16 @@ function make(file, text) {
 }
 
 export const tooWide = (dir) => { const at = fs.realpathSync.native(dir); return at === fs.realpathSync.native(os.homedir()) || at === path.parse(at).root; };
+/** The folder of a project a person named, made when only its own name is new. */
+export function projectFolder(at) {
+  if (!fs.existsSync(at)) {
+    if (!fs.existsSync(path.dirname(at))) throw new Error(`There is no folder ${path.dirname(at)} to make it in`);
+    fs.mkdirSync(at);
+  }
+  if (!fs.statSync(at).isDirectory()) throw new Error(`${at} is not a folder`);
+  if (tooWide(at)) throw new Error('This is your home folder or the whole disk. Name the folder of one project');
+  return fs.realpathSync.native(at);
+}
 
 // Writes what it can and says what it could not: a sandbox that refuses one file must not cost the others.
 export function put(dir, files) {

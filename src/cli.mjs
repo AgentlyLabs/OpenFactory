@@ -14,6 +14,7 @@ import { clean } from './keys.mjs';
 import { show } from './open.mjs';
 import { frame, leftOf, SAID, soonest } from './screen.mjs';
 import { accounts, askAccount } from './accounts.mjs';
+import { many, sumOf, usage } from './usage.mjs';
 import { counted, paces, toPace, verdict } from './pace.mjs';
 import { toPage } from './page.mjs';
 import { toBoard, toDiff, toText } from './report.mjs';
@@ -56,6 +57,7 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
   ${COMMAND} open [folder]     every factory of yours on one screen; a folder joins the list (--json: read once, no screen)
 
   ${COMMAND} accounts          your AI plans in one place, and what is left of each. Needs no factory (--json: asked once, no screen)
+  ${COMMAND} usage             what each account used: tokens by day and by model (--json)
 
   ${COMMAND} run "<task>"      give a task to an agent, in a worktree of its own. For projects you trust
       --with <worker>         which one, from ~/.openfactory/workers.json or the agents found here
@@ -224,6 +226,15 @@ async function tellAccounts(asJson) {
   return console.log(all.map((a) => [a.name, `  ${[a.title, a.plan, SAID[a.state]].filter(Boolean).join(' · ')}`, ...a.limits.map((l) => `  ${l.title}: ${leftOf(l)}${l.resets ? `, starts again ${soonest(l.resets, Date.now())}` : ''}`)].join('\n')).join('\n\n') || 'No agent was found here. Install Claude Code or Codex first.');
 }
 
+// What was used, day by day. With --json only the counts on this computer, which is what the screen asks for.
+async function tellUsage(asJson) {
+  const counted = usage();
+  if (asJson) return console.log(JSON.stringify({ version: 1, tool: pkg.version, accounts: counted }, null, 2));
+  const by = new Map(counted.map((a) => [a.name, a]));
+  const all = (await Promise.all(accounts().map(async (a) => ({ ...a, used: by.get(a.name) ?? (await askAccount(a)).used })))).map((a) => [a, sumOf(a.used)]);
+  return console.log(all.map(([a, s]) => (s ? `${a.name}\n  ${many(s.tokens)} tokens in 7 days, ${many(s.today)} today, ${many(s.before)} the week before${s.partial ? ' (still counting, run it again)' : ''}\n  each day: ${s.days.map(many).join(' · ')}${s.models.length ? `\n  ${s.models.map(([m, t]) => `${m} ${many(t)}`).join(' · ')}` : ''}` : `${a.name}\n  ${a.title} does not say what it used each day`)).join('\n\n') || 'No account here yet');
+}
+
 // All factories of this person on one screen. Without a terminal, or with --json, they are read once.
 async function openAll(argv, view) {
   const wrong = argv.find((a) => a.startsWith('-') && a !== '--json');
@@ -237,7 +248,7 @@ async function openAll(argv, view) {
     if (dirs.length) remember(dirs[0]);
     const all = withLive({ keep: screen });
     if (view && !screen) return await tellAccounts(argv.includes('--json'));
-    if (screen) return await show(all, cli, { view, folder: clean(path.basename(path.resolve('.'))), wide: tooWide('.'), here: fs.realpathSync.native('.'), add: () => remember('.'), find: () => withLive({ keep: true }), hide });
+    if (screen) return await show(all, cli, { view, folder: clean(path.basename(path.resolve('.'))), wide: tooWide('.'), here: fs.realpathSync.native('.'), add: (at = '.') => remember(at), find: () => withLive({ keep: true }), hide });
     for (const [s, n] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.once(s, () => { endAll(); process.exit(n); });
     const read = await Promise.all(all.map((f) => statusOf(f, cli)));
     if (argv.includes('--json')) return console.log(JSON.stringify({ version: 1, tool: pkg.version, factories: all.map((f, i) => ({ name: f.name, folder: f.folder, verdict: verdict(read[i]), ...read[i] })) }, null, 2));
@@ -255,6 +266,7 @@ async function main(argv) {
   // A person who starts it plainly gets the screen. An agent has no terminal, and gets the audit.
   if (!argv.length && atTerminal()) return openAll([]);
   if (argv[0] === 'open' && !argv.includes('--help')) return openAll(argv.slice(1));
+  if (argv[0] === 'usage' && !argv.includes('--help')) return argv.slice(1).some((a) => a !== '--json') ? fail('usage takes only --json') : tellUsage(argv.includes('--json'));
   if (argv[0] === 'accounts' && !argv.includes('--help')) return argv.slice(1).some((a) => a !== '--json') ? fail('accounts takes only --json') : openAll(argv.slice(1), 'accounts');
   if (argv.includes('--help')) return console.log(HELP);
   if (argv.includes('--version')) return console.log(pkg.version);

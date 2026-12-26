@@ -14,14 +14,18 @@ export const newAccountForm = (kinds) => ({ kind: 'account', title: 'Add an acco
   says: kinds.length ? ['The agent opens its own sign-in, right here. OpenFactory never sees your password or your keys.', 'Check what your plans allow before you use several of one kind.'] : ['No agent was found here that can hold several sign-ins. Install Claude Code or Codex first.'] });
 
 // Only what that agent can be told as it opens.
-const chatFields = (chats, who) => { const c = chats[valueOf({ fields: [who] }, 'account')] ?? {}; return [...(c.words ? [text('words', 'What do you want to do?', 'Enter starts it. Leave it empty to open the app of the agent itself.')] : []), who, ...(c.model ? [...(c.models?.length ? [choice('model', 'Which model', [{ value: null, label: 'As that account is set' }, ...c.models.map((m) => ({ value: m, label: m }))])] : []),
-  text('named', c.models?.length ? 'Or another model, by its exact name' : 'Which model, by its exact name', 'You can leave this empty.')] : [])]; };
+const chatFields = (chats, who, folder) => { const c = chats[valueOf({ fields: [who] }, 'account')] ?? {}; return [...(c.words || c.ask ? [text('words', 'What do you want to do?', 'Enter starts it. Leave it empty to open the app of the agent itself.')] : []), who, ...(c.model ? [...(c.models?.length ? [choice('model', 'Which model', [{ value: null, label: 'As that account is set' }, ...c.models.map((m) => ({ value: m, label: m }))])] : []),
+  text('named', c.models?.length ? 'Or another model, by its exact name' : 'Which model, by its exact name', 'You can leave this empty.')] : []), ...(folder === undefined ? [] : [{ ...text('folder', 'In which folder', 'The folder of a project.'), value: folder }])]; };
 /** A chat with one agent: the account, the model and the first words. */
-export function newChat({ names, room = {}, chats, account }) {
+export function newChat({ names, room = {}, chats, account, folder, words: begun, ours }) {
   const first = Math.max(0, account ? names.indexOf(account) : names.findIndex((n) => free(room[n])));
-  return { kind: 'chat', title: 'New chat', send: 'Start it', on: 0, blocked: !names.length, chats, fields: chatFields(chats, choice('account', 'With which account', pickOf(names, room), first)),
+  return { kind: 'chat', title: 'New chat', send: 'Start it', on: 0, blocked: !names.length, chats, folder, ours, typed: begun ? { words: begun } : {}, fields: chatFields(chats, choice('account', 'With which account', pickOf(names, room), first), folder).map((f) => (f.id === 'words' && begun ? { ...f, value: begun } : f)),
     says: names.length ? ['Claude Code and Codex answer right here. They can read, change and run things in this folder, with the permissions of that agent. Only in a project you trust. Without first words, or with another agent, its own app opens.'] : ['No agent was found here. Install Claude Code or Codex, or press a and add an account.'] };
 }
+
+/** A factory in any folder. A folder that is not there yet becomes a new project. */
+export const newFactory = (folder) => ({ kind: 'factory', title: 'Set up a factory', send: 'Go on', on: 0, fields: [{ ...text('folder', 'In which folder?', 'The folder of your project. One that is not there yet is made.'), value: folder }],
+  says: ['Next you see what it would add. Nothing is written into a project before you say so there.'] });
 
 /** A new piece of work. `flows` are the workflows of the project, or `why` says why none can be followed. */
 export function newTask({ flows, why, names, loose, room = {} }) {
@@ -51,7 +55,8 @@ export function formOf(of, t, names, room = {}) {
 export function commandOf(form) {
   const v = (id) => valueOf(form, id);
   if (form.kind === 'new') return !v('task') ? { missing: 'task' } : { args: ['run', v('task'), ...(v('flow') ? ['--workflow', v('flow'), '--review-with', v('reader')] : []), '--with', v('builder')] };
-  if (form.kind === 'chat') return { args: [v('account'), v('named') || v('model') || null, v('words') || ''] };
+  if (form.kind === 'chat') return { args: [v('account'), v('named') || v('model') || null, v('words') || '', ...(form.folder === undefined ? [] : [v('folder')])] };
+  if (form.kind === 'factory') return !v('folder') ? { missing: 'folder' } : { args: [v('folder')] };
   if (form.kind === 'account') return !v('name') ? { missing: 'name' } : { args: [v('agent'), v('name')] };
   if (form.kind === 'answer') return !v('answer') ? { missing: 'answer' } : { args: ['run', '--on', form.task, '--answer', v('answer')] };
   if (form.kind === 'again') return { args: ['run', '--on', form.task, ...(form.flow ? [form.reads ? '--review-with' : '--with', v('who')] : ['--with', v('who'), '--as', form.reads ? 'reviewer' : 'builder'])] };
@@ -61,7 +66,7 @@ export function commandOf(form) {
 const typedIn = (form) => Object.fromEntries(form.fields.filter((f) => f.type === 'text').map((f) => [f.id, f.value]));
 const at = (fields) => ({ fields, on: fields.findIndex((f) => f.id === 'account') });
 // Another account has other models. What was typed stays, also past one that has no field for it.
-const turned = (form) => (form.kind === 'chat' && form.fields[form.on].id === 'account' ? { ...form, typed: { ...form.typed, ...typedIn(form) }, ...at(chatFields(form.chats, form.fields[form.on]).map((f) => (f.options ? f : { ...f, value: typedIn(form)[f.id] ?? form.typed?.[f.id] ?? '' }))) } : form);
+const turned = (form) => (form.kind === 'chat' && form.fields[form.on].id === 'account' ? { ...form, typed: { ...form.typed, ...typedIn(form) }, ...at(chatFields(form.chats, form.fields[form.on], form.folder).map((f) => (f.options ? f : { ...f, value: typedIn(form)[f.id] ?? form.typed?.[f.id] ?? f.value }))) } : form);
 
 /** A form after a key. `quick` is a key that came too fast for a hand: pasted text, whose line breaks never send anything. Null closes the form. */
 export function fill(form, char, key, { quick = false } = {}) {

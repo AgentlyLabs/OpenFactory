@@ -31,7 +31,7 @@ How Codex does what [the standard](../STANDARD.md) asks. Checked against https:/
   "command": "codex",
   "tested": "0.178.0-alpha.5",
   "run": { "builder": ["exec", "--ignore-user-config", "--sandbox", "workspace-write", "{task}"], "reviewer": ["exec", "--ignore-user-config", "--sandbox", "read-only", "{task}"] },
-  "account": { "home": "CODEX_HOME", "usual": ".codex", "signIn": ["login"], "signOut": ["logout"], "keys": ["CODEX_API_KEY", "CODEX_ACCESS_TOKEN"], "state": ["login", "status"], "log": "sessions" },
+  "account": { "home": "CODEX_HOME", "usual": ".codex", "signIn": ["login"], "signOut": ["logout"], "keys": ["CODEX_API_KEY", "CODEX_ACCESS_TOKEN"], "state": ["login", "status"], "log": "sessions", "server": ["app-server"] },
   "chat": { "model": "--model", "models": [], "list": ["debug", "models"], "words": true,
     "ask": { "first": ["exec", "--sandbox", "workspace-write", "--skip-git-repo-check"], "next": ["exec", "--sandbox", "workspace-write", "resume", "{session}", "--skip-git-repo-check"], "last": ["--json", "-"] } },
   "places": ["/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"],
