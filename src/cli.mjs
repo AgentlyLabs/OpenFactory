@@ -22,6 +22,7 @@ import { list, load, start, step, workers } from './run.mjs';
 import { limitProblem, toWatch, watch } from './watch.mjs';
 import { byPerson, flowOf, follow as goAlong, whereTo } from './flow.mjs';
 import { goals, toGoals } from './goals.mjs';
+import { byNpm, latest, mayLook, newer, update } from './update.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -69,6 +70,8 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
 
   ${COMMAND} guide [name]      print the steps for an agent to follow
                               names: ${Object.keys(GUIDES).join(', ')}
+
+  ${COMMAND} update            install the newest version. The screen says when there is one
 
   --json              everything, as JSON
   --compare <file>    compare with an earlier --json output
@@ -235,6 +238,15 @@ async function tellUsage(asJson) {
   return console.log(all.map(([a, s]) => (s ? `${a.name}\n  ${many(s.tokens)} tokens in 7 days, ${many(s.today)} today, ${many(s.before)} the week before${s.partial ? ' (still counting, run it again)' : ''}\n  each day: ${s.days.map(many).join(' · ')}${s.models.length ? `\n  ${s.models.map(([m, t]) => `${m} ${many(t)}`).join(' · ')}` : ''}` : `${a.name}\n  ${a.title} does not say what it used each day`)).join('\n\n') || 'No account here yet');
 }
 
+// `u` leaves the screen, installs, and opens the new one in its place.
+async function afterScreen(wish, cli, view = 'open') {
+  if (wish !== 'update') return;
+  const r = await update(ROOT);
+  console.log(r.text);
+  process.exitCode = r.ok ? 0 : 1;
+  if (r.done) process.exitCode = spawnSync(process.execPath, [cli, view], { stdio: 'inherit' }).status ?? 1;
+}
+
 // All factories of this person on one screen. Without a terminal, or with --json, they are read once.
 async function openAll(argv, view) {
   const wrong = argv.find((a) => a.startsWith('-') && a !== '--json');
@@ -248,7 +260,8 @@ async function openAll(argv, view) {
     if (dirs.length) remember(dirs[0]);
     const all = withLive({ keep: screen });
     if (view && !screen) return await tellAccounts(argv.includes('--json'));
-    if (screen) return await show(all, cli, { view, folder: clean(path.basename(path.resolve('.'))), wide: tooWide('.'), here: fs.realpathSync.native('.'), add: (at = '.') => remember(at), find: () => withLive({ keep: true }), hide });
+    const look = mayLook() ? async () => { const [n, can] = await Promise.all([latest(), byNpm(ROOT)]); return n && newer(n.version, pkg.version) ? { version: n.version, can } : null; } : undefined;
+    if (screen) return await afterScreen(await show(all, cli, { view, folder: clean(path.basename(path.resolve('.'))), wide: tooWide('.'), here: fs.realpathSync.native('.'), add: (at = '.') => remember(at), find: () => withLive({ keep: true }), hide, look }), cli, view);
     for (const [s, n] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.once(s, () => { endAll(); process.exit(n); });
     const read = await Promise.all(all.map((f) => statusOf(f, cli)));
     if (argv.includes('--json')) return console.log(JSON.stringify({ version: 1, tool: pkg.version, factories: all.map((f, i) => ({ name: f.name, folder: f.folder, verdict: verdict(read[i]), ...read[i] })) }, null, 2));
@@ -266,6 +279,7 @@ async function main(argv) {
   // A person who starts it plainly gets the screen. An agent has no terminal, and gets the audit.
   if (!argv.length && atTerminal()) return openAll([]);
   if (argv[0] === 'open' && !argv.includes('--help')) return openAll(argv.slice(1));
+  if (argv[0] === 'update' && !argv.includes('--help')) { if (argv.length > 1) return fail('update takes nothing else'); const r = await update(ROOT); if (!r.ok) process.exitCode = 1; return console.log(r.text); }
   if (argv[0] === 'usage' && !argv.includes('--help')) return argv.slice(1).some((a) => a !== '--json') ? fail('usage takes only --json') : tellUsage(argv.includes('--json'));
   if (argv[0] === 'accounts' && !argv.includes('--help')) return argv.slice(1).some((a) => a !== '--json') ? fail('accounts takes only --json') : openAll(argv.slice(1), 'accounts');
   if (argv.includes('--help')) return console.log(HELP);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.0
+
+- **New: the screen says when a newer version is out.** `u` installs it and opens the new one in its place. `openfactory update` does the same from the terminal.
+  It reads the public list of versions through `git` and `npm`, and says nothing about you. `OPENFACTORY_NO_UPDATE_CHECK=1` turns the look off.
+
 ## 1.14.0
 
 - **New: set up a factory in any folder, from the screen** (`n`). A folder that is not there yet becomes a new project. Then one of your accounts fits it to the
