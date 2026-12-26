@@ -14,13 +14,13 @@ export const newAccountForm = (kinds) => ({ kind: 'account', title: 'Add an acco
   says: kinds.length ? ['The agent opens its own sign-in, right here. OpenFactory never sees your password or your keys.', 'Check what your plans allow before you use several of one kind.'] : ['No agent was found here that can hold several sign-ins. Install Claude Code or Codex first.'] });
 
 // Only what that agent can be told as it opens.
-const chatFields = (chats, who) => { const c = chats[valueOf({ fields: [who] }, 'account')] ?? {}; return [who, ...(c.model ? [...(c.models?.length ? [choice('model', 'Which model', [{ value: null, label: 'As that account is set' }, ...c.models.map((m) => ({ value: m, label: m }))])] : []),
-  text('named', c.models?.length ? 'Or another model, by its exact name' : 'Which model, by its exact name', 'You can leave this empty.')] : []), ...(c.words ? [text('words', 'Your first words', 'You can leave this empty.')] : [])]; };
+const chatFields = (chats, who) => { const c = chats[valueOf({ fields: [who] }, 'account')] ?? {}; return [...(c.words ? [text('words', 'What do you want to do?', 'Enter starts it. Leave it empty to open the app of the agent itself.')] : []), who, ...(c.model ? [...(c.models?.length ? [choice('model', 'Which model', [{ value: null, label: 'As that account is set' }, ...c.models.map((m) => ({ value: m, label: m }))])] : []),
+  text('named', c.models?.length ? 'Or another model, by its exact name' : 'Which model, by its exact name', 'You can leave this empty.')] : [])]; };
 /** A chat with one agent: the account, the model and the first words. */
 export function newChat({ names, room = {}, chats, account }) {
   const first = Math.max(0, account ? names.indexOf(account) : names.findIndex((n) => free(room[n])));
-  return { kind: 'chat', title: 'Open a chat', send: 'Open it', on: 0, blocked: !names.length, chats, fields: chatFields(chats, choice('account', 'With which account', pickOf(names, room), first)),
-    says: names.length ? ['It opens right here, as you know it, in this project. When you leave it, you are back.'] : ['No agent was found here. Install Claude Code or Codex, or press c and add an account.'] };
+  return { kind: 'chat', title: 'New chat', send: 'Start it', on: 0, blocked: !names.length, chats, fields: chatFields(chats, choice('account', 'With which account', pickOf(names, room), first)),
+    says: names.length ? ['Claude Code and Codex answer right here. They can read, change and run things in this folder, with the permissions of that agent. Only in a project you trust. Without first words, or with another agent, its own app opens.'] : ['No agent was found here. Install Claude Code or Codex, or press a and add an account.'] };
 }
 
 /** A new piece of work. `flows` are the workflows of the project, or `why` says why none can be followed. */
@@ -59,8 +59,9 @@ export function commandOf(form) {
 }
 
 const typedIn = (form) => Object.fromEntries(form.fields.filter((f) => f.type === 'text').map((f) => [f.id, f.value]));
+const at = (fields) => ({ fields, on: fields.findIndex((f) => f.id === 'account') });
 // Another account has other models. What was typed stays, also past one that has no field for it.
-const turned = (form) => (form.kind === 'chat' && form.fields[form.on].id === 'account' ? { ...form, typed: { ...form.typed, ...typedIn(form) }, fields: chatFields(form.chats, form.fields[0]).map((f) => (f.options ? f : { ...f, value: typedIn(form)[f.id] ?? form.typed?.[f.id] ?? '' })) } : form);
+const turned = (form) => (form.kind === 'chat' && form.fields[form.on].id === 'account' ? { ...form, typed: { ...form.typed, ...typedIn(form) }, ...at(chatFields(form.chats, form.fields[form.on]).map((f) => (f.options ? f : { ...f, value: typedIn(form)[f.id] ?? form.typed?.[f.id] ?? '' }))) } : form);
 
 /** A form after a key. `quick` is a key that came too fast for a hand: pasted text, whose line breaks never send anything. Null closes the form. */
 export function fill(form, char, key, { quick = false } = {}) {
@@ -68,7 +69,19 @@ export function fill(form, char, key, { quick = false } = {}) {
   const at = form.fields[form.on];
   const to = (n) => ({ ...form, missing: undefined, on: Math.max(0, Math.min(last, n)) });
   const set = (more) => ({ ...form, missing: undefined, fields: form.fields.map((f, i) => (i === form.on ? { ...f, ...more } : f)) });
-  const add = (t) => (at?.type === 'text' ? set({ value: `${at.value}${t}`.slice(0, MOST) }) : form);
+  const add = (t) => { const value = at?.type === 'text' ? `${at.value.slice(0, caret)}${t}${at.value.slice(caret)}` : ''; return at?.type === 'text' && value.length <= MOST ? set({ value, caret: caret + t.length }) : form; };
+  // Text is written where the cursor stands.
+  const caret = at?.type === 'text' ? Math.min(at.caret ?? at.value.length, at.value.length) : 0;
+  const before = at?.type === 'text' ? [...segments.segment(at.value.slice(0, caret))].at(-1)?.segment.length ?? 0 : 0;
+  // A new chat: the words, and the account under them. Up and down choose the account while the words stay, tab goes to the model.
+  if (form.kind === 'chat') {
+    const who = form.fields.findIndex((f) => f.id === 'account');
+    const stops = form.fields.map((_, i) => i).filter((i) => i !== who);
+    const by = { up: -1, down: 1 }[key];
+    if (by && !quick) { const f = form.fields[who]; if (!f.options.length) return form; const next = turned({ ...form, on: who, fields: form.fields.map((x, i) => (i === who ? { ...f, at: (f.at + by + f.options.length) % f.options.length } : x)) }); const back = next.fields.findIndex((x) => x.id === at?.id && x.id !== 'account'); return { ...next, on: back >= 0 ? back : next.fields.findIndex((x) => x.id !== 'account') < 0 ? next.on : next.fields.findIndex((x) => x.id !== 'account') }; }
+    if (key === 'tab' && !quick) return stops.length ? to(stops[(stops.indexOf(form.on) + 1) % stops.length]) : form;
+    if ((key === 'return' || key === 'enter') && !quick) return form.blocked ? form : { ...form, args: commandOf(form).args };
+  }
   switch (key) {
     case 'escape': return null;
     case 'up': return to(form.on - 1);
@@ -81,10 +94,10 @@ export function fill(form, char, key, { quick = false } = {}) {
       const { missing, args } = commandOf(form);
       return missing ? { ...form, missing, on: form.fields.findIndex((f) => f.id === missing) } : { ...form, args };
     }
-    case 'left': case 'right': return at?.type === 'pick' && at.options.length ? turned(set({ at: (at.at + (key === 'left' ? -1 : 1) + at.options.length) % at.options.length })) : form;
-    case 'backspace': return at?.type === 'text' ? set({ value: [...segments.segment(at.value)].slice(0, -1).map((s) => s.segment).join('') }) : form;
-    case 'ctrl-u': return at?.type === 'text' ? set({ value: '' }) : form;
-    case 'ctrl-w': return at?.type === 'text' ? set({ value: at.value.replace(/\S+\s*$/, '') }) : form;
+    case 'left': case 'right': if (at?.type === 'text') return set({ caret: key === 'left' ? caret - before : caret + ([...segments.segment(at.value.slice(caret))][0]?.segment.length ?? 0) }); return at?.type === 'pick' && at.options.length ? turned(set({ at: (at.at + (key === 'left' ? -1 : 1) + at.options.length) % at.options.length })) : form;
+    case 'backspace': return at?.type === 'text' ? set({ value: at.value.slice(0, caret - before) + at.value.slice(caret), caret: caret - before }) : form;
+    case 'ctrl-u': return at?.type === 'text' ? set({ value: '', caret: 0 }) : form;
+    case 'ctrl-w': return at?.type === 'text' ? set({ value: at.value.slice(0, caret).replace(/\S+\s*$/, '') + at.value.slice(caret), caret: at.value.slice(0, caret).replace(/\S+\s*$/, '').length }) : form;
     default: return char && !/[\x00-\x1f\x7f-\x9f]/.test(char) ? add(char) : form;
   }
 }

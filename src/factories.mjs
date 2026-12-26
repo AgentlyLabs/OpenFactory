@@ -7,7 +7,7 @@ import { clean } from './keys.mjs';
 import { goals } from './goals.mjs';
 import { agents, projectOf, running as live } from './live.mjs';
 import { program, readInside, within } from './read.mjs';
-import { home, keepNew, list } from './run.mjs';
+import { discard, home, keepNew, list } from './run.mjs';
 import { taskOf } from './tasks.mjs';
 import { counted } from './pace.mjs';
 import { limitProblem, watch } from './watch.mjs';
@@ -54,7 +54,7 @@ export function remember(dir) {
   const all = factories();
   if (all.some((f) => f.folder === folder)) return all;
   const away = hidden().find((h) => h.folder === folder);
-  if (away) stop(`This project is hidden. Delete ${away.file} to see it again`);
+  if (away) { discard('hidden', path.basename(away.file)); return remember(dir); } // the person wants it back
   if (listed().some((f) => f.folder === folder)) return all;
   const name = clean(path.basename(folder)).trim() || 'factory';
   put(folderOf(), name, { name, folder });

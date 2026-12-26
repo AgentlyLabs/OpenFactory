@@ -8,7 +8,7 @@ import { cleanEnv, factories } from './factories.mjs';
 import { clean } from './keys.mjs';
 import { projectOf } from './live.mjs';
 import { within } from './read.mjs';
-import { added, apart, find, keepNew, own, tail, whereIs, workers } from './run.mjs';
+import { added, apart, find, home, keepNew, own, tail, whereIs, workers } from './run.mjs';
 import os from 'node:os';
 
 const DAY = 86_400_000;
@@ -40,6 +40,35 @@ export function fromLog(text, now) {
   const r = line && find(json(line));
   return !r ? null : { plan: word(r.plan_type), limits: [r.primary, r.secondary].filter((w) => w && Number.isFinite(w.used_percent) && !(w.resets_at * 1000 < now)).map((w) => ({ title: windowOf(w.window_minutes), used: w.used_percent, resets: w.resets_at ? new Date(w.resets_at * 1000).toISOString() : null, main: true })) };
 }
+/** The limits in `agy usage --json`: groups of models that share a limit for five hours and one for the week. The first group is the plan's own. */
+export const fromGroups = (said) => (said?.command?.data?.groups ?? []).flatMap((g, i) => (g.buckets ?? []).filter((b) => Number.isFinite(b.remaining_fraction) && ['5h', 'weekly'].includes(b.window)).map((b) => ({
+  title: `${b.window === '5h' ? 'Now, 5 hours' : 'This week'}${i ? `, ${g.name ?? 'other models'}` : ''}`, used: Math.round((1 - b.remaining_fraction) * 100), resets: Date.parse(b.reset_time) > 0 ? new Date(b.reset_time).toISOString() : null, main: !i })));
+/** The limit in what Grok Build says of its plan. */
+export function fromBilling(b) {
+  const c = b?.config; const p = c?.currentPeriod;
+  const [from, to] = [p?.start ?? c?.billingPeriodStart, p?.end ?? c?.billingPeriodEnd].map((t) => Date.parse(t));
+  return { plan: word(b?.subscription_tier), limits: Number.isFinite(c?.creditUsagePercent) ? [{ title: windowOf(from && to ? (to - from) / 60_000 : Infinity), used: Math.round(c.creditUsagePercent), resets: to ? new Date(to).toISOString() : null, main: true }] : [] };
+}
+/** Asks an agent over its own protocol, one JSON line for each question: is anybody signed in, and what does the plan say. Null when nobody is. */
+function askLines(file, args, env, question) {
+  return new Promise((resolve) => {
+    if (left) { resolve(null); return; }
+    const child = execFile(file, args, { cwd: place(), env, timeout: 20_000, maxBuffer: 1 << 22, windowsHide: true }, () => { open.delete(child); resolve(said); });
+    open.add(child);
+    let said; let rest = '';
+    const ask = (id, method, params) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+    child.stdin.on('error', () => {});
+    child.stdout.on('data', (t) => {
+      const lines = `${rest}${t}`.split('\n'); rest = lines.pop();
+      for (const d of lines.map(json)) {
+        if (d?.id === 1) { if (d.result?.authMethods?.some((m) => m.id === 'cached_token')) ask(2, 'authenticate', { methodId: 'cached_token', _meta: { headless: true } }); else { said = null; child.kill(); } }
+        if (d?.id === 2) { if (d.error) { said = null; child.kill(); } else { said = {}; ask(3, question, {}); } }
+        if (d?.id === 3) { said = d.result ?? {}; child.kill(); }
+      }
+    });
+    ask(1, 'initialize', { protocolVersion: 1, clientCapabilities: {} });
+  });
+}
 const names = (dir) => { try { return fs.readdirSync(dir).sort().reverse(); } catch { return []; } };
 function newestLog(at) {
   for (const y of names(at).slice(0, 2)) for (const m of names(path.join(at, y)).slice(0, 3)) for (const d of names(path.join(at, y, m)).slice(0, 8)) for (const f of names(path.join(at, y, m, d)).slice(0, 6)) {
@@ -53,9 +82,36 @@ const programOf = (agent) => (agent.account?.command ? { ...agent, command: agen
 export function accounts() {
   const here = own('.');
   const work = workers(AGENTS, here);
+  const mine = new Set(added(AGENTS).map((w) => w.name));
   const has = (name) => work.some((w) => w.name === name);
   const talk = [...AGENTS.filter((a) => a.chat && !a.run && whereIs(programOf(a), here)).map((a) => ({ name: a.id, agent: a.id, env: {} })), ...added(AGENTS).filter((w) => !w.run)].filter((w) => !has(w.name)).map((w) => ({ ...w, talks: true, command: programOf(agentOf(w.agent)).command }));
-  return [...work, ...talk].map((w) => ({ name: w.name, agent: w.agent ?? null, title: agentOf(w.agent)?.name ?? w.command, command: w.command, env: w.env, state: 'asking', plan: null, limits: [], can: !!agentOf(w.agent)?.account, chats: !!agentOf(w.agent)?.chat, talks: !!w.talks }));
+  return [...work, ...talk].map((w) => ({ name: w.name, agent: w.agent ?? null, title: agentOf(w.agent)?.name ?? w.command, command: w.command, env: w.env, state: 'asking', plan: null, limits: [], can: !!agentOf(w.agent)?.account, chats: !!agentOf(w.agent)?.chat, talks: !!w.talks, added: mine.has(w.name) }));
+}
+
+const HOURS = 24;
+/** What was used at each hour this computer looked, the newest last. */
+const pastOf = (name) => { const at = path.join(home(), 'usage', name); return names(at).slice(0, HOURS).reverse().map((f) => Number(tail(path.join(at, f), 20))).filter(Number.isFinite); };
+/** Takes an account a person added off the list, after its agent signed it out. The folder stays, and is only passed over. */
+export async function takeOff(a) {
+  const how = agentOf(a.agent)?.account;
+  if (!a.added) throw new Error('Only an account you added here can be removed here');
+  const file = where(a.command);
+  if (how.signOut && file && !['out', 'gone'].includes(a.state) && !(await tell(file, how.signOut, envOf(a))).ok) throw new Error(`${a.title} could not sign it out, so it stays`);
+  keepNew(path.join(place(), a.name), 'removed', new Date().toISOString());
+}
+
+/** The names in what an agent prints as its models: a line for each, or a list as JSON. */
+export function modelsIn(out) {
+  const list = json(out)?.models;
+  if (Array.isArray(list)) return list.filter((m) => m.slug && m.visibility !== 'hide').map((m) => clean(m.slug));
+  return [...new Set(out.split('\n').flatMap((l) => /^\s*(?:[-*•✓]\s+)?([a-z][\w.:/@#-]*[-/][\w.:/@#-]+)(?:\s|$)/i.exec(clean(l))?.[1] ?? []))];
+}
+/** The models an account can chat with. Those we know come first, then what the agent itself lists. */
+export async function modelsOf(a) {
+  const chat = agentOf(a.agent)?.chat;
+  const file = chat?.list && where(a.command);
+  const said = file ? await tell(file, chat.list, envOf(a)) : null;
+  return [...new Set([...(chat?.models ?? []), ...(said?.ok ? modelsIn(said.out) : [])])];
 }
 
 /** What an account says about itself. No tokens are spent, and its name and address stay out of it. */
@@ -63,16 +119,25 @@ export async function askAccount(a, now = Date.now()) {
   const how = agentOf(a.agent)?.account;
   const file = where(a.command);
   if (!file) return { ...a, state: 'gone' };
-  if (!how?.state) return { ...a, state: 'unknown' };
+  if (!how?.state && !how?.asks) return { ...a, state: 'unknown' };
   const env = envOf(a);
-  const said = await tell(file, how.state, env);
-  if (!said.ok) return { ...a, state: 'out' };
-  const about = json(said.out);
-  let plan = word(about?.planTier) ?? word(about?.subscriptionType);
+  let plan = null;
   let limits = [];
-  if (how.usage) limits = fromUsage(json((await tell(file, how.usage, env)).out)?.result ?? '');
+  if (how.asks) {
+    const b = await askLines(file, how.asks.with, env, how.asks.plan);
+    if (!b) return { ...a, state: b === null ? 'out' : 'unknown' };
+    ({ plan, limits } = fromBilling(b));
+  } else {
+    const said = await tell(file, how.state, env);
+    if (!said.ok) return { ...a, state: 'out' };
+    const about = json(said.out);
+    plan = word(about?.planTier) ?? word(about?.subscriptionType);
+  }
+  if (how.usage) { const u = json((await tell(file, how.usage, env)).out); limits = u?.command ? fromGroups(u) : fromUsage(u?.result ?? ''); }
   if (how.log) { const r = fromLog(newestLog(path.join(a.env[how.home] ?? process.env[how.home] ?? path.join(process.env.HOME ?? process.env.USERPROFILE ?? '', how.usual), how.log)), now); if (r) { plan ??= r.plan; limits = r.limits; } }
-  return clean({ ...a, state: 'in', plan, limits, at: now });
+  const main = limits.find((l) => l.main);
+  if (main) try { keepNew(path.join(own('usage'), a.name), `${new Date(now).toISOString().slice(0, 13)}.json`, String(main.used)); } catch { /* this hour has one */ }
+  return clean({ ...a, state: 'in', plan, limits, past: pastOf(a.name), at: now });
 }
 
 export const worst = (a) => Math.max(-1, ...a.limits.filter((l) => l.main).map((l) => l.used));
@@ -89,7 +154,7 @@ export function workOf(tasks, now = Date.now()) {
 }
 
 /** The agents one more account can be made for. */
-export const kinds = () => AGENTS.filter((a) => a.account && whereIs(programOf(a), own('.'))).map((a) => ({ value: a.id, label: a.name }));
+export const kinds = () => AGENTS.filter((a) => a.account?.home && whereIs(programOf(a), own('.'))).map((a) => ({ value: a.id, label: a.name }));
 /** One more sign-in, with a folder of its own. The agent itself does the signing in. */
 export function newAccount(agent, name) {
   const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);

@@ -96,18 +96,19 @@ test('a form becomes one of our commands, and pasted lines never send it', () =>
   assert.deepEqual(commandOf(formOf(taskLine(t).acts[0].form, t, ['a', 'b'], room)).args.at(-1), 'a');
   assert.deepEqual(commandOf(type(newTask({ flows, names: ['b', 'a', 'c'], room }), 'x')).args.slice(-3), ['c', '--with', 'a']);
   let chat = newChat({ names: ['a', 'b', 'c'], chats: { a: { model: '--model', models: ['opus'], words: true }, b: { model: '-m', words: true }, c: {} } });
-  chat = fill(fill(chat, '', 'down'), '', 'right');
+  assert.deepEqual(chat.fields.map((f) => f.id), ['words', 'account', 'model', 'named']);
+  chat = fill(fill(chat, '', 'tab'), '', 'right');
   assert.deepEqual(commandOf(chat).args, ['a', 'opus', '']);
-  assert.deepEqual(commandOf(fill(fill(chat, '', 'up'), '', 'right')).args, ['b', null, '']);
+  assert.deepEqual(commandOf(fill(chat, '', 'down')).args, ['b', null, '']);
   // An agent that takes no words as it opens has no field for them, and what was typed stays for the others.
-  const typed = type({ ...chat, on: 3 }, '- --settings=x');
+  const typed = type({ ...chat, on: 0 }, '- --settings=x');
   assert.equal(commandOf(typed).args[2], 'settings=x');
-  const other = fill({ ...typed, on: 0 }, '', 'left');
+  const other = fill(typed, '', 'up');
   assert.deepEqual([other.fields.map((f) => f.id), commandOf(other).args], [['account'], ['c', null, '']]);
-  assert.equal(commandOf(fill(other, '', 'right')).args[2], 'settings=x');
+  assert.equal(commandOf(fill(other, '', 'down')).args[2], 'settings=x');
   // A form shows on every page, also where no factory is chosen, or one is still being read.
-  assert.match(frame({ factories: [{ name: 'One', folder: '/one' }], at: 1, status: {}, now, form: chat }, { width: 100, height: 44 }).map(plain).join('\n'), /With which account/);
-  for (const at of [0, 1]) assert.match(frame({ factories: [{ name: 'One', folder: '/one' }], at, status: { '/one': { ...NOTHING, at: now } }, now, form: chat }, { width: 100, height: 44 }).map(plain).join('\n'), /With which account/);
+  assert.match(frame({ factories: [{ name: 'One', folder: '/one' }], at: 1, status: {}, now, form: chat }, { width: 100, height: 44 }).map(plain).join('\n'), /Start it with/);
+  for (const at of [0, 1]) assert.match(frame({ factories: [{ name: 'One', folder: '/one' }], at, status: { '/one': { ...NOTHING, at: now } }, now, form: chat }, { width: 100, height: 44 }).map(plain).join('\n'), /Start it with/);
   assert.deepEqual(commandOf(type({ ...newAccountForm([{ value: 'codex', label: 'Codex' }]), on: 1 }, 'Work')).args, ['codex', 'Work']);
 });
 
@@ -156,9 +157,10 @@ test('one more account gets a folder of its own, joins the workers, and shows on
     assert.deepEqual(Object.values(roomIn(all)).map((r) => r.free), all.map(() => false));
     const state = { factories: [], at: 0, view: 'accounts', accounts: all, work: {}, now, line: 0, status: {} };
     for (const width of [60, 100, 140]) for (const l of frame(state, { width, height: 34 })) assert.ok(size(l) <= width);
-    assert.match(frame(state, { width: 130, height: 40 }).map(plain).join('\n'), /claude-code[^]*4% left/);
+    assert.match(frame(state, { width: 130, height: 40 }).map(plain).join('\n'), /Claude[^]*96% of the week/);
     assert.match(choices(state).flatMap((l) => l.parts.flat(2)).join('\n'), /This week: 4% left, 96% used/);
-    assert.match(plain(welcome({ folder: 'x' }, { width: 100, height: 40 }).join('\n')), /No factory needed:[^]*c your AI accounts[^]*t open a chat/);
-    assert.ok(choices(state).every((l) => l.acts.some((x) => x.signIn)));
+    assert.match(plain(welcome({ folder: 'x' }, { width: 100, height: 40 }).join('\n')), /No factory needed:[^]*a your AI accounts[^]*t open a chat/);
+    assert.ok(choices(state).slice(0, -1).every((l) => l.acts.some((x) => x.signIn)));
+    assert.equal(choices(state).at(-1).act.form.kind, 'account');
   } finally { for (const [k, v] of Object.entries(old)) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
 });

@@ -15,7 +15,7 @@ export const bold = (s) => (depth ? `\x1b[1m${s}\x1b[22m` : s);
 export const dim = (s) => ink(s, 'dim');
 export const mix = (a, b, t) => rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * Math.max(0, Math.min(1, t))));
 
-const segments = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+export const segments = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 // Wide signs, like Chinese and emoji, take two places in a terminal.
 const wide = (s) => (/\p{Extended_Pictographic}|[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{1f1e6}-\u{1f1ff}\u{20000}-\u{3ffff}]/u.test(s) ? 2 : 1);
 const NARROW = /^[\x20-\x7e\u00a0-\u00a8\u00aa-\u00ad\u00af-\u02ff\u2010-\u2027\u2190-\u2193\u2500-\u25a9\u25cb-\u25cf\u2800-\u28ff\u2713\u2717]*$/;
@@ -42,18 +42,22 @@ export const ground = (s, width) => { const l = size(s) > width ? cut(s, width) 
 export const HERE = '\u0001';
 export const pick = (chosen, line) => (chosen ? HERE + line : line);
 const POINTER = '▸';
-/** A card: a lighter ground with air around it. Without colour it is its title and its lines. */
+const EDGE = { pink: 'pink', warn: 'warn', bad: 'bad' };
+/** A card: a thin round line around its lines, in colour where it is chosen or needs a person. Without colour it is its title and its lines. */
 export function card(title, lines, width, tone = 'dim') {
   const inner = width - 4;
-  const all = [...(title ? [bold(ink(cut(title, inner), tone))] : []), ...lines];
-  if (!depth) return [...all.map((l) => (l[0] === HERE ? `${HERE}${cut(`${POINTER} ${l.slice(1)}`, width)}` : cut(l, width))), ''];
+  if (!depth) return [...[...(title ? [cut(title, inner)] : []), ...lines].map((l) => (l[0] === HERE ? `${HERE}${cut(`${POINTER} ${l.slice(1)}`, width)}` : cut(l, width))), ''];
+  const edge = mix(EDGE[tone] ?? 'line', 'base', EDGE[tone] ? 0.35 : 0);
+  const head = title ? ` ${cut(title, inner - 2)} ` : '';
   const row = (line) => {
     const here = line[0] === HERE;
+    if (here && line[1] === HERE) return `${HERE}${ink('│', edge)} ${pad(cut(line.slice(2), inner), inner)} ${ink('│', edge)}`; // the whole card is chosen, and its edge says so
     const l = here ? line.slice(1) : line;
-    const under = code(here ? RGB.line : RGB.raised, 48);
-    return `${here ? HERE : ''}${under}${here ? ink(POINTER, 'pink') : ' '} ${pad(size(l) > inner ? cut(l, inner) : l, inner).replaceAll('\x1b[49m', under)}  \x1b[49m`;
+    const under = code(RGB.raised, 48);
+    const text = pad(size(l) > inner ? cut(l, inner) : l, inner);
+    return `${here ? HERE : ''}${ink('│', edge)}${here ? `${under}${ink('▎', 'pink')}${text.replaceAll('\x1b[49m', under)} \x1b[49m` : ` ${text} `}${ink('│', edge)}`;
   };
-  return [ink('▄'.repeat(width), 'raised'), ...all.map(row), ink('▀'.repeat(width), 'raised')];
+  return [`${ink('╭─', edge)}${title ? ink(head, EDGE[tone] ?? 'dim') : ''}${ink(`${'─'.repeat(Math.max(0, width - 3 - size(head)))}╮`, edge)}`, ...lines.map(row), ink(`╰${'─'.repeat(width - 2)}╯`, edge)];
 }
 const GAP = 2;
 /** Cards next to each other, as high as the highest. Each is made for its width. */
@@ -66,9 +70,10 @@ export function beside(width, ...makes) {
   return done[0].map((_, row) => done.map((l, i) => (i === done.length - 1 ? l[row] : pad(l[row], wide[i] + GAP))).join(''));
 }
 /** Plain words over as many lines as they need, all of them. A word wider than a line goes on in the next. */
-export function whole(text, width) {
+export const whole = (text, width) => text.split('\n').flatMap((l) => filled(l, width));
+function filled(line, width) {
   const out = [''];
-  for (const w of text.split(' ')) {
+  for (const w of line.split(' ')) {
     if (out.at(-1) && size(out.at(-1)) + 1 + size(w) <= width) { out[out.length - 1] += ` ${w}`; continue; }
     if (out.at(-1)) out.push('');
     for (const { segment } of segments.segment(w)) { if (size(out.at(-1)) + wide(segment) > width) out.push(''); out[out.length - 1] += segment; }
@@ -117,7 +122,23 @@ export function blocks(colours, width) {
   const each = Math.max(1, Math.min(4, Math.floor(width / Math.max(1, colours.length)) - 1));
   return cut(colours.map((c) => ink((c === 'line' ? '─' : '━').repeat(each), c)).join(' '), width);
 }
-export const pill = (words, colour) => (depth ? on(ink(bold(` ${words} `), 'base'), colour) : `[${words}]`);
+/** A label: coloured words on a quiet ground of the same colour. */
+export const pill = (words, colour) => (depth ? on(ink(` ${words} `, mix(colour, 'white', 0.12)), mix('base', colour, 0.17)) : `[${words}]`);
+const VIOLET = [176, 130, 255];
+export const FLOW = [VIOLET, [240, 120, 190]];
+/** A bar whose colour runs along it. */
+export const run = (value, width, [from, to]) => { const n = value > 0 ? Math.max(1, Math.min(width, Math.round((value / 100) * width))) : 0; return Array.from({ length: width }, (_, i) => (i < n ? ink('━', mix(from, to, n < 2 ? 1 : i / (n - 1))) : ink('─', 'line'))).join(''); };
+const DOTS = [[1, 2, 4, 64], [8, 16, 32, 128]];
+/** A curve of fine dots, eight to a sign, brightest along its edge. */
+export function curve(list, width, high, [from, to], grow = 1) {
+  const top = Math.max(...list, 1);
+  const at = (x) => { const p = (x / (width * 2 - 1)) * (list.length - 1); const i = Math.floor(p); const t = (p - i) ** 2 * (3 - 2 * (p - i)); return ((list[i] + ((list[i + 1] ?? list[i]) - list[i]) * t) / top) * (high * 4 - 1) * grow; };
+  return Array.from({ length: high }, (_, y) => Array.from({ length: width }, (_, x) => {
+    let dots = 0; let edge = false;
+    for (let i = 0; i < 2; i++) { const v = Math.round(at(x * 2 + i)); for (let j = 0; j < 4; j++) { const up = (high - y) * 4 - 1 - j; if (up <= v) { dots |= DOTS[i][j]; edge ||= up >= v - 1; } } }
+    return dots ? ink(String.fromCharCode(0x2800 + dots), mix('base', mix(from, to, x / Math.max(1, width - 1)), edge ? 1 : 0.22 + 0.3 * ((high - y) / high))) : ' ';
+  }).join(''));
+}
 export const spinner = (tick) => ink('⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'[tick % 10], 'pink');
 
 /** A small picture, two dots high in each line. `rows` are signs, `colours` says which sign is which colour. */

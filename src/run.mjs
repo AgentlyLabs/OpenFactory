@@ -35,7 +35,7 @@ export function added(agents) {
   return (fs.existsSync(at) ? fs.readdirSync(at).sort() : []).flatMap((name) => {
     const own = json(path.join(at, name, 'account.json'));
     const agent = agents.find((a) => a.id === own?.agent && a.account);
-    if (!agent || !NAME.test(name)) return [];
+    if (!agent || !NAME.test(name) || fs.existsSync(path.join(at, name, 'removed'))) return [];
     const env = { ...Object.fromEntries((agent.account.keys ?? []).map((k) => [k, undefined])), [agent.account.home]: path.join(at, name, 'home') };
     return [{ name, agent: agent.id, command: whereIs(agent, at) ?? agent.command, run: agent.run, env, minutes: 60 }];
   });
@@ -65,8 +65,17 @@ const put = (file, text) => { const fd = fs.openSync(file, 'wx', 0o600); try { f
 export function keepNew(at, name, text) { fs.mkdirSync(at, { recursive: true, mode: 0o700 }); put(path.join(at, name), text); }
 /** A folder of ours under the home folder. */
 export function own(name) { const at = path.join(home(), name); fs.mkdirSync(at, { recursive: true, mode: 0o700 }); return at; }
+/** Deletes a chat, or the note that a project is hidden. The only place that deletes, and it reaches nothing but these two folders of ours. */
+export function discard(kind, name) {
+  if (!['chats', 'hidden'].includes(kind) || !/^[a-z0-9][a-z0-9.-]*$/i.test(name)) throw new Error(`Not one of ours to delete: ${name}`);
+  fs.rmSync(path.join(own(kind), name), { recursive: true });
+}
 /** A new log of ours, open for a program that writes to it. */
 export function newLog() { const file = path.join(own('screen'), `${Date.now()}-${process.pid}.log`); return { file, fd: fs.openSync(file, 'wx', 0o600) }; }
+/** What a program reads, and two new files for what it says. */
+export const channels = (at, n) => [['in', 'r'], ['out', 'wx'], ['err', 'wx']].map(([kind, how]) => { const file = path.join(at, `${n}.${kind}`); return how === 'r' ? fs.openSync(file, 'r') : fs.openSync(file, 'wx', 0o600); });
+/** The beginning of a file, up to `most`. */
+export function head(file, most) { const fd = fs.openSync(file, 'r'); try { const b = Buffer.alloc(Math.min(fs.fstatSync(fd).size, most)); fs.readSync(fd, b, 0, b.length, 0); return b.toString('utf8'); } finally { fs.closeSync(fd); } }
 /** The end of a file, however long it is. */
 export function tail(file, most) { const fd = fs.openSync(file, 'r'); try { const all = fs.fstatSync(fd).size; const b = Buffer.alloc(Math.min(all, most)); fs.readSync(fd, b, 0, b.length, all - b.length); return b.toString('utf8'); } finally { fs.closeSync(fd); } }
 const out = (dir, ...args) => { const r = git(dir, args); return r.status === 0 ? r.stdout.trim() : stop(`git ${args[0]}: ${(r.stderr || r.error?.message || '').trim()}`); };
@@ -94,7 +103,7 @@ function state(work, index) {
 /** Without what says that we were started from inside an agent's session. */
 export const apart = (env) => Object.fromEntries(Object.entries(env).filter(([k]) => !/^CLAUDE(CODE|_SESSION_ID|_CODE_(ENTRYPOINT|SESSION_ID))$/.test(k)));
 const booted = () => Math.round(Date.now() / 1000 - os.uptime());
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+export const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 // When each process started, by its number. Empty where there is no `ps`, as on Windows.
 export function starts(pids, top) {
   const ps = pids.length && process.platform !== 'win32' ? program('ps', top) : null;
@@ -103,13 +112,27 @@ export function starts(pids, top) {
     .map(([, pid, d, h, m, s]) => [Number(pid), Date.now() - (((Number(d ?? 0) * 24 + Number(h ?? 0)) * 60 + Number(m)) * 60 + Number(s)) * 1000]));
 }
 // Another program may have the number of one that ended without a word. Ours began with its step: the runner before it, the worker within moments.
-const same = (pid, began, slack) => { const at = starts([pid], os.homedir()).get(pid); return at === undefined || at <= Date.parse(began) + slack; };
+export const same = (pid, began, slack) => { const at = starts([pid], os.homedir()).get(pid); return at === undefined || at <= Date.parse(began) + slack; };
 const json = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 
 /** Stops a running step with all it started. The runner writes down why; Windows can only end it, and then the step counts as cut off. */
-export function stopRun(pid) {
+export function stopRun(pid, { group = false } = {}) {
   if (process.platform === 'win32') spawnSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'), ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore' });
-  else process.kill(pid, 'SIGTERM');
+  else if (!group) process.kill(pid, 'SIGTERM');
+  else {
+    // What the agent started, like a test run or a server, goes with it.
+    const all = (signal) => { try { process.kill(-pid, signal); } catch { /* it has ended */ } };
+    all('SIGTERM');
+    // Not let go of when the screen closes: one that does not listen would live on.
+    const since = Date.now();
+    const look = setInterval(() => {
+      let there = true;
+      try { process.kill(-pid, 0); } catch { there = false; }
+      if (there && Date.now() - since < 3000) return;
+      clearInterval(look);
+      if (there) all('SIGKILL');
+    }, 200);
+  }
 }
 
 export function load(id) {

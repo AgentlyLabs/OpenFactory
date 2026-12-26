@@ -3,21 +3,33 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
-import { accounts, askAccount, chatsOf, endAsking, kinds, newAccount, openWith, workOf } from './accounts.mjs';
+import { modelsOf, takeOff, accounts, askAccount, chatsOf, endAsking, kinds, newAccount, openWith, workOf } from './accounts.mjs';
 import { AGENTS } from './agents.mjs';
-import { setDepth } from './draw.mjs';
+import { segments, setDepth } from './draw.mjs';
 import { git, program } from './read.mjs';
 import { ask, cleanEnv, endAll, NOTHING, statusOf, withTasks, copyOf, isIn } from './factories.mjs';
 import { flowsOf } from './flow.mjs';
 import { fill, formOf, newAccountForm, newChat, newTask } from './form.mjs';
 import { clean } from './keys.mjs';
 import { apart, home, list, load, newLog, stopRun, workers } from './run.mjs';
-import { arrange, choices, frame, inside, opening, page, readToEnd, roomIn, settle, TABS, topOf, welcome } from './screen.mjs';
+import { removeChat, canChat, chatOf, chats, newChatIn, send } from './chats.mjs';
+import { talkingTo, hasSide, stops, arrange, choices, frame, inside, opening, page, readToEnd, roomIn, settle, TABS, topOf, welcome } from './screen.mjs';
+import { found } from './talk.mjs';
+
+/** What x takes away here: the chat or the factory that is chosen, in the sidebar, in a list or on its own page. */
+export function chosen(state, lines = []) {
+  if (state.open || state.form) return null;
+  const to = state.side ? stops(state).all[stops(state).here].to : { view: state.view, at: state.at || (state.line ?? 0) + 1, chat: lines[state.line ?? 0]?.chat };
+  const chat = ['chats', 'chat'].includes(to.view) && to.chat && state.chats?.find((c) => c.id === to.chat);
+  const factory = !to.view && to.at ? state.factories[to.at - 1] : null;
+  return chat ? { id: chat.id, chat: chat.id } : factory ? { id: factory.folder, factory } : null;
+}
 
 /** The state after a key, on a page of `long` lines of which `high` show. `quit`, `again` and `hide` say what the loop has to do. */
-export function press({ sure, ...state }, key, { high = 20, long = Infinity, top = state.from, ready = true, lines = [] } = {}) {
-  const go = (more) => ({ ...state, line: 0, from: 0, open: null, paged: false, ...more });
+export function press({ sure, ...state }, key, { high = 20, long = Infinity, top = state.from, ready = true, lines = [], wide = true } = {}) {
+  const go = (more) => ({ ...state, line: 0, from: 0, open: null, paged: false, side: false, ...more });
   const page = (by) => ({ ...state, paged: true, from: Math.max(0, Math.min(top + by, Math.max(0, long - high))) });
+  if (sure && key === 'escape') return state;
   const deep = state.at || state.view;
   const turn = (by) => (state.at && !state.view ? go({ tab: (state.tab + by + TABS.length) % TABS.length }) : state);
   const count = deep ? lines.length : state.factories.length;
@@ -25,29 +37,45 @@ export function press({ sure, ...state }, key, { high = 20, long = Infinity, top
   // An open line is kept as it was opened, so news that comes in meanwhile never puts another task under the key.
   const here = state.open ?? lines[state.line ?? 0];
   const act = state.open && state.sent?.id !== here.id && here.acts?.find((a) => a.key === key);
+  if (act?.twice && !sure) return { ...state, sure: true };
   if (act?.stop) return sure ? { ...state, stop: act.stop } : { ...state, sure: true };
   if (act) return { ...state, act };
   // Nobody hands on words they have not seen, so before the end of them the key does nothing.
   if (state.open && here.task && state.sent?.id !== here.id && /^[1-9]$/.test(key)) return !ready ? state : { ...state, start: { helper: Number(key) - 1, task: here.task } };
+  // In the sidebar the page follows, so a person sees where they are going before they go in.
+  if (state.side) {
+    const { all, here: now } = stops(state);
+    const to = { up: -1, k: -1, down: 1, j: 1 }[key];
+    if (to) return go({ ...all[Math.max(0, Math.min(all.length - 1, now + to))].to, side: true });
+    if (['right', 'l', 'return', 'tab', 'escape'].includes(key)) return { ...state, side: false };
+    if (['left', 'h', 'backspace'].includes(key)) return state;
+  }
+  const tabs = state.at && !state.view;
   switch (key) {
     case 'up': case 'k': return step(-1);
     case 'down': case 'j': return step(1);
     case 'return':
       if (!deep) return count ? go({ at: Math.min(count, (state.line ?? 0) + 1), tab: 0 }) : state;
       if (!here) return state;
+      if (here.act) return { ...state, act: here.act };
+      if (here.chat) return go({ view: 'chat', chat: here.chat, up: 0, draft: '', caret: 0, next: undefined, model: undefined, models: undefined });
       return state.open ? here.to ? go({ tab: TABS.indexOf(here.to.tab), to: here.to.id }) : state : { ...state, open: here, from: 0 };
     case 'escape': case 'backspace': return state.open ? { ...state, open: null, from: 0, paged: false } : state.view ? go({ view: undefined }) : state.at ? go({ at: 0, line: state.at - 1 }) : { ...state, quit: key === 'escape' };
-    case 'left': case 'h': return turn(-1);
-    case 'right': case 'l': case 'tab': return turn(1);
+    // Left leads out and right leads in: out of a line, over the pages of a factory, and to the sidebar.
+    case 'left': case 'h': return state.open ? { ...state, open: null, from: 0, paged: false } : tabs && state.tab ? turn(-1) : wide ? { ...state, side: true, paged: false } : deep ? press(state, 'backspace', { lines }) : state;
+    case 'right': case 'l': return state.open ? state : tabs ? (state.tab < TABS.length - 1 ? turn(1) : state) : press(state, 'return', { lines });
+    case 'tab': return turn(1);
     case 'space': case 'pagedown': return page(high);
     case 'pageup': case 'b': return page(-high);
     case 'r': return { ...state, again: true };
     case 't': return { ...state, act: { form: { kind: 'chat' } } };
-    case 'c': return state.view ? state : go({ view: 'accounts' });
-    case 'n': return state.view ? { ...state, act: { form: { kind: 'account' } } } : state.at ? { ...state, act: { form: { kind: 'new' } } } : state;
-    case 'a': return !state.at && !state.view && state.canAdd ? { ...state, add: true } : state;
-    // Twice, so a slip hides nothing.
-    case 'x': return !state.at || state.view || state.open ? state : sure ? { ...state, hide: state.factories[state.at - 1] } : { ...state, sure: true };
+    case 'c': return state.view === 'chats' ? state : go({ view: 'chats' });
+    case 'a': return state.view === 'accounts' ? state : go({ view: 'accounts' });
+    case 'f': return go({ view: undefined, at: 0 });
+    case 'n': return state.view === 'chats' ? { ...state, act: { form: { kind: 'chat' } } } : state.view ? { ...state, act: { form: { kind: 'account' } } } : state.at ? { ...state, act: { form: { kind: 'new' } } } : state;
+    case 'p': return !state.at && !state.view && state.canAdd ? { ...state, add: true } : state;
+    // Twice, so a slip takes nothing away.
+    case 'x': { const it = chosen(state, lines); return !it ? state : sure !== it.id ? { ...state, sure: it.id } : it.chat ? { ...state, remove: it.chat } : { ...state, hide: it.factory }; }
     case 'q': case 'ctrl-c': return { ...state, quit: true };
     default: return state;
   }
@@ -64,6 +92,7 @@ export const depthOf = (env) => (env.NO_COLOR || env.TERM === 'dumb' ? 0 : /true
 const EVERY_MS = 60_000;
 const ACCOUNTS_MS = 300_000;
 const TASKS_MS = 2000; // the tasks are small files, so they are read far more often
+const HELD_MS = 130; // a key that is held down repeats faster than this
 const HAND_MS = 12; // two keys closer together than this were pasted
 const TICK_MS = 110;
 const LIGHT_MS = 3600; // the light goes over the name, then the maker's
@@ -79,7 +108,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
     let began = calm || first ? 0 : Date.now();
     let last = [];
     let away = null; // the agent that has the terminal
-    const look = () => ({ ...state, canAdd: !wide && folder && !listed() ? folder : undefined, helpers: state.open ? helpersIn(state.factories[state.at - 1]?.folder) : [] });
+    const look = () => ({ ...state, home: folderHere ?? home(), canAdd: !wide && folder && !listed() ? folder : undefined, helpers: state.open ? helpersIn(state.factories[state.at - 1]?.folder) : [] });
     const busy = new Set();
     const dims = () => ({ width: stdout.columns, height: stdout.rows });
     const bare = () => !state.factories.length && !state.view && !state.form;
@@ -122,6 +151,83 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
       }
       if (state.sent?.id?.startsWith('task:')) { const x = tasks.find((y) => `task:${y.id}` === state.sent.id); if (!x || x.steps.length > state.sent.steps) state = { ...state, sent: undefined }; }
       state = settle(state);
+    };
+    // Chats are files too. The open one is looked at often while it answers, so its words appear as they are written.
+    let chatsAt = 0;
+    const readChats = (now = false) => {
+      const t = Date.now();
+      if (away || (!now && t - chatsAt < (state.chats?.some((c) => c.running) ? 350 : TASKS_MS))) return;
+      chatsAt = t;
+      const was = state.chats?.find((c) => c.id === state.chat)?.running;
+      state = settle({ ...state, chats: chats() });
+      if (was && !state.chats.find((c) => c.id === state.chat)?.running) { asking = false; readAccounts(); } // what it used shows at once
+    };
+    const say = (id, name, words, model) => {
+      const a = (state.accounts ?? accounts()).find((x) => x.name === name);
+      if (!a) throw new Error(`There is no account called ${name} here`);
+      if (!canChat(a.agent)) throw new Error(`${a.title} can't answer inside the screen yet. Press t to open it by itself`);
+      const at = chatOf(id).folder;
+      send(id, a, words, { file: openWith(a, {}).file, model, env: cleanEnv(fs.realpathSync.native(at), { own: true }) });
+      readChats(true);
+    };
+    const drop = (id) => {
+      try { removeChat(id); } catch (e) { return wrong(clean(e.message)); }
+      state = { ...state, view: 'chats', chat: undefined, side: false, line: 0, open: null, on: undefined, draft: '', caret: 0, models: undefined, model: undefined, sure: undefined };
+      readChats(true);
+    };
+    // Letters are words here, so every shortcut needs ctrl.
+    // The list of models: asked for once for each account, while the person can type a name already.
+    const lists = new Map();
+    const openModels = () => {
+      const a = talkingTo(state).account;
+      if (!a) return;
+      state = { ...state, models: { name: a.name, words: '', at: 0, all: lists.get(a.name) } };
+      if (!lists.has(a.name)) modelsOf(a).then(safe((all) => { lists.set(a.name, all); if (state.models?.name === a.name) { state = { ...state, models: { ...state.models, all, at: 0 } }; draw(); } }), () => {});
+    };
+    const typed = (char, key, k, quick) => {
+      const c = state.chats?.find((x) => x.id === state.chat);
+      const sure = state.sure;
+      state = { ...state, sure: undefined, note: undefined };
+      if (sure && k === 'escape') return draw();
+      if (key?.ctrl && key.name === 'd') { if (sure) drop(state.chat); else state = { ...state, sure: true }; return draw(); }
+      if (state.models) {
+        const m = state.models; const list = found(m);
+        if (k === 'escape' || (key?.ctrl && key.name === 'o')) state = { ...state, models: undefined };
+        else if (k === 'up' || k === 'down') state = { ...state, models: { ...m, at: Math.max(0, Math.min(list.length - 1, m.at + (k === 'up' ? -1 : 1))) } };
+        else if ((k === 'return' || k === 'enter') && !quick) state = { ...state, model: list[m.at] ?? '', models: undefined };
+        else if (k === 'backspace') state = { ...state, models: { ...m, at: 0, words: [...m.words].slice(0, -1).join('') } };
+        else if (char && !key?.ctrl && !key?.meta) state = { ...state, models: { ...m, at: 0, words: `${m.words}${clean(char)}`.slice(0, 120) } };
+        return draw();
+      }
+      const draft = state.draft ?? '';
+      const caret = Math.min(state.caret ?? draft.length, draft.length);
+      const write = (t) => ({ ...state, draft: draft.slice(0, caret) + t + draft.slice(caret), caret: caret + t.length });
+      const before = [...segments.segment(draft.slice(0, caret))].at(-1)?.segment.length ?? 0; // one sign can be several long
+      const after = [...segments.segment(draft.slice(caret))][0]?.segment.length ?? 0;
+      const word = /\S+\s*$/.exec(draft.slice(0, caret))?.[0].length ?? caret;
+      if (k === 'escape') state = settle({ ...state, view: 'chats', chat: undefined, model: undefined, open: null, note: undefined, on: `chat:${state.chat}` });
+      else if (k === 'left') state = !draft && hasSide(dims().width) ? { ...state, side: true } : { ...state, caret: caret - (key?.meta || key?.ctrl ? word : before) };
+      else if (k === 'right') state = { ...state, caret: caret + (key?.meta || key?.ctrl ? /^\s*\S*/.exec(draft.slice(caret))[0].length : after) };
+      else if (k === 'home' || (key?.ctrl && key.name === 'a')) state = { ...state, caret: 0 };
+      else if (k === 'end' || (key?.ctrl && key.name === 'e')) state = { ...state, caret: draft.length };
+      else if (key?.meta && ['b', 'f'].includes(key.name)) state = { ...state, caret: key.name === 'b' ? caret - word : caret + /^\s*\S*/.exec(draft.slice(caret))[0].length };
+      else if (k === 'up' || k === 'pageup') state = { ...state, up: Math.min(state.up + (k === 'up' ? 1 : 10), Math.max(0, page({ ...look(), now: Date.now() }, dims().width, dims().height).length - 4)) };
+      else if (k === 'down' || k === 'pagedown') state = { ...state, up: Math.max(0, state.up - (k === 'down' ? 1 : 10)) };
+      else if (key?.ctrl && key.name === 's') { const able = (state.accounts ?? []).filter((a) => canChat(a.agent) && !['out', 'gone'].includes(a.state)).map((a) => a.name); if (able.length) state = { ...state, model: undefined, next: able[(able.indexOf(state.next ?? c?.account) + 1) % able.length] }; }
+      else if (key?.ctrl && key.name === 'o') openModels();
+      else if (key?.ctrl && key.name === 'x') { const t = c?.turns.at(-1); if (t?.pid) stopRun(t.pid, { group: true }); readChats(true); }
+      else if (key?.ctrl && key.name === 'u') state = { ...state, draft: draft.slice(caret), caret: 0 };
+      else if (k === 'ctrl-w' || (k === 'backspace' && key?.meta)) state = { ...state, draft: draft.slice(0, caret - word) + draft.slice(caret), caret: caret - word };
+      else if (k === 'backspace') state = { ...state, draft: draft.slice(0, caret - before) + draft.slice(caret), caret: caret - before };
+      else if (k === 'delete') state = { ...state, draft: draft.slice(0, caret) + draft.slice(caret + after) };
+      else if (k === 'return' || k === 'enter') {
+        if (quick || key?.shift || key?.meta) state = write('\n');
+        else if (/^\/model\s*$/.test(draft)) { state = { ...state, draft: '', caret: 0 }; openModels(); }
+        else if (/^\/model\s+-/.test(draft)) return wrong('A model has a name, not an option');
+        else if (/^\/model\s+\S+\s*$/.test(draft)) state = { ...state, model: draft.trim().split(/\s+/)[1], draft: '', caret: 0 };
+        else if (draft.trim() && c && !c.running) { say(c.id, state.next ?? c.account, draft.trim(), state.model); state = { ...state, draft: '', caret: 0, up: 0, next: undefined, model: undefined }; }
+      } else if (char && !key?.ctrl && !key?.meta) { const more = char === '\t' ? ' ' : clean(char); state = write(char === ' ' ? ' ' : more); }
+      draw();
     };
     const wrong = (words) => { state = { ...state, note: words, from: 0, paged: false, sent: undefined, expect: undefined }; draw(); };
     // A command of ours that goes on when the screen is closed. What it says is kept, so its reason is known when it can't start.
@@ -187,7 +293,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
     } };
     // Whatever goes wrong, the person gets the terminal back.
     const safe = (f) => (...a) => { try { return f(...a); } catch (e) { return leave(e); } };
-    const timers = [setInterval(safe(readAccounts), ACCOUNTS_MS), setInterval(safe(read), EVERY_MS), setInterval(safe(() => { state.tick += calm ? 0 : 1; readTasks(); draw(); }), TICK_MS)];
+    const timers = [setInterval(safe(readAccounts), ACCOUNTS_MS), setInterval(safe(read), EVERY_MS), setInterval(safe(() => { state.tick += calm ? 0 : 1; readTasks(); readChats(); draw(); }), TICK_MS)];
     let left = false;
     const leave = (error) => {
       if (left) return;
@@ -200,8 +306,8 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
       if (error instanceof Error) reject(error); else resolve();
     };
     const stop = (signal) => { if (!(away && signal === 'SIGINT')) leave(); };
-    const give = () => { stdin.off('keypress', keys); stdin.setRawMode(false); stdin.pause(); stdout.write('\x1b[0m\x1b[?25h\x1b[?1049l'); };
-    const back = () => { stdout.write('\x1b[?1049h\x1b[?25l'); stdin.setRawMode(true); stdin.resume(); stdin.on('keypress', keys); };
+    const give = () => { pasting = false; stdin.off('keypress', keys); stdin.setRawMode(false); stdin.pause(); stdout.write('\x1b[0m\x1b[?25h\x1b[?2004l\x1b[?1049l'); };
+    const back = () => { stdout.write('\x1b[?1049h\x1b[?2004h\x1b[?25l'); stdin.setRawMode(true); stdin.resume(); stdin.on('keypress', keys); };
     // The agent gets this terminal, the project's folder and the words. No shell reads them.
     const hand = ({ helper, task }) => {
       const at = state.factories[state.at - 1];
@@ -219,19 +325,49 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
       return undefined;
     };
     let lastKey = 0;
+    let pasting = false;
+    let prior; // the key before this one
+    let sureOf; // a yes that waits a moment, in case the key is only held down
+    let asked = 0;
+    const drafts = new Map(); // what was written and not sent waits in its chat
     const heard = (char, key) => {
       const k = key?.ctrl && ['c', 'u', 'w'].includes(key.name) ? `ctrl-${key.name}` : key?.name;
-      const quick = Date.now() - lastKey < HAND_MS;
+      if (/^paste-(start|end)$/.test(k ?? '')) { pasting = k === 'paste-start'; return; }
+      if (pasting && Date.now() - lastKey > 1000) pasting = false; // its end got lost on the way
+      const quick = pasting || Date.now() - lastKey < HAND_MS;
+      if (state.sure && k !== 'escape' && k !== 'ctrl-c') {
+        const held = quick || sureOf || Date.now() - lastKey < HELD_MS || Date.now() - asked < 300;
+        clearTimeout(sureOf); sureOf = undefined; lastKey = Date.now();
+        if (!held) sureOf = setTimeout(safe(() => { sureOf = undefined; if (!left && !away) deal(char, key, k, false); }), HELD_MS);
+        return;
+      }
+      clearTimeout(sureOf); sureOf = undefined;
+      deal(char, key, k, quick);
+    };
+    const deal = (char, key, k, quick) => {
+      const was = state;
+      const twice = quick && prior === 'return' && k === 'enter'; // the two halves of one line break from Windows
+      prior = k;
+      if (twice) return;
       // Counted from when this one is dealt with: a pasted text comes at once, and drawing a long one takes a while.
       try { hear(char, key, k, quick); } finally { lastKey = Date.now(); }
+      if (state.sure && !was.sure) asked = Date.now();
+      if (was.view === state.view && was.chat === state.chat) return;
+      if (was.view === 'chat' && was.draft) drafts.set(was.chat, was.draft);
+      if (state.view === 'chat' && !state.draft && drafts.has(state.chat)) { const draft = drafts.get(state.chat); drafts.delete(state.chat); state = { ...state, draft, caret: draft.length }; draw(); }
     };
     const hear = (char, key, k, quick) => {
+      // A pasted text is words. Where nobody writes it does nothing, and it never answers "are you sure".
+      if (k !== 'ctrl-c' && quick && !state.form && !(state.view === 'chat' && !state.side) && char) return;
       if (state.form && k !== 'ctrl-c') {
+        const was = state.form;
         const { args, ...form } = fill(state.form, key?.ctrl || key?.meta ? '' : char, k, { quick }) ?? {};
         state = { ...state, paged: false, from: 0, form: args || !form.kind ? undefined : form };
         if (args && form.kind === 'chat') {
           const [name, model, words] = args;
           const cwd = state.factories[state.at - 1]?.folder ?? folderHere ?? home();
+          const a = (state.accounts ?? accounts()).find((x) => x.name === name);
+          if (words?.trim() && canChat(a?.agent)) { let id; try { id = newChatIn(cwd, words); say(id, name, words.trim(), model); state = { ...state, view: 'chat', chat: id, at: 0, up: 0, draft: '', caret: 0, next: undefined, model: undefined, open: null, side: false }; } catch (e) { if (id) removeChat(id); state = { ...state, form: was }; wrong(clean(e.message)); } return draw(); }
           try { lend({ ...openWith((state.accounts ?? accounts()).find((a) => a.name === name), { model, words }), folder: cwd }); } catch (e) { wrong(clean(e.message)); }
           return draw();
         }
@@ -246,8 +382,9 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
         }
         return draw();
       }
+      if (state.view === 'chat' && !state.side && k !== 'ctrl-c') { try { return typed(char, key, k, quick); } catch (e) { return wrong(clean(e.message)); } }
       if (!['q', 'escape', 'ctrl-c'].includes(k)) {
-        if (bare() && !['c', 't'].includes(k)) {
+        if (bare() && !['c', 'a', 't'].includes(k)) {
           if (k !== 'return' || wide) return undefined;
           try { state = { ...state, factories: add(), at: 1, tab: TABS.indexOf('Setup') }; } catch (e) { return leave(e); }
           began = Date.now(); read();
@@ -260,32 +397,34 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
       const { width, height } = dims();
       const high = inside(height);
       const all = page({ ...look(), now: Date.now() }, width, height);
-      const { again: fresh, hide: gone, start, to, act, stop: halt, add: more, ...next } = press({ ...state, canAdd: look().canAdd }, k ?? key?.sequence, { high, long: all.length, top: topOf(state, all, high), ready: readToEnd(state, all, { width, height }), lines: choices(state) });
+      const { again: fresh, hide: gone, remove: away, start, to, act, stop: halt, add: more, ...next } = press({ ...state, canAdd: look().canAdd }, k ?? key?.sequence, { high, long: all.length, top: topOf(state, all, high), wide: hasSide(width), ready: readToEnd(state, all, { width, height }), lines: choices(state) });
       state = settle({ ...next, on: to ?? (next.at === state.at && next.tab === state.tab && next.line === state.line ? state.on : undefined), note: next.open === state.open ? next.note : undefined, turned: calm ? undefined : next.at !== state.at || next.tab !== state.tab ? state.tick : state.turned }, true);
       if (start) return hand(start);
       const at = state.factories[state.at - 1];
       if (halt) stopTask(halt);
       if (act?.form) try { state = { ...state, form: formFor(act.form, at), from: 0, paged: false }; } catch (e) { return wrong(clean(e.message)); }
       if (act?.setup) setUp(at);
+      if (act?.takeOff) { const a = state.accounts.find((x) => x.name === act.takeOff); takeOff(a).then(safe(() => { if (!left) { asking = false; state = settle({ ...state, open: null, line: 0, from: 0 }); readAccounts(); draw(); } }), safe((e) => { if (!left) wrong(clean(e.message)); })); }
       if (act?.signIn) {
         try { return lend({ ...openWith(state.accounts.find((x) => x.name === act.signIn), { signIn: true }), folder: home(), after: () => { asking = false; readAccounts(); } }); } catch (e) { return wrong(clean(e.message)); }
       }
-      if (state.view && !view.view) readAccounts();
+      if (state.view === 'accounts' && view.view !== 'accounts') readAccounts();
       if (act?.run) { state = { ...state, note: undefined, sent: { id: state.open.id, steps: state.open.steps.length, says: 'It goes on …' } }; begin(act.run, at); }
       if (more) { try { take(add()); state = settle({ ...state, canAdd: undefined, at: state.factories.findIndex((f) => f.folder === folderHere) + 1, tab: TABS.indexOf('Setup'), line: 0, on: undefined }); read(); } catch (e) { wrong(clean(e.message)); } }
       if (state.quit) return leave();
-      if (gone) take(hide(gone));
+      if (gone) { take(hide(gone)); state = settle({ ...state, at: 0, line: 0, on: undefined }); }
+      if (away) drop(away);
       if (fresh) { read(); readAccounts(); }
       return draw();
     };
     const keys = safe(heard);
     // Another width breaks the words elsewhere, so an open line is read from its start again.
     const resized = safe(() => { if (state.open) state = { ...state, from: 0 }; again(); });
-    stdout.write('\x1b[?1049h\x1b[?25l\x1b[2J');
-    readline.emitKeypressEvents(stdin);
+    stdout.write('\x1b[?1049h\x1b[?2004h\x1b[?25l\x1b[2J');
+    readline.emitKeypressEvents(stdin, { escapeCodeTimeout: 40 });
     stdin.setRawMode(true); stdin.resume();
     stdin.on('keypress', keys); stdout.on('resize', resized);
     for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, stop);
-    safe(() => { draw(); read(); readAccounts(); })();
+    safe(() => { readChats(true); draw(); read(); readAccounts(); })();
   });
 }

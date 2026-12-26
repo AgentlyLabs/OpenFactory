@@ -57,28 +57,30 @@ openfactory                                       # from then on, in any project
 
 Without installing: `npx github:AgentlyLabs/openfactory`. The first time, Enter adds the project you are in.
 
-**Only want your AI plans in one place?** `openfactory accounts` shows what is left of each, by the hour and by the week, and opens a chat with any of
+**Only want your AI plans in one place?** `openfactory accounts` shows how much of each is used, by the hour and by the week, and opens a chat with any of
 them. No project and no factory needed.
 
 | | Key | |
 |---|---|---|
-| **1. Connect** | `c` | The AI plans you already have, as many accounts as you like, and what is left of each |
+| **1. Connect** | `a` | The AI plans you already have, as many accounts as you like, and how much of each is used |
 | **2. Set up** | `g` | A factory in any project, empty or not |
-| **3. Chat** | `t` | With any of them, and choose the model where the agent takes one |
+| **3. Chat** | `t` | With any of them, right in the screen. Change the model or the account at any message |
 | **4. Give work** | `n` | It is built, tried and reviewed by itself, in a copy of its own |
 | **5. Decide** | `Enter` | Follow each step, answer questions, send work on or back |
 | **6. Track** | start page | All your factories: what ships, how fast, what needs a look |
 
-<img src="assets/screen-accounts.png" width="100%" alt="The Accounts page with sample accounts: two for Claude Code, one for Codex and one for Grok Build, with the plan of each, how much of the five hours and of the week is left, and when it starts again">
+<img src="assets/screen-accounts.png" width="100%" alt="The Accounts page with sample accounts: two for Claude Code, one each for ChatGPT, Grok and Antigravity, with how much of the five hours and of the week is used, how it went over time, and when it starts again">
 
 **You choose who does the work.** Each agent signs in by itself, and OpenFactory never reads a password or a key. Check what your plans allow before you
 use several accounts of one kind.
 
-| | Several accounts | Chat | What is left | Builds and reviews |
+| | Several accounts | Chat | What is used | Builds and reviews |
 |---|---|---|---|---|
 | **Claude Code** | ✓ | ✓ | ✓ | ✓ |
 | **Codex** | ✓ | ✓ | ✓ | ✓ |
-| **Grok Build**, **Gemini CLI** | ✓ | ✓ | | With [a few lines of yours](docs/run.md#your-workers) |
+| **Grok Build** | ✓ | ✓ | ✓ | With [a few lines of yours](docs/run.md#your-workers) |
+| **Antigravity CLI** | | ✓ | ✓ | With [a few lines of yours](docs/run.md#your-workers) |
+| **Gemini CLI** | ✓ | In its own app | | With [a few lines of yours](docs/run.md#your-workers) |
 | **OpenCode** | | ✓ | | With [a few lines of yours](docs/run.md#your-workers) |
 
 We use the first two ourselves. The others follow their own docs, and we have not signed in with them yet.
@@ -89,26 +91,27 @@ We use the first two ourselves. The others follow their own docs, and we have no
 
 ## What an AI factory is
 
-**Six building blocks, the same in every factory.** What you put in them makes it a factory for software, or for something else. Here is what the software
-factory puts in them:
+**Six building blocks. You decide what goes in.** They are plain files in your project. Start with the software factory, change anything in it, or build one for
+other work.
 
 <table>
 <tr>
-<td width="33%" valign="top"><img src="assets/pillar-roles.webp" width="100%" alt="A person made of pink blocks"><br><b>Roles</b><br>A lead, a builder, a reviewer</td>
-<td width="33%" valign="top"><img src="assets/pillar-flows.webp" width="100%" alt="Three blue blocks, each leading to the next"><br><b>Workflows</b><br>From the wish to seen working live</td>
-<td width="33%" valign="top"><img src="assets/pillar-checks.webp" width="100%" alt="A green tick made of blocks"><br><b>Checks</b><br>Tests, a real try, a second agent</td>
+<td width="33%" valign="top"><img src="assets/pillar-roles.webp" width="100%" alt="A person made of pink blocks"><br><b>Roles</b><br>Who does what, and what each one may not do</td>
+<td width="33%" valign="top"><img src="assets/pillar-flows.webp" width="100%" alt="Three blue blocks, each leading to the next"><br><b>Workflows</b><br>The steps from an idea to the finished thing</td>
+<td width="33%" valign="top"><img src="assets/pillar-checks.webp" width="100%" alt="A green tick made of blocks"><br><b>Checks</b><br>How the work proves it is good before you see it</td>
 </tr>
 <tr>
-<td width="33%" valign="top"><img src="assets/pillar-limits.webp" width="100%" alt="A yellow padlock made of blocks"><br><b>Limits</b><br>Money, access, deleting, production wait for you</td>
-<td width="33%" valign="top"><img src="assets/pillar-standard.webp" width="100%" alt="A list with three green boxes"><br><b>Standard</b><br><a href="#the-nine-rows">Nine rows</a>, one test for each</td>
-<td width="33%" valign="top"><img src="assets/pillar-numbers.webp" width="100%" alt="Three violet bars, each higher than the last"><br><b>Numbers</b><br>What shipped, how fast, what broke</td>
+<td width="33%" valign="top"><img src="assets/pillar-limits.webp" width="100%" alt="A yellow padlock made of blocks"><br><b>Limits</b><br>What waits for your yes, like money, access or going live</td>
+<td width="33%" valign="top"><img src="assets/pillar-standard.webp" width="100%" alt="A list with three green boxes"><br><b>Standard</b><br>What must always be true. Start with <a href="#the-nine-rows">ours</a>, change it, or write your own</td>
+<td width="33%" valign="top"><img src="assets/pillar-numbers.webp" width="100%" alt="Three violet bars, each higher than the last"><br><b>Numbers</b><br>What you want to measure, and when it should warn you</td>
 </tr>
 </table>
 
 | Factory | Where it stands |
 |---|---|
 | **[Software](factories/software)** | Ready. We hold our own engineering to it, and it gets most of our work |
-| **Other kinds of work** | Next. Each one still needs checks that prove its work is good. [Roadmap](ROADMAP.md#more-factories) |
+| **[Your own](docs/factory.md#departments)** | Works today: add a team with its own roles, workflows, checks and limits, next to the first one. You or your agent write it, and OpenFactory tells you what is missing |
+| **Ready-made ones for other work** | Next. [SEO](factories/seo) is a first version. Each one still needs checks that prove its work is good. [Roadmap](ROADMAP.md#more-factories) |
 
 ## The software factory
 
@@ -170,7 +173,7 @@ Tell your agent what you want. It changes a page, not code.
 
 ## The nine rows
 
-What the software factory is held to. A setup for agents breaks without a sound: a renamed script, a hook without its file. These nine rows catch it.
+What the software factory starts with. You can [change them, or write your own](docs/factory.md#a-standard-of-its-own). A setup for agents breaks without a sound: a renamed script, a hook without its file. These nine rows catch it.
 
 <img src="assets/setup-page.webp" width="100%" alt="The Setup page of the screen for a small sample project. Before the setup, 0 of 9 rows hold: a lint command that does not exist, an agent that never sees AGENTS.md, a hook without its script, an instruction to skip failing tests. After it, 7 of 9 hold, and two wait for a person.">
 
@@ -188,7 +191,7 @@ What the software factory is held to. A setup for agents breaks without a sound:
 **Model agnostic and CLI agnostic.** If your agent can read files and run commands, it works: the setup is plain files in your repo, and they stay when you switch.
 
 <!-- agents -->
-[Claude Code](agents/claude-code.md) · [Codex](agents/codex.md) · [Gemini CLI](agents/gemini-cli.md) · [Grok Build](agents/grok-build.md) · [OpenCode](agents/opencode.md) · [add yours](CONTRIBUTING.md#add-an-agent)
+[Claude Code](agents/claude-code.md) · [Codex](agents/codex.md) · [Antigravity CLI](agents/antigravity.md) · [Gemini CLI](agents/gemini-cli.md) · [Grok Build](agents/grok-build.md) · [OpenCode](agents/opencode.md) · [add yours](CONTRIBUTING.md#add-an-agent)
 <!-- /agents -->
 
 We run our own test setups with Claude Code and Codex. Tried another one? [Tell us how it went](https://github.com/AgentlyLabs/openfactory/issues).
@@ -243,12 +246,12 @@ almost four times as long and wasn't right more often. Codex skipped the review.
 **OpenFactory is the open standard for AI factories. Its tool sets up the first one, a software factory, and tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.12.0 setup`. It adds the building blocks that are
+1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.13.0 setup`. It adds the building blocks that are
    missing, as new files: how agents work here, what they must ask first, a page for each
    workflow, and a CI job that runs the tests. It never changes, replaces or
    deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
-2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.12.0/steps/setup.md).
+2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.13.0/steps/setup.md).
 3. **Make it fit, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
    nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Asked only to look?
    Leave out the word `setup`, and nothing is written. Asked for a plan first? Add `--plan`, show it and wait.
@@ -257,7 +260,7 @@ If a person gave you this link to set up their project, this is all it takes:
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, and the command finds out which one it is. Without Node 18 or newer, read
-[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.12.0/STANDARD.md) and the steps, and test each row by reading.
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.13.0/STANDARD.md) and the steps, and test each row by reading.
 <!-- /agent-block -->
 
 </details>

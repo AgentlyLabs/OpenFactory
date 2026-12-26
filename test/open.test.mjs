@@ -30,7 +30,7 @@ test('the keys choose a line, open it and lead back, and pages go round at the e
   const s = { factories, at: 1, tab: 0, from: 0, line: 0, open: null, status: {} };
   const keys = (from, ...k) => k.reduce((x, key) => press(x, key, { high: 10, long: 15, lines }), from);
   assert.deepEqual([keys(s, 'down').line, keys(s, 'up').line, keys(s, 'down', 'down', 'down').line], [1, 0, 2]);
-  assert.deepEqual([keys(s, 'right').tab, keys(s, 'left').tab, keys(s, 'down', 'right').line], [1, TABS.length - 1, 0]);
+  assert.deepEqual([keys(s, 'right').tab, keys(s, 'left').side, keys(s, 'tab').tab, keys({ ...s, tab: TABS.length - 1 }, 'right').tab, keys(s, 'down', 'right').line], [1, true, 1, TABS.length - 1, 0]);
   assert.equal(keys(s, 'space').from, 5);
   assert.equal(press(s, 'space', { high: 10, long: 4 }).from, 0);
   assert.equal(keys(s, 'space', 'down').from, 0);
@@ -56,8 +56,10 @@ test('the keys choose a line, open it and lead back, and pages go round at the e
   // From the page of all factories Enter goes in, and Esc leads back to the same one, then out.
   const all = keys(s, 'escape');
   assert.deepEqual([all.at, all.line], [0, 0]);
-  assert.deepEqual(keys(all, 'x'), all);
-  assert.deepEqual(keys(all, 'right'), all);
+  assert.equal(keys(all, 'x').hide, undefined);
+  assert.equal(keys(all, 'x', 'x').hide, all.factories[0]);
+  assert.equal(keys(all, 'x', 'escape').quit, undefined);
+  assert.equal(keys(all, 'right').at, 1);
   assert.equal(keys(all, 'down', 'return').at, 2);
   assert.equal(keys(all, 'down', 'return', 'escape').line, 1);
   assert.ok(keys(all, 'escape').quit);
@@ -163,8 +165,8 @@ test('an agent gets only words that were on the screen, all of them', () => {
 test('the screen shows the chosen factory, and marks another one that needs a look', () => {
   const two = { ...fine, needs: [{ who: 'lead', what: 'Which name?', since: '2026-12-25T11:00:00Z' }], working: [{ who: 'builder', what: 'fix the login', since: null }] };
   const out = screen({ at: 1, status: { '/one': fine, '/two': two } });
-  assert.match(out.join('\n'), /▌ One/);
-  assert.match(out.find((l) => l.includes('Two')), /Two +!/);
+  assert.match(out.join('\n'), /▎ ■ One/);
+  assert.match(out.find((l) => l.includes('Two')), /Two +1 for you/);
   assert.ok(!out.join('\n').includes('Which name?'));
   const other = screen({ at: 2, status: { '/one': fine, '/two': two } }).join('\n');
   assert.match(other, /! lead +Which name\? +1 h/);
@@ -418,7 +420,7 @@ test('a live project joins the list once and stays, and a hidden one never comes
     assert.deepEqual(hide(f), []);
     assert.deepEqual(withLive({ open: [{ root: dir, recent: true }], keep: true }), []);
     assert.deepEqual(fs.readdirSync(path.join(process.env.OPENFACTORY_HOME, 'factories')), before);
-    assert.throws(() => remember(dir), /hidden\. Delete .*json to see it again/);
+    assert.deepEqual(remember(dir).map((x) => x.folder), [dir], 'only when the person adds it again');
   } finally { if (old === undefined) delete process.env.OPENFACTORY_HOME; else process.env.OPENFACTORY_HOME = old; }
 });
 
@@ -429,10 +431,9 @@ test('running factories come first, the others stand below, and the chosen one s
   assert.equal(arrange({ ...state, at: 0 }).at, 0);
   assert.deepEqual(arrange({ ...state, status: {} }).factories, factories);
   const out = screen({ ...next, at: 0 }).join('\n');
-  assert.match(out, /1 running, 1 not/);
   assert.ok(out.indexOf('Two') < out.indexOf('Not running now'));
   assert.match(out, /Not running now[^]*One/);
-  assert.match(screen({ ...state, sure: true }).join('\n'), /x again hides it/);
+  assert.match(screen({ ...state, sure: true }).join('\n'), /x again takes this factory off the screen/);
 });
 
 test('a broken limits file is said, and is not the same as none', async () => {

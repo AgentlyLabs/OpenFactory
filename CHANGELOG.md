@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.13.0
+
+- **New: chats stay inside the screen** (`t`). Talk to Claude Code, Codex, Grok Build, OpenCode or Antigravity CLI, see what each one did and changed, and go on
+  later. Change the model (`ctrl o` or `/model`) or the account (`ctrl s`) between two messages. Another account gets a copy of what was said.
+- **New: an accounts page that tracks.** How much of each limit is used, when it starts again and how it went over time. Sign in again, or take an account away.
+- **New look, with a menu at the side.** The arrows lead everywhere: left goes out, right goes in. Text fields have a real cursor.
+- Delete a chat, or take a factory off the screen, with `x` twice. The project and its files stay, and `p` brings a factory back.
+- New guide for Antigravity CLI. Grok Build and Antigravity follow their own docs, we have not signed in with them ourselves.
+- `Esc` answers at once. It took half a second.
+
 ## 1.12.0
 
 - **New: the whole way runs inside the screen.** Set up a factory, give work (`n`), follow each step, answer questions, send work on or back, stop it. Tasks are

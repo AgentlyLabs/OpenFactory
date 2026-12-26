@@ -21,7 +21,7 @@ How OpenCode does what [the standard](../STANDARD.md) asks. Checked against http
   "id": "opencode",
   "name": "OpenCode",
   "command": "opencode",
-  "chat": {},
+  "chat": { "model": "--model", "models": [], "list": ["models"], "ask": { "first": ["run", "--format", "json"], "next": ["run", "--format", "json", "--session", "{session}"] } },
   "docs": "https://opencode.ai/docs/",
   "uses": ["(^|/)opencode\\.jsonc?$", "(^|/)\\.opencode/"],
   "instructions": ["AGENTS.md"],
