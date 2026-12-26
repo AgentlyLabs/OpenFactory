@@ -26,7 +26,7 @@ else {
   const play = () => { clearTimeout(timer); if (!playing || !seen) return; const [f, ms, k] = d.demo[at]; draw(f); light(k); at = (at + 1) % d.demo.length; timer = setTimeout(play, ms); };
   const take = () => { if (playing) { playing = false; clearTimeout(timer); } who.textContent = 'You have the keys'; box.classList.add('yours'); };
   const key = (k) => { take(); const to = d.states[state].k[k]; if (to !== undefined) state = to; rest(); };
-  for (const s of spots) s.onclick = () => { take(); state = d.spots[s.dataset.spot]; rest(); };
+  for (const s of spots) s.onclick = (e) => { take(); state = d.spots[s.dataset.spot]; rest(); if (e.detail) glass.focus({ preventScroll: true }); };
   for (const b of box.querySelectorAll('[data-key]')) b.onclick = () => key(b.dataset.key);
   glass.onpointerdown = () => { if (playing) { state = d.spots[spots.find((s) => s.getAttribute('aria-pressed') === 'true')?.dataset.spot ?? 'home']; key(''); } };
   glass.onkeydown = (e) => { const k = NAMES[e.key]; if (k && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); key(k); } };
