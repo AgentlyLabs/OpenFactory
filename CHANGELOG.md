@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.14.0
+
+- **New: set up a factory in any folder, from the screen** (`n`). A folder that is not there yet becomes a new project. Then one of your accounts fits it to the
+  project in a chat, right there.
+- **New: hand any open point to a chat** (`c` on an open line): a rule that doesn't hold, a number past its limit, a question for you. You see the words first.
+- **New: statistics for your accounts.** Tokens by day and by model, every account side by side, this week against the one before. On the accounts page, or as
+  `openfactory usage`. Claude Code's come from its own records on this computer, only the counts are taken. Codex says its own.
+- **Codex says its limits live now**, every five minutes, also before its first piece of work. That uses nothing of your plan.
+- **New: `ctrl k` finds everything** by a few letters: chats, factories, tasks, accounts, and what waits for you.
+- **New: allow what an agent asks for, in the chat.** When Claude Code wants to run something it may not, the chat shows exactly what. `y` allows that and nothing
+  wider, in that chat only. `ctrl b` lets it work by itself, as it does when you give it work. Before, it could only stop there.
+- **When a plan is almost used up, the chat asks** and offers the two accounts with the most room. One key moves the chat, with everything said so far. Nothing
+  moves by itself.
+- The Setup page shows the six building blocks with what is in them, and the team.
+- An open task shows which files it changed. A new chat can start in another folder.
+
 ## 1.13.0
 
 - **New: chats stay inside the screen** (`t`). Talk to Claude Code, Codex, Grok Build, OpenCode or Antigravity CLI, see what each one did and changed, and go on

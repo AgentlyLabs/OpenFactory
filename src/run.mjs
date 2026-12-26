@@ -65,9 +65,9 @@ const put = (file, text) => { const fd = fs.openSync(file, 'wx', 0o600); try { f
 export function keepNew(at, name, text) { fs.mkdirSync(at, { recursive: true, mode: 0o700 }); put(path.join(at, name), text); }
 /** A folder of ours under the home folder. */
 export function own(name) { const at = path.join(home(), name); fs.mkdirSync(at, { recursive: true, mode: 0o700 }); return at; }
-/** Deletes a chat, or the note that a project is hidden. The only place that deletes, and it reaches nothing but these two folders of ours. */
+/** Deletes a chat, the note that a project is hidden, or counts that newer ones replaced. The only place that deletes, and it reaches nothing but these three folders of ours. */
 export function discard(kind, name) {
-  if (!['chats', 'hidden'].includes(kind) || !/^[a-z0-9][a-z0-9.-]*$/i.test(name)) throw new Error(`Not one of ours to delete: ${name}`);
+  if (!['chats', 'hidden', 'counts'].includes(kind) || !/^[a-z0-9][a-z0-9.-]*$/i.test(name)) throw new Error(`Not one of ours to delete: ${name}`);
   fs.rmSync(path.join(own(kind), name), { recursive: true });
 }
 /** A new log of ours, open for a program that writes to it. */

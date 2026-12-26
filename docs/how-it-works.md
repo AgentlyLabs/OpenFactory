@@ -80,7 +80,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 4,600 lines of plain JavaScript, with no build step.
+Under 5,000 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -99,10 +99,12 @@ Under 4,600 lines of plain JavaScript, with no build step.
 | [`src/open.mjs`](../src/open.mjs) | The keys and the loop of `open` |
 | [`src/screen.mjs`](../src/screen.mjs) | Its screens |
 | [`src/tasks.mjs`](../src/tasks.mjs) | A task as the screen shows it: where it stands, its way so far, and what you can do |
+| [`src/find.mjs`](../src/find.mjs) | `ctrl k`: everything on the screen by its name |
 | [`src/form.mjs`](../src/form.mjs) | What you fill in on the screen, and the command it becomes |
 | [`src/chats.mjs`](../src/chats.mjs) | Chats inside the screen: what you say, and what the agent reports back |
 | [`src/talk.mjs`](../src/talk.mjs) | How a chat looks |
 | [`src/accounts.mjs`](../src/accounts.mjs) | Your accounts: what each has left, and one more sign-in |
+| [`src/usage.mjs`](../src/usage.mjs) | What each account used, by day and by model |
 | [`src/lines.mjs`](../src/lines.mjs) | The lines of a page that open: why each matters, and the words an agent gets |
 | [`src/draw.mjs`](../src/draw.mjs) | Colours, panels, charts and small pictures for a terminal |
 | [`src/agents.mjs`](../src/agents.mjs) | Loads `agents/*.md` |

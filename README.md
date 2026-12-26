@@ -64,14 +64,14 @@ them. No project and no factory needed.
 
 | | Key | |
 |---|---|---|
-| **1. Connect** | `a` | The AI plans you already have, as many accounts as you like, and how much of each is used |
-| **2. Set up** | `g` | A factory in any project, empty or not |
-| **3. Chat** | `t` | With any of them, right in the screen. Change the model or the account at any message |
-| **4. Give work** | `n` | It is built, tried and reviewed by itself, in a copy of its own |
+| **1. Connect** | `a` | The AI plans you already have, as many accounts as you like: live limits, and tokens by day and by model |
+| **2. Set up** | `n` | A factory in any folder. Your own agent fits it to the project, in a chat on the screen |
+| **3. Chat** | `t` | With any of them, right in the screen. Change the model or the account at any message. When a plan runs out, it offers the one with the most room |
+| **4. Give work** | `n` in a factory | It is built, tried and reviewed by itself, in a copy of its own |
 | **5. Decide** | `Enter` | Follow each step, answer questions, send work on or back |
-| **6. Track** | start page | All your factories: what ships, how fast, what needs a look |
+| **6. Track** | start page | All your factories: what ships, how fast, what needs a look. `ctrl k` finds anything |
 
-<img src="assets/screen-accounts.png" width="100%" alt="The Accounts page with sample accounts: two for Claude Code, one each for ChatGPT, Grok and Antigravity, with how much of the five hours and of the week is used, how it went over time, and when it starts again">
+<img src="assets/screen-accounts.png" width="100%" alt="The Accounts page with sample accounts: two for Claude Code, one each for ChatGPT, Grok and Antigravity, with how much of the five hours and of the week is used and when it starts again. Below them, the tokens of the last seven days for each account and each model">
 
 **You choose who does the work.** Each agent signs in by itself, and OpenFactory never reads a password or a key. Check what your plans allow before you
 use several accounts of one kind.
@@ -248,12 +248,12 @@ almost four times as long and wasn't right more often. Codex skipped the review.
 **OpenFactory is the open standard for AI factories. Its tool sets up the first one, a software factory, and tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.13.0 setup`. It adds the building blocks that are
+1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.14.0 setup`. It adds the building blocks that are
    missing, as new files: how agents work here, what they must ask first, a page for each
    workflow, and a CI job that runs the tests. It never changes, replaces or
    deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
-2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.13.0/steps/setup.md).
+2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.14.0/steps/setup.md).
 3. **Make it fit, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
    nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Asked only to look?
    Leave out the word `setup`, and nothing is written. Asked for a plan first? Add `--plan`, show it and wait.
@@ -262,7 +262,7 @@ If a person gave you this link to set up their project, this is all it takes:
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, and the command finds out which one it is. Without Node 18 or newer, read
-[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.13.0/STANDARD.md) and the steps, and test each row by reading.
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.14.0/STANDARD.md) and the steps, and test each row by reading.
 <!-- /agent-block -->
 
 </details>

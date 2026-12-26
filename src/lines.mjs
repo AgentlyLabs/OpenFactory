@@ -25,7 +25,7 @@ export function faults(s, r) {
 }
 const large = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 // An agent reads signs that a terminal doesn't show, so they are taken out. A joiner stays where a script or an emoji needs it.
-const seen = (t) => t.replace(/(?![\u200c\u200d\ufe0e\ufe0f])[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cs}\p{Co}\p{Cn}\u2800]/gu, '')
+export const seen = (t) => t.replace(/(?![\u200c\u200d\ufe0e\ufe0f])[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cs}\p{Co}\p{Cn}\u2800]/gu, '')
   .replace(/([\ufe0e\ufe0f])[\ufe0e\ufe0f]+/g, '$1').replace(/(?<![\p{L}\p{M}\p{N}\p{Extended_Pictographic}\p{Emoji_Modifier}#*])[\u200c\u200d\ufe0e\ufe0f]|[\u200c\u200d](?![\p{L}\p{M}\p{Extended_Pictographic}])/gu, '').replace(/\s+/g, ' ').trim();
 // Only what is put into a task is ever shortened, so what the agent may do always stands at its end.
 const short = (t, most = 1600) => (t.length > most ? `${t.slice(0, most)} … (shortened)` : t);
@@ -78,10 +78,12 @@ function leads(s, why) {
   return big ? { tab: 'Work', id: goal(big).id } : null;
 }
 
+// The same words can go to a chat on the screen, with any account of the person.
+const here = (x) => { const task = seen(x.task); return { task, acts: [...(x.acts ?? []), { key: 'c', say: `${x.verb} in a chat, right here`, form: { kind: 'chat', words: task, ours: task.includes('npx --yes github:AgentlyLabs/openfactory') } }] }; };
 /** Every line of a page that opens, in the order it stands there. Two that say the same get a number, so each has a name of its own. */
 export function linesOf(...of) {
   const count = new Map();
-  return list(...of).map((x) => { const n = (count.get(x.id) ?? 0) + 1; count.set(x.id, n); return { ...x, id: n > 1 ? `${x.id}#${n}` : x.id, ...(x.task ? { task: seen(x.task) } : {}) }; });
+  return list(...of).map((x) => { const n = (count.get(x.id) ?? 0) + 1; count.set(x.id, n); return { ...x, id: n > 1 ? `${x.id}#${n}` : x.id, ...(x.task ? here(x) : {}) }; });
 }
 function list(s, tab, { why = [], numbers = [] } = {}) {
   const task = (x) => { const t = x.task && s.tasks?.find((y) => y.id === x.task); return t ? taskLine(t, x) : null; };

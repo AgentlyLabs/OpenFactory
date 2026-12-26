@@ -49,6 +49,34 @@ export function fromBilling(b) {
   const [from, to] = [p?.start ?? c?.billingPeriodStart, p?.end ?? c?.billingPeriodEnd].map((t) => Date.parse(t));
   return { plan: word(b?.subscription_tier), limits: Number.isFinite(c?.creditUsagePercent) ? [{ title: windowOf(from && to ? (to - from) / 60_000 : Infinity), used: Math.round(c.creditUsagePercent), resets: to ? new Date(to).toISOString() : null, main: true }] : [] };
 }
+/** What Codex says of itself: its limits as they are now, and what was used on each day. Null when it can't be asked that way. */
+export function fromServer({ rate, days, now = Date.now() }) {
+  const r = rate?.rateLimits;
+  const limits = [r?.primary, r?.secondary].filter((w) => w && Number.isFinite(w.usedPercent) && !(w.resetsAt && w.resetsAt * 1000 < now)).map((w) => ({ title: windowOf(w.windowDurationMins), used: w.usedPercent, resets: w.resetsAt ? new Date(w.resetsAt * 1000).toISOString() : null, main: true }));
+  const used = (Array.isArray(days?.dailyUsageBuckets) ? days.dailyUsageBuckets : []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.startDate) && Number.isFinite(d.tokens)).slice(-28).map((d) => ({ day: d.startDate, tokens: d.tokens }));
+  return r ? { plan: word(r.planType), limits, used: used.length ? { days: used } : null } : null;
+}
+function askServer(file, args, env) {
+  return new Promise((resolve) => {
+    if (left) { resolve(null); return; }
+    const got = {};
+    const child = execFile(file, args, { cwd: place(), env, timeout: 15_000, maxBuffer: 1 << 24, windowsHide: true }, () => { open.delete(child); resolve(got.rate ? got : null); });
+    open.add(child);
+    let rest = '';
+    const say = (m) => child.stdin.write(`${JSON.stringify(m)}\n`);
+    child.stdin.on('error', () => {});
+    child.stdout.on('data', (t) => {
+      const lines = `${rest}${t}`.split('\n'); rest = lines.pop();
+      for (const d of lines.map(json)) {
+        if (d?.id === 1 && d.result) { say({ method: 'initialized' }); say({ id: 2, method: 'account/rateLimits/read' }); say({ id: 3, method: 'account/usage/read' }); }
+        if (d?.id === 2) got.rate = d.result ?? {};
+        if (d?.id === 3) got.days = d.result ?? {}; // an older one does not know this question
+        if (got.rate && got.days) child.kill();
+      }
+    });
+    say({ id: 1, method: 'initialize', params: { clientInfo: { name: 'openfactory', title: 'OpenFactory', version: '1' } } });
+  });
+}
 /** Asks an agent over its own protocol, one JSON line for each question: is anybody signed in, and what does the plan say. Null when nobody is. */
 function askLines(file, args, env, question) {
   return new Promise((resolve) => {
@@ -134,7 +162,9 @@ export async function askAccount(a, now = Date.now()) {
     plan = word(about?.planTier) ?? word(about?.subscriptionType);
   }
   if (how.usage) { const u = json((await tell(file, how.usage, env)).out); limits = u?.command ? fromGroups(u) : fromUsage(u?.result ?? ''); }
-  if (how.log) { const r = fromLog(newestLog(path.join(a.env[how.home] ?? process.env[how.home] ?? path.join(process.env.HOME ?? process.env.USERPROFILE ?? '', how.usual), how.log)), now); if (r) { plan ??= r.plan; limits = r.limits; } }
+  const live = how.server ? await askServer(file, how.server, env) : null;
+  const told = live && fromServer({ ...live, now });
+  if (told) { plan ??= told.plan; limits = told.limits; a = { ...a, used: told.used }; } else if (how.log) { const r = fromLog(newestLog(path.join(a.env[how.home] ?? process.env[how.home] ?? path.join(process.env.HOME ?? process.env.USERPROFILE ?? '', how.usual), how.log)), now); if (r) { plan ??= r.plan; limits = r.limits; } }
   const main = limits.find((l) => l.main);
   if (main) try { keepNew(path.join(own('usage'), a.name), `${new Date(now).toISOString().slice(0, 13)}.json`, String(main.used)); } catch { /* this hour has one */ }
   return clean({ ...a, state: 'in', plan, limits, past: pastOf(a.name), at: now });
