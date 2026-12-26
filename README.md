@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/screen.webp" width="100%" alt="The screen opens with the builder at its belt, then shows two factories, then the overview, the performance and the numbers of a real one">
+  <img src="assets/screen.webp" width="100%" alt="Five small block workers stand on a conveyor belt above the name OpenFactory. Then the screen opens a real factory: an overview, the changes shipped each day, and who is at work.">
 </p>
 
 <h1 align="center">OpenFactory</h1>
@@ -39,7 +39,7 @@ Open your project in your coding agent and paste this:
 Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfactory setup` and follow it to the end, without asking me anything. More: https://github.com/AgentlyLabs/openfactory
 ```
 
-1. **The building blocks appear in seconds:** how agents work here, a `factory/` folder with three roles and four workflows and, for common stacks, a CI job that runs your tests.
+1. **The building blocks appear in seconds:** how agents work here, a `factory/` folder with three roles and six workflows and, for common stacks, a CI job that runs your tests.
 2. **Your agent makes them fit.** No questions, no changes to your app's code, nothing committed.
 3. **You say what to build.** Your agent builds it, checks it, has a second agent review it, and merges by itself once both are clean.
 
@@ -53,7 +53,7 @@ factory puts in them:
 <table>
 <tr>
 <td width="33%" valign="top"><img src="assets/pillar-roles.webp" width="100%" alt="A person made of pink blocks"><br><b>Roles</b><br>A lead, a builder, a reviewer</td>
-<td width="33%" valign="top"><img src="assets/pillar-flows.webp" width="100%" alt="Three blue blocks, each leading to the next"><br><b>Workflows</b><br>Feature, bug, review, upkeep</td>
+<td width="33%" valign="top"><img src="assets/pillar-flows.webp" width="100%" alt="Three blue blocks, each leading to the next"><br><b>Workflows</b><br>From the wish to seen working live</td>
 <td width="33%" valign="top"><img src="assets/pillar-checks.webp" width="100%" alt="A green tick made of blocks"><br><b>Checks</b><br>Tests, a real try, a second agent</td>
 </tr>
 <tr>
@@ -74,6 +74,15 @@ Work comes in on one side and leaves checked on the other.
 
 <img src="assets/factory.webp" width="100%" alt="Four block characters work along one conveyor belt: Find, Build, Check and Ship. Grey blocks come in on the left, turn white at Build, and leave with a green tick after Check.">
 
+**One command takes a task through it:**
+
+```bash
+npx github:AgentlyLabs/openfactory run "Let people export their notes" --workflow feature
+```
+
+A fresh agent does each step. One can build while another reviews, like Claude Code and Codex. A review that finds something sends the work back, a question
+waits for your answer, and it stops before the merge: that is for you or your lead. [How](docs/run.md#follow-a-whole-workflow)
+
 ## See how it runs
 
 ```bash
@@ -87,7 +96,7 @@ first time, Enter adds the project you are in.
 
 <img src="assets/screen-performance.png" width="100%" alt="The performance page of Agently: a chart of changes shipped each day for 14 days, and this week against the one before for changes shipped, time to land and repairs">
 
-It reads Git, your setup, and the tasks you gave to agents with `run`. Agents you opened by hand it can't see, unless
+**Projects where Claude Code is open join by themselves.** Other agents show up when you start them with `run`, or when
 [a command of yours tells it](docs/good-to-know.md#your-own-numbers-and-agents-on-the-screen).
 
 ## The same idea as an app: Agently Rooms
@@ -199,12 +208,12 @@ almost four times as long and wasn't right more often. Codex skipped the review.
 **OpenFactory is the open standard for AI factories. Its tool sets up the first one, a software factory, and tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.9.0 setup`. It adds the building blocks that are
+1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.10.0 setup`. It adds the building blocks that are
    missing, as new files: how agents work here, what they must ask first, a page for each
    workflow, and a CI job that runs the tests. It never changes, replaces or
    deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
-2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.9.0/steps/setup.md).
+2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.10.0/steps/setup.md).
 3. **Make it fit, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
    nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Asked only to look?
    Leave out the word `setup`, and nothing is written. Asked for a plan first? Add `--plan`, show it and wait.
@@ -213,7 +222,7 @@ If a person gave you this link to set up their project, this is all it takes:
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, and the command finds out which one it is. Without Node 18 or newer, read
-[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.9.0/STANDARD.md) and the steps, and test each row by reading.
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.10.0/STANDARD.md) and the steps, and test each row by reading.
 <!-- /agent-block -->
 
 </details>

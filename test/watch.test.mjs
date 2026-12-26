@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { limitProblem, watch } from '../src/watch.mjs';
+import { counted } from '../src/pace.mjs';
+import { COUNTED, limitProblem, toWatch, watch } from '../src/watch.mjs';
 
 const now = Date.parse('2026-12-24T12:00:00Z');
 const limit = { title: 'Slowest tenth of small test runs waits', max: 5, unit: 'min', why: 'an agent stands still' };
@@ -51,4 +52,28 @@ test('watch compares two files, exits 1 when a number needs a look, and writes n
   assert.equal(run('--facts', path.join(dir, 'none.json')).status, 2);
   assert.deepEqual(fs.readdirSync(dir).sort(), ['.openfactory.json', 'facts.json']);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a number from too few cases is open, never fine', () => {
+  const at = new Date().toISOString();
+  const [n] = watch({ w: { title: 'Wait', max: 5, unit: 'min', why: 'agents stand still' } }, [{ id: 'w', value: 1, at, enough: false }]);
+  assert.equal(n.state, 'few');
+  assert.match(toWatch([n], { name: 'x' }), /1 of 1 numbers need a look[^]*too few cases/);
+});
+
+test('three numbers are counted from Git, and too few changes are never judged', () => {
+  const limits = JSON.parse(fs.readFileSync(new URL('../factories/software/limits.json', import.meta.url), 'utf8')).watch;
+  assert.deepEqual(Object.values(limits).map((l) => [l.from, limitProblem(l)]), [['repairs', null], ['taken-back', null]]);
+  limits['to-land'] = { ...limit, from: 'to-land' };
+  assert.deepEqual(Object.values(limits).map((l) => l.from).sort(), [...COUNTED].sort());
+  assert.match(limitProblem({ ...limit, from: 'magic' }), /"from" that is none of/);
+  const p = (more) => ({ partial: false, now: { shipped: 10, timed: 5, hours: 3, repairs: 6, undone: 0, ...more } });
+  const states = (x) => watch(limits, counted(limits, x, now), now).map((r) => r.state);
+  assert.deepEqual(states(p()), ['over', 'ok', 'ok']);
+  assert.deepEqual(states(p({ shipped: 4, timed: 4, repairs: 0 })), ['few', 'few', 'few']);
+  assert.deepEqual(states({ ...p(), partial: true }), ['few', 'few', 'few']);
+  assert.deepEqual(states(p({ hours: null })), ['over', 'ok', 'none']);
+  assert.deepEqual(states(p({ timed: 1, hours: 96 })), ['over', 'ok', 'few']);
+  assert.deepEqual(states(null), ['none', 'none', 'none']);
+  assert.deepEqual(counted({ wait: limit }, p(), now), []);
 });

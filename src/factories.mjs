@@ -4,17 +4,37 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { clean } from './keys.mjs';
+import { goals } from './goals.mjs';
+import { agents, projectOf, running as live } from './live.mjs';
 import { program, readInside, within } from './read.mjs';
 import { home, keepNew, list } from './run.mjs';
+import { whereTo } from './flow.mjs';
+import { counted } from './pace.mjs';
 import { limitProblem, watch } from './watch.mjs';
 
 const stop = (why) => { throw new Error(why); };
-export const NOTHING = { rows: [], findings: [], numbers: [], working: [], needs: [], problems: [], pace: null };
+export const NOTHING = { rows: [], findings: [], numbers: [], working: [], needs: [], problems: [], goals: [], pace: null, live: false };
 const text = (x) => typeof x === 'string' && x.trim() !== '';
 const folderOf = () => path.join(home(), 'factories');
+const hiddenOf = () => path.join(home(), 'hidden');
+const slugOf = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'factory';
+function hidden() {
+  if (!fs.existsSync(hiddenOf())) return [];
+  return fs.readdirSync(hiddenOf()).filter((f) => f.endsWith('.json')).flatMap((name) => { const file = path.join(hiddenOf(), name); try { const { folder } = JSON.parse(fs.readFileSync(file, 'utf8')); return text(folder) ? [{ file, folder }] : []; } catch { return []; } });
+}
+function put(at, name, value) {
+  let n = 1;
+  const called = () => `${slugOf(name)}${n > 1 ? `-${n}` : ''}.json`;
+  while (fs.existsSync(path.join(at, called()))) n += 1;
+  keepNew(at, called(), `${JSON.stringify(value, null, 2)}\n`);
+}
 
-/** One file for each, so joining the list never touches a file that is there. */
+/** One file for each, so joining the list never touches a file that is there. A hidden one keeps its file and is left out. */
 export function factories() {
+  const away = new Set(hidden().map((h) => h.folder));
+  return listed().filter((f) => !away.has(f.folder));
+}
+function listed() {
   const at = folderOf();
   if (!fs.existsSync(at)) return [];
   return fs.readdirSync(at).filter((f) => f.endsWith('.json')).sort().map((name) => {
@@ -33,12 +53,27 @@ export function remember(dir) {
   const folder = fs.realpathSync.native(dir);
   const all = factories();
   if (all.some((f) => f.folder === folder)) return all;
+  const away = hidden().find((h) => h.folder === folder);
+  if (away) stop(`This project is hidden. Delete ${away.file} to see it again`);
+  if (listed().some((f) => f.folder === folder)) return all;
   const name = clean(path.basename(folder)).trim() || 'factory';
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'factory';
-  let n = 1;
-  while (fs.existsSync(path.join(folderOf(), `${slug}${n > 1 ? `-${n}` : ''}.json`))) n += 1;
-  keepNew(folderOf(), `${slug}${n > 1 ? `-${n}` : ''}.json`, `${JSON.stringify({ name, folder }, null, 2)}\n`);
+  put(folderOf(), name, { name, folder });
   return factories();
+}
+
+/** Leaves a factory out of the screen from now on. Its file and its project stay as they are. */
+export function hide(factory) {
+  if (!hidden().some((h) => h.folder === factory.folder)) put(hiddenOf(), factory.name, { folder: factory.folder });
+  return factories();
+}
+
+/** The list, with every project where an agent works now. `keep` writes a new one down, so it stays on the list when the agent leaves. */
+export function withLive({ keep = false, open = agents() } = {}) {
+  const list = factories();
+  const known = new Set([...list, ...hidden()].flatMap((f) => [f.folder, projectOf(f.folder)?.root]));
+  const more = live(open).filter((root) => !known.has(root));
+  if (keep && more.length) { more.forEach(remember); return factories(); }
+  return [...list, ...more.map((folder) => ({ name: clean(path.basename(folder)).trim() || 'factory', folder }))];
 }
 
 // Everything started here and not yet ended. Each has a group of its own, so what it started itself ends with it.
@@ -97,7 +132,11 @@ export function fromTasks(tasks, folder) {
   const mine = tasks.filter((t) => t.project === folder);
   return {
     working: mine.filter((t) => t.steps.at(-1)?.running).map((t) => ({ who: `${t.steps.at(-1).role}, ${t.steps.at(-1).worker}`, what: t.task, since: t.steps.at(-1).began ?? null })),
-    needs: mine.filter((t) => t.steps.length && !t.steps.at(-1).running && !t.steps.at(-1).ok).map((t) => ({ who: t.steps.at(-1).worker, what: `${t.task}: ${t.steps.at(-1).why}`, since: t.steps.at(-1).began ?? null })),
+    needs: mine.filter((t) => t.steps.length && !t.steps.at(-1).running).flatMap((t) => {
+      const last = t.steps.at(-1);
+      const what = !last.ok ? last.why : t.flow ? whereTo(t).stop : null;
+      return what ? [{ who: last.role === 'person' ? t.flow.id : last.worker, what: `${t.task}: ${what}`, since: last.began ?? null }] : [];
+    }),
   };
 }
 
@@ -110,20 +149,30 @@ export async function statusOf(factory, cli, now = () => Date.now()) {
     ask(process.execPath, [cli, 'pace', factory.folder, '--json', ...(factory.branch === undefined ? [] : ['--branch', factory.branch])], factory.folder, { says: (l) => l[0] }),
   ]);
   const problems = [];
-  if (setup.error) problems.push(`The setup could not be read: ${setup.error}`);
-  if (told.error) problems.push(`Its own status command failed: ${told.error}`);
-  if (flow.error) problems.push(`Its history could not be read: ${flow.error}`);
+  const unread = {}; // what a page rests on and nobody could read, so no page calls it fine
+  const lost = (part, words) => { problems.push(words); unread[part] ??= words; };
+  if (setup.error) lost('setup', `The setup could not be read: ${setup.error}`);
+  if (told.error) lost('status', `Its own status command failed: ${told.error}`);
+  if (flow.error) lost('history', `Its history could not be read: ${flow.error}`);
+  const lists = new Map((flow.value?.departments ?? []).map((d) => [d.id, d.pace]));
+  for (const [id, p] of lists) if (p.partial) lost('history', `Some lines of ${p.branch} can't be read, so what "${id}" finished is counted too low`);
   let tasks = [];
-  try { tasks = list(); } catch (e) { problems.push(`The tasks could not be read: ${e.message}`); }
+  try { tasks = list(); } catch (e) { lost('tasks', `The tasks could not be read: ${e.message}`); }
   let limits = {};
-  try { limits = JSON.parse(readInside(factory.folder, '.openfactory.json')).watch ?? {}; } catch { /* no file is no limits, and the setup says when it is broken */ }
+  try { limits = JSON.parse(readInside(factory.folder, '.openfactory.json')).watch ?? {}; } catch { if (fs.existsSync(path.join(factory.folder, '.openfactory.json'))) lost('limits', "Its .openfactory.json can't be read, so nobody knows its limits"); }
   const wrong = Object.entries(limits).filter(([, l]) => limitProblem(l));
-  for (const [id, l] of wrong) problems.push(`The limit "${id}" ${limitProblem(l)}`);
+  for (const [id, l] of wrong) lost('limits', `The limit "${id}" ${limitProblem(l)}`);
   const own = fromTasks(tasks, factory.folder);
+  const big = goals(factory.folder, now());
+  const root = projectOf(factory.folder)?.root;
+  const here = agents().filter((a) => a.root === root);
+  // Its own command knows better who works on what, so it is not counted twice.
+  const working = [...(Array.isArray(told.value?.working) ? items(told.value.working) : here.filter((a) => a.busy).map(({ who, what, since }) => ({ who, what, since }))), ...own.working];
   return clean({
-    at: now(), pace: flow.value?.pace ?? null, rows: setup.value?.rows ?? [], findings: setup.value?.findings ?? [], met: setup.value?.met ?? 0,
+    at: now(), pace: flow.value?.pace ?? null, rows: setup.value?.rows ?? [], findings: setup.value?.findings ?? [], met: setup.value?.met ?? 0, without: setup.value?.facts?.standard?.without ?? [],
+    departments: (setup.value?.departments ?? []).map(({ id, title, met, rows, meets, findings }) => ({ pace: lists.get(id) ?? null, title, met, of: rows.length, meets, broken: findings.filter((x) => x.level === 'problem').length })),
     // Without a job that measures, the limits stand there unmeasured, which is what the person should see.
-    numbers: watch(Object.fromEntries(Object.entries(limits).filter(([, l]) => !limitProblem(l))), Array.isArray(told.value?.facts) ? told.value.facts : [], now()),
-    working: [...items(told.value?.working), ...own.working], needs: [...items(told.value?.needs), ...own.needs], problems,
+    numbers: watch(Object.fromEntries(Object.entries(limits).filter(([, l]) => !limitProblem(l))), [...(Array.isArray(told.value?.facts) ? told.value.facts : []).filter((f) => !limits[f?.id]?.from), ...counted(limits, flow.value?.pace, now())], now()),
+    live: working.length > 0 || here.some((a) => a.recent), working, needs: [...big.flatMap((g) => g.ask.map((what) => ({ who: g.title, what, since: null }))), ...items(told.value?.needs), ...own.needs], problems, unread, goals: big,
   });
 }

@@ -22,8 +22,8 @@ test('one command puts the building blocks in place, whatever the agent does nex
   assert.match(stdout, /building blocks are in place[\s\S]*0 of 9 before, 6 now[\s\S]*# Set up a project/);
   assert.deepEqual(states(dir), ['instructions', 'safety', 'fresh-copy', 'self-check', 'second-review', 'merge']);
   assert.match(read(dir, '.github/workflows/check.yml'), /run: npm ci\n {6}- run: npm test\n/);
-  for (const w of ['feature', 'bug', 'review', 'upkeep']) assert.match(read(dir, `factory/workflows/${w}.md`), /^starts: [\s\S]*^done: [\s\S]*^- Asks: the person/m);
-  assert.doesNotMatch(read(dir, 'factory/workflows/upkeep.md'), /\{\{/);
+  for (const w of ['feature', 'bug', 'urgent', 'migration', 'review', 'upkeep']) assert.match(read(dir, `factory/workflows/${w}.md`), /^starts: [\s\S]*^done: [\s\S]*^- Asks: the person/m);
+  for (const w of ['upkeep', 'feature']) assert.doesNotMatch(read(dir, `factory/workflows/${w}.md`), /\{\{/);
   // What only the project can tell stays open: a line to fill in never passes a row.
   assert.equal(row(audit(dir), 'principles').state, 'fail');
   assert.equal(read(dir, 'a.js'), 'export const a = 1;\n');
@@ -58,13 +58,13 @@ test('the building blocks never replace a file or leave the project', { skip: pr
 
 test('a setup that is there keeps its files, and a plan writes none', () => {
   const dir = project({ 'package.json': pkg, 'a.test.js': '', 'CLAUDE.md': '# mine\n' });
-  assert.deepEqual(names(dir), ['factory/factory.json', ...['builder', 'lead', 'reviewer'].map((r) => `factory/roles/${r}.md`), ...['builder', 'lead', 'reviewer'].map((r) => `.claude/agents/${r}.md`), '.gitignore', '.github/workflows/check.yml']);
+  assert.deepEqual(names(dir), ['factory/factory.json', ...['builder', 'lead', 'reviewer'].map((r) => `factory/roles/${r}.md`), ...['check', 'design', 'hosting'].map((x) => `factory/extensions/${x}.md`), ...['builder', 'lead', 'reviewer'].map((r) => `.claude/agents/${r}.md`), '.gitignore', '.github/workflows/check.yml']);
   run('setup', dir);
   assert.equal(read(dir, 'CLAUDE.md'), '# mine\n');
   assert.ok(!fs.existsSync(path.join(dir, 'AGENTS.md')));
   const fresh = project({ 'package.json': pkg, 'a.test.js': '' });
   assert.match(run('setup', fresh, '--plan').stdout, /=== AGENTS\.md[\s\S]*=== \.github\/workflows\/check\.yml/);
-  assert.deepEqual(names(fresh), ['AGENTS.md', 'CLAUDE.md', 'factory/factory.json', ...['builder', 'lead', 'reviewer'].map((r) => `factory/roles/${r}.md`), ...['bug', 'feature', 'review', 'upkeep'].map((w) => `factory/workflows/${w}.md`), ...['builder', 'lead', 'reviewer'].map((r) => `.claude/agents/${r}.md`), '.gitignore', '.github/workflows/check.yml']);
+  assert.deepEqual(names(fresh), ['AGENTS.md', 'CLAUDE.md', 'factory/factory.json', ...['builder', 'lead', 'reviewer'].map((r) => `factory/roles/${r}.md`), ...['bug', 'feature', 'migration', 'review', 'upkeep', 'urgent'].map((w) => `factory/workflows/${w}.md`), ...['check', 'design', 'hosting'].map((x) => `factory/extensions/${x}.md`), '.openfactory.json', ...['builder', 'lead', 'reviewer'].map((r) => `.claude/agents/${r}.md`), '.gitignore', '.github/workflows/check.yml']);
   assert.equal(run('setup', os.homedir()).status, 2);
 });
 
@@ -123,10 +123,48 @@ test('every factory in the package has the form a project uses, and is shipped',
   const read = (f) => fs.readFileSync(new URL(f, root), 'utf8');
   assert.ok(JSON.parse(read('package.json')).files.includes('factories'));
   for (const name of fs.readdirSync(new URL('factories/', root))) {
-    const files = ['roles', 'workflows'].flatMap((k) => fs.readdirSync(new URL(`factories/${name}/${k}/`, root)).map((f) => `${k}/${f}`));
+    const files = ['roles', 'workflows', 'extensions'].filter((k) => fs.existsSync(new URL(`factories/${name}/${k}/`, root))).flatMap((k) => fs.readdirSync(new URL(`factories/${name}/${k}/`, root)).map((f) => `${k}/${f}`));
     const factory = readFactory(files, (f) => read(`factories/${name}/${f}`));
     assert.equal(factory.name, name);
     assert.deepEqual(factory.problems, []);
-    assert.equal(factory.roles.size + factory.workTypes.size, files.length);
+    assert.equal(factory.roles.size + factory.workTypes.size + factory.extensions.size, files.length);
   }
+});
+
+test('add puts a department next to the team, once, and changes nothing that is there', () => {
+  const dir = project({ 'package.json': pkg, 'a.js': '' });
+  assert.match(run('add', 'seo', dir).stderr, /no factory\/ to stand next to yet/);
+  run('setup', dir);
+  const before = audit(dir);
+  const main = read(dir, 'factory/factory.json');
+  assert.match(run('add', 'seo', dir, '--plan').stdout, /Would add[\s\S]*departments\/seo\/roles\/seo-writer\.md/);
+  assert.ok(!fs.existsSync(path.join(dir, 'factory/departments')));
+  const made = run('add', 'seo', dir);
+  assert.equal(made.status, 0, made.stderr);
+  const r = audit(dir);
+  const [seo] = r.departments;
+  assert.deepEqual([seo.id, seo.title, seo.findings.filter((f) => f.level === 'problem')], ['seo', 'SEO', []]);
+  assert.deepEqual(seo.rows.filter((x) => x.state === 'pass').map((x) => x.id), ['instructions', 'second-review']);
+  assert.equal(r.met, before.met);
+  assert.equal(read(dir, 'factory/factory.json'), main);
+  assert.ok(fs.existsSync(path.join(dir, '.claude/agents/seo-editor.md')));
+  assert.match(run('add', 'seo', dir).stderr, /is there already/);
+  for (const name of ['software', '../software', 'nothing', '']) assert.match(run('add', name, dir).stderr, /There are: seo/);
+});
+
+test('a department takes what the main team has under the same name, and a folder of a larger repo gets no limits', () => {
+  const page = '---\nname: Our site\ndoes: shows pages\nkind: service\nasks: yes\n---\n';
+  const dir = project({ 'package.json': pkg, 'a.js': '' });
+  run('setup', dir);
+  fs.writeFileSync(path.join(dir, 'factory/extensions/site.md'), page);
+  run('add', 'seo', dir);
+  assert.ok(!fs.existsSync(path.join(dir, 'factory/departments/seo/extensions/site.md')));
+  assert.deepEqual(audit(dir).departments[0].findings.filter((f) => f.level === 'problem'), []);
+  const other = project({ 'package.json': pkg, 'a.js': '' });
+  run('setup', other);
+  fs.writeFileSync(path.join(other, 'factory/extensions/voice.md'), page);
+  assert.match(run('add', 'seo', other).stderr, /doesn't fit next to your team yet, so nothing was added[\s\S]*uses "voice", which asks a person first/);
+  assert.ok(!fs.existsSync(path.join(other, 'factory/departments')));
+  const large = project({ 'packages/app/package.json': pkg, 'packages/app/a.test.js': '' });
+  assert.ok(!names(path.join(large, 'packages/app')).includes('.openfactory.json'));
 });

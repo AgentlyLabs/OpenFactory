@@ -2,10 +2,10 @@
 import readline from 'node:readline';
 import { setDepth } from './draw.mjs';
 import { endAll, NOTHING, statusOf } from './factories.mjs';
-import { frame, inside, opening, page, TABS, welcome } from './screen.mjs';
+import { arrange, frame, inside, opening, page, TABS, welcome } from './screen.mjs';
 
-/** The state after a key, on a page of `long` lines of which `high` show. `quit` and `again` say what the loop has to do. */
-export function press(state, key, high = 20, long = Infinity) {
+/** The state after a key, on a page of `long` lines of which `high` show. `quit`, `again` and `hide` say what the loop has to do. */
+export function press({ sure, ...state }, key, high = 20, long = Infinity) {
   const n = state.factories.length + 1;
   const turn = (by, of, i) => (i + by + of) % of;
   const go = (at) => ({ ...state, at, from: 0 });
@@ -19,6 +19,8 @@ export function press(state, key, high = 20, long = Infinity) {
     case 'space': case 'pagedown': return down(high);
     case 'pageup': case 'b': return down(-high);
     case 'r': return { ...state, again: true };
+    // Twice, so a slip hides nothing.
+    case 'x': return !state.at ? state : sure ? { ...state, hide: state.factories[state.at - 1] } : { ...state, sure: true };
     case 'q': case 'escape': case 'ctrl-c': return { ...state, quit: true };
     default: return state;
   }
@@ -29,11 +31,11 @@ export const depthOf = (env) => (env.NO_COLOR || env.TERM === 'dumb' ? 0 : /true
 
 const EVERY_MS = 60_000;
 const TICK_MS = 110;
-const LIGHT_MS = 2800; // the light goes over the name, then the maker's
-const LONGEST_MS = 5000; // a slow factory never keeps the person at the door
+const LIGHT_MS = 3600; // the crew walks in while the light goes over the name, then the maker's
+const LONGEST_MS = 5500; // a slow factory never keeps the person at the door
 
 /** Opens the screen and stays until the person leaves. Each factory is read on its own, so a slow one holds up no other. */
-export function show(factories, cli, { env = process.env, folder, wide = false, add } = {}) {
+export function show(factories, cli, { env = process.env, folder, wide = false, add, find, hide } = {}) {
   const { stdin, stdout } = process;
   setDepth(depthOf(env));
   const calm = depthOf(env) === 0;
@@ -51,11 +53,17 @@ export function show(factories, cli, { env = process.env, folder, wide = false, 
       stdout.write(lines.map((l, i) => (l === last[i] ? '' : `\x1b[${i + 1};1H${l}\x1b[K`)).join('') + (lines.length < last.length ? '\x1b[J' : ''));
       last = lines;
     };
+    // The list as it is now. The chosen factory stays chosen while it is on it.
+    const take = (list) => {
+      const here = state.factories[state.at - 1]?.folder;
+      const at = list.findIndex((f) => f.folder === here) + 1;
+      state = arrange({ ...state, factories: list, at });
+    };
     const again = () => { last = []; stdout.write('\x1b[2J'); draw(); };
-    const read = () => { for (const f of state.factories) if (!busy.has(f.folder)) {
+    const read = () => { if (find) take(find()); for (const f of state.factories) if (!busy.has(f.folder)) {
       busy.add(f.folder);
       statusOf(f, cli).catch((e) => ({ ...NOTHING, at: Date.now(), error: e.message }))
-        .then((s) => { busy.delete(f.folder); state = { ...state, status: { ...state.status, [f.folder]: s } }; });
+        .then((s) => { busy.delete(f.folder); state = arrange({ ...state, status: { ...state.status, [f.folder]: s } }); });
     } };
     // Whatever goes wrong, the person gets the terminal back.
     const safe = (f) => (...a) => { try { return f(...a); } catch (e) { return leave(e); } };
@@ -85,9 +93,10 @@ export function show(factories, cli, { env = process.env, folder, wide = false, 
         // Any key goes past the opening.
         if (opens()) { began = 0; return draw(); }
       }
-      const { again: fresh, ...next } = press(state, k, inside(stdout.rows), page({ ...state, now: Date.now() }, stdout.columns).length);
+      const { again: fresh, hide: gone, ...next } = press(state, k, inside(stdout.rows), page({ ...state, now: Date.now() }, stdout.columns, stdout.rows).length);
       state = next;
       if (state.quit) return leave();
+      if (gone) take(hide(gone));
       if (fresh) read();
       return draw();
     };

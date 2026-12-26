@@ -14,4 +14,4 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - run: npx --yes github:AgentlyLabs/openfactory#v1.9.0 check
+      - run: npx --yes github:AgentlyLabs/openfactory#v1.10.0 check

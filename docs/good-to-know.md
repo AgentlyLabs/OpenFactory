@@ -69,9 +69,40 @@ Your own job writes what it measured to a file, here `facts.json`:
 ```
 
 `openfactory watch --facts facts.json` compares the two and exits 1 when a number needs a look. A number older than 24 hours counts as not
-measured; `hours` changes that. It runs nothing, measures nothing and sends nothing.
+measured; `hours` changes that. It runs nothing and sends nothing.
+
+**Three numbers need no job of yours.** With `"from"`, a limit is counted from Git: `to-land` (hours from the first commit to landed, typical),
+`repairs` (percent of the changes that repaired something) and `taken-back`, each over 7 days. A new setup starts with a limit for the last two. They
+are a first guess, so change them to what you expect. `to-land` needs merge commits, because a squashed or direct commit doesn't say when its work
+began. From fewer than five changes nobody can judge, and it says so. In a repository with several projects, they count all of it.
+
+## Count work that isn't in Git
+
+A team that writes pages or answers customers keeps a list: `finished.jsonl` in its own folder, like `factory/departments/seo/finished.jsonl`. One
+line for each finished piece:
+
+```json
+{"what": "Page about meeting notes", "started": "2026-12-01", "done": "2026-12-20"}
+```
+
+`done` is needed. `started` gives the time it took, `"repair": true` marks a repair, and `"undone": true` one that was taken back. `openfactory pace`
+and the screen count it like changes in Git. A main team that ships no code can keep one in `factory/`, and is then counted from it instead of
+Git. A line that can't be read is said, never skipped in silence.
+
+## Keep a big piece of work honest
+
+A file for each feature that takes days says when it was last tried, what changed in the plan and what is held back, and the screen shows what is
+off. [How](goals.md)
 
 ## Your own numbers and agents on the screen
+
+**Live factories find their own way onto the screen.** When Claude Code is open in a Git project on this computer, the project joins the list, with
+each agent and its branch. It stands under "Not running now" when no agent is open there, or none has worked for half an hour. Two
+factories in one repository both show an agent that is open in it. For this, the screen reads the small
+files Claude Code keeps for its open sessions, in `~/.claude/sessions` and in the same place of your other accounts: the folder, the name and the
+state, never what was said. Other agents show up when you start them with `openfactory run`, or through a command of yours, below.
+
+Press `x` twice to hide a factory. Its project stays as it is, and deleting its file in `~/.openfactory/hidden/` brings it back.
 
 `openfactory` keeps one small file for each factory in `~/.openfactory/factories/`. Two lines are yours to add:
 
@@ -98,4 +129,5 @@ What it prints, each part optional:
 }
 ```
 
-The limits for `facts` are the ones under `watch`, above.
+The limits for `facts` are the ones under `watch`, above. A fact with `"enough": false` rests on too few cases: it is shown, and never counts
+as fine. Agents under `working` take the place of the ones the screen finds, so nobody is counted twice.

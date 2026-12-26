@@ -1,5 +1,5 @@
 // Reads a factory: who does what, how work moves, who may stop it. The one in a project and the default in factories/ have the same form:
-// factory.json, a page for each role in roles/ and one for each kind of work in workflows/.
+// factory.json, a page for each role in roles/, one for each kind of work in workflows/, and one in extensions/ for each thing they build on.
 import { clean } from './keys.mjs';
 import { frontmatter } from './read.mjs';
 
@@ -10,13 +10,20 @@ const MODEL = /^[a-z0-9][\w.:/-]{0,78}(?<!:)(\[\w+\])?$/i;
 const MOST = 50; // pages of each kind, and steps on a page
 const LONG = 300; // letters in one fact
 const FIELDS = {
-  roles: { needs: ['name', 'does'], may: ['never', 'use', 'edits', 'reviews', 'hands-to', 'at-once', 'model'] },
+  roles: { needs: ['name', 'does'], may: ['never', 'use', 'edits', 'reviews', 'hands-to', 'reaches', 'at-once', 'model'] },
   workflows: { needs: ['name', 'does', 'starts', 'done'], may: [] },
+  extensions: { needs: ['name', 'does', 'kind'], may: ['secrets', 'asks'] },
 };
+/** The folders of a factory that hold pages. */
+export const KINDS = Object.keys(FIELDS);
+const EXTENDS = ['service', 'rule', 'check'];
 // A value as YAML means it: without its quotes, or without the comment behind it.
 const plain = (v) => { const t = String(v).trim(); const q = /^(["'])(.*?)\1\s*(#.*)?$/.exec(t); return q ? q[2] : t.replace(/(^|\s)#.*$/, '').trim(); };
 const slug = (v) => v.trim().replace(/^\d+\s*[.):-]?\s+/, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
-const names = (v) => plain(v).replace(/^\[|\]$/g, '').split(/,|(?:^|\s)-\s/).map(slug).filter(Boolean);
+const items = (v) => plain(v).replace(/^\[|\]$/g, '').split(/,|(?:^|\s)-\s/).map((x) => x.trim()).filter(Boolean);
+const names = (v) => items(v).map(slug).filter(Boolean);
+// A name, and not a value: words in capitals, and digits only where _ stands too. A key made of capitals and digits has no _.
+const SECRET = /^(?=.*_|[A-Z]+$)[A-Z][A-Z0-9_]{0,79}$/;
 
 /** The factory's own file under `home`, parsed, or null when this folder is something else. */
 export function isFactory(text) {
@@ -46,20 +53,21 @@ function shown(text) {
   });
 }
 
-// The steps of a workflow: a heading of the second level for each. A fact is one whole line, "- By: ...", and so are Next, Asks and Changes.
+// The steps of a workflow: a heading of the second level for each. A fact is one whole line, "- By: ...", and so are Next, Uses, Asks and Changes.
 // It starts at the edge of the page. No other line is ever read as one, and none is joined to it, so text can stand anywhere.
 function stepsOf(text, bad) {
   const steps = [];
   shown(text).forEach((l, i) => {
     const line = i + 1;
     const h = /^ {0,3}##\s+(.+?)\s*#*$/.exec(l);
-    if (h) { steps.push({ id: slug(h[1]), title: h[1], line, by: [], next: [], asks: [], reads: false }); return; }
+    if (h) { steps.push({ id: slug(h[1]), title: h[1], line, by: [], next: [], uses: [], asks: [], reads: false }); return; }
     const s = steps.at(-1);
-    const m = s && /^[-*+] +(?:\*\*|__)?(By|Next|Asks|Changes)(?::(?:\*\*|__)?|(?:\*\*|__):)\s*(.*?)\s*$/i.exec(l);
+    const m = s && /^[-*+] +(?:\*\*|__)?(By|Next|Uses|Asks|Changes)(?::(?:\*\*|__)?|(?:\*\*|__):)\s*(.*?)\s*$/i.exec(l);
     if (!m) return;
     const [what, says] = [m[1].toLowerCase(), m[2]];
     if (!says || says.endsWith(',')) bad(`"${m[1]}" has to stand on one line, to its end.`, line);
     if (what === 'by') s.by.push(...names(says));
+    else if (what === 'uses') s.uses.push(...names(says));
     else if (what === 'asks') s.asks.push(says);
     else if (what === 'next') { const [to, ...when] = says.split(','); s.next.push({ to: slug(to), ...(when.length ? { when: when.join(',').trim() } : {}), line }); }
     else if (/^nothing\.?$/i.test(plain(says))) s.reads = true;
@@ -71,13 +79,16 @@ function stepsOf(text, bad) {
     if (!s.id || s.id === 'end') bad(`The step "${s.title}" needs another name.`, s.line);
     else if (known.has(s.id)) bad(`Two steps are called "${s.title}".`, s.line);
     known.add(s.id);
+    s.by = [...new Set(s.by)];
+    s.uses = [...new Set(s.uses)];
     if (!s.next.length) s.next.push({ to: steps[i + 1]?.id ?? 'end', line: s.line });
   });
   return steps;
 }
 
-/** `list` holds the names of the files under the factory's folder, `read` gives one of them. */
-export function readFactory(list, read) {
+/** `list` holds the names of the files under the factory's folder, `read` gives one of them. A department may use the extensions of the
+ * factory it stands in, which are `shared`. */
+export function readFactory(list, read, shared = new Map()) {
   const problems = [];
   const bad = (file) => (message, line) => problems.push({ file, message, ...(line ? { line } : {}) });
   let own = {};
@@ -93,9 +104,9 @@ export function readFactory(list, read) {
     return found.slice(0, MOST).flatMap((file) => {
       const id = slug(clean(file.slice(kind.length + 1, -3)));
       const say = bad(file);
-      const text = read(file).split('\n').map(clean).join('\n'); // before anything is taken from it, so nothing taken can hold a key
+      const text = read(file).split(/\r?\n/).map(clean).join('\n'); // before anything is taken from it, so nothing taken can hold a key
       const head = frontmatter(text);
-      if (!NAME.test(id) || id === 'person') { say('Needs a file name of letters, numbers and dashes, and "person" is taken.'); return []; }
+      if (!id || !NAME.test(kind === 'extensions' ? `x${id}` : id) || id === 'person') { say(`Needs a file name of letters, numbers and dashes${kind === 'extensions' ? '' : ' that starts with a letter'}, and "person" is taken.`); return []; }
       if (taken.has(id)) { say(`Is the second page called "${id}".`); return []; }
       taken.add(id);
       if (!head) { say(`Needs its facts at the top, between two lines of ---: ${FIELDS[kind].needs.join(', ')}.`); return []; }
@@ -107,14 +118,30 @@ export function readFactory(list, read) {
       return [{ id, file, text, head: Object.fromEntries(Object.entries(head).map(([k, v]) => [k, plain(v).slice(0, LONG)])) }];
     });
   };
+  const says = (file, head) => (k) => { if (head[k] !== undefined && !/^(yes|no|true|false)$/i.test(head[k])) bad(file)(`"${k}" has to be yes or no.`); return /^(yes|true)$/i.test(head[k] ?? ''); };
+  // What the work builds on, whatever the work is. A secret is only ever named here: the value stays where the project keeps its secrets.
+  const extensions = new Map(pages('extensions').map(({ id, file, head }) => {
+    const said = (head.kind ?? '').toLowerCase();
+    const kind = EXTENDS.includes(said) ? said : ''; // what isn't a kind is never passed on: it may be a value on the wrong line
+    if (said && !kind) bad(file)(`"kind" has to be one of: ${EXTENDS.join(', ')}.`);
+    const listed = [...new Set(items(head.secrets ?? '').map((x) => x.replace(/^(["'`])(.*)\1$/, '$2')))].filter((x) => !/^none$/i.test(x));
+    const secrets = listed.filter((x) => SECRET.test(x) && clean(x) === x);
+    if (secrets.length < listed.length) bad(file)('"secrets" takes names only, in capitals with _ between the words, like SHOP_TOKEN. What else stands there isn\'t shown here. If it is a real secret, take it out and replace it.');
+    if (listed.length && kind === 'rule') bad(file)('A rule needs no secrets.');
+    return [id, { id, file, name: head.name || id, does: head.does || '', kind, secrets, asks: says(file, head)('asks') }];
+  }));
+  for (const { id, file } of extensions.values()) if (shared.has(id)) bad(file)(`The main factory has a page called "${id}" too, and its rules hold here. Give this one another name.`);
+  const reach = new Map([...extensions, ...shared]);
   const roles = new Map(pages('roles').map(({ id, file, head }) => {
-    const yes = (k) => { if (head[k] !== undefined && !/^(yes|no|true|false)$/i.test(head[k])) bad(file)(`"${k}" has to be yes or no.`); return /^(yes|true)$/i.test(head[k] ?? ''); };
+    const yes = says(file, head);
     if (head['at-once'] !== undefined && !/^[1-9]\d{0,2}$/.test(head['at-once'])) bad(file)('"at-once" has to be a number from 1 to 999.');
     const runs = model(file, head.model) || own.model;
-    return [id, { id, file, name: head.name || id, does: head.does || '', never: head.never, use: head.use, edits: yes('edits'), reviews: yes('reviews'), hands: names(head['hands-to'] ?? ''), ...(runs ? { model: runs } : {}) }];
+    return [id, { id, file, name: head.name || id, does: head.does || '', never: head.never, use: head.use, edits: yes('edits'), reviews: yes('reviews'), hands: names(head['hands-to'] ?? ''), reaches: names(head.reaches ?? ''), ...(runs ? { model: runs } : {}) }];
   }));
   if (!roles.size) bad('factory.json')('This factory has no role: add a page to roles/.');
   for (const r of roles.values()) for (const to of r.hands) if (!roles.has(to)) bad(r.file)(`Hands work to "${to}", and there is no such role.`);
+  for (const r of roles.values()) for (const x of r.reaches) if (!reach.has(x)) bad(r.file)(`Reaches "${x}", and there is no such page in extensions/.`);
+  const plugged = reach.size > 0 || [...roles.values()].some((r) => r.reaches.length); // without any, "Uses" is a word like others
   const workTypes = new Map(pages('workflows').map(({ id, file, text, head }) => {
     const say = bad(file);
     const steps = stepsOf(text, say);
@@ -124,6 +151,11 @@ export function readFactory(list, read) {
     for (const s of steps) {
       if (!s.by.length) say(`The step "${s.id}" doesn't say who does it: add "- By: <role>".`, s.line);
       for (const r of s.by) if (r !== 'person' && !roles.has(r)) say(`The step "${s.id}" is done by "${r}", and there is no such role.`, s.line);
+      for (const x of plugged ? s.uses : []) {
+        if (!reach.has(x)) { say(`The step "${s.id}" uses "${x}", and there is no such page in extensions/.`, s.line); continue; }
+        for (const r of s.by) if (roles.has(r) && !roles.get(r).reaches.includes(x)) say(`The step "${s.id}" uses "${x}", and the role "${r}" doesn't reach it. Add it to "reaches" on that role's page, or give the step to another.`, s.line);
+        if (reach.get(x).asks && !s.asks.length && s.by.some((r) => r !== 'person')) say(`The step "${s.id}" uses "${x}", which asks a person first, and the step asks nobody: add "- Asks: ...".`, s.line);
+      }
       for (const n of s.next) if (n.to !== 'end' && !by.has(n.to)) say(`The step "${s.id}" goes on to "${n.to}", and there is no such step.`, n.line);
       if (s.next.filter((n) => !n.when).length > 1) say(`The step "${s.id}" has two ways on without saying when: "- Next: <step>, when ...".`, s.line);
     }
@@ -136,7 +168,7 @@ export function readFactory(list, read) {
     if (stuck.length) say(`The work never gets to the end from here: ${stuck.map((s) => `"${s.id}"`).join(', ')}. The last of them needs "- Next: end".`, stuck[0].line);
     return [id, { id, file, name: head.name || id, does: head.does || '', steps }];
   }));
-  return { name: own.name, title: own.title, standard: own.standard, roles, workTypes, problems };
+  return { name: own.name, title: own.title, standard: own.standard, roles, workTypes, extensions, problems };
 }
 
 /** The ways through a workflow on which what one role made reaches the end, and no other role that reviews has read it. */

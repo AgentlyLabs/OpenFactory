@@ -4,11 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ask, endAll, factories as listed, fromTasks, remember, statusOf } from '../src/factories.mjs';
+import { ask, endAll, factories as listed, fromTasks, hide, remember, statusOf, withLive } from '../src/factories.mjs';
+import { agents, projectOf, running } from '../src/live.mjs';
 import { bars, plain, setDepth, size } from '../src/draw.mjs';
 import { depthOf, press } from '../src/open.mjs';
-import { pace, verdict } from '../src/pace.mjs';
-import { frame, opening, TABS, welcome } from '../src/screen.mjs';
+import { pace, paceOfList, paces, verdict } from '../src/pace.mjs';
+import { arrange, frame, opening, speech, TABS, welcome } from '../src/screen.mjs';
 import { watch } from '../src/watch.mjs';
 import { CLI, complete, project } from './helpers.mjs';
 
@@ -22,7 +23,7 @@ const homeFor = (list) => {
   for (const [i, f] of (list ?? []).entries()) fs.writeFileSync(path.join(dir, 'factories', `${i}.json`), JSON.stringify(f));
   return dir;
 };
-const cli = (home, ...args) => spawnSync(process.execPath, [CLI, 'open', ...args], { encoding: 'utf8', env: { ...process.env, OPENFACTORY_HOME: home } });
+const cli = (home, ...args) => spawnSync(process.execPath, [CLI, 'open', ...args], { encoding: 'utf8', env: { ...process.env, OPENFACTORY_HOME: home, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: '' } });
 
 test('the keys switch the factory and the page, and go round at the end', () => {
   const s = { factories, at: 1, tab: 0, from: 7, status: {} };
@@ -32,10 +33,15 @@ test('the keys switch the factory and the page, and go round at the end', () => 
   assert.equal(press({ ...s, from: 0 }, 'space', 10, 15).from, 5);
   assert.equal(press({ ...s, from: 0 }, 'space', 10, 4).from, 0);
   assert.ok(press(s, 'q').quit && press(s, 'ctrl-c').quit && press(s, 'r').again);
-  assert.equal(press(s, 'x'), s);
+  assert.deepEqual(press(s, 'z'), s);
+  // Hiding takes the key twice, and any other key in between takes it back.
+  assert.equal(press(s, 'x').hide, undefined);
+  assert.equal(press(press(s, 'x'), 'x').hide, factories[0]);
+  assert.equal(press(press(press(s, 'x'), 'z'), 'x').hide, undefined);
+  assert.deepEqual(press({ ...s, at: 0 }, 'x'), { ...s, at: 0 });
   // On the page of all factories there are no pages to turn, and Enter opens the first.
   const all = { ...s, at: 0 };
-  assert.equal(press(all, 'right'), all);
+  assert.deepEqual(press(all, 'right'), all);
   assert.equal(press(all, 'return').at, 1);
 });
 
@@ -142,8 +148,8 @@ test('pace counts what landed, how long it took and what was a repair, this week
     run(now - 1 * DAY - 1000, 'commit', '-q', '--allow-empty', '-m', 'Revert "Merge feat/x"');
   });
   const p = pace(dir, { now });
-  assert.deepEqual(p.now, { shipped: 2, hours: 24, repairs: 1, undone: 1 });
-  assert.deepEqual(p.before, { shipped: 1, hours: null, repairs: 1, undone: 0 });
+  assert.deepEqual(p.now, { shipped: 2, timed: 1, hours: 24, repairs: 1, undone: 1 });
+  assert.deepEqual(p.before, { shipped: 1, timed: 0, hours: null, repairs: 1, undone: 0 });
   assert.equal(p.days.reduce((a, b) => a + b), 3);
   assert.equal(pace(dir, { now, branch: 'nope' }), null);
   assert.equal(pace(dir, { now, branch: '--output=x' }), null);
@@ -237,4 +243,171 @@ test('a settings file that is a link out of the project is not read, and a name 
 
 test('a command that cannot be started is an answer, not a crash', async () => {
   assert.match((await ask(process.execPath, ['a\0b'], os.tmpdir())).error, /can't be started/);
+});
+
+// A home folder with the files Claude Code keeps for its open sessions. The process of this test stands for one that is alive.
+function sessions(list) {
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), 'openfactory-top-'));
+  for (const { at = '.claude', pid = process.pid, ...s } of list) {
+    fs.mkdirSync(path.join(top, at, 'sessions'), { recursive: true });
+    fs.writeFileSync(path.join(top, at, 'sessions', `${pid}.json`), typeof s.raw === 'string' ? s.raw : JSON.stringify({ pid, name: 'lead', status: 'busy', statusUpdatedAt: now, ...s }));
+  }
+  return top;
+}
+
+test('an open agent makes its project a live factory, from every account and from inside a worktree', () => {
+  const dir = repo((run) => { run(now, 'commit', '-q', '--allow-empty', '-m', 'one'); });
+  const real = fs.realpathSync.native(dir);
+  const tree = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'openfactory-tree-')), 'login');
+  assert.equal(spawnSync('git', ['-C', dir, 'worktree', 'add', '-q', '-b', 'fix/login', tree]).status, 0);
+  fs.mkdirSync(path.join(tree, 'src'));
+  assert.deepEqual(projectOf(path.join(tree, 'src')), { root: real, branch: 'fix/login' });
+  assert.deepEqual(projectOf(dir), { root: real, branch: 'main' });
+  assert.equal(projectOf('relative'), null);
+  for (const at of ['.claude', '.claude-work', '.claude-accounts/two']) {
+    const [a] = agents(sessions([{ at, cwd: path.join(tree, 'src') }]), now);
+    assert.deepEqual([a.root, a.who, a.what, a.busy], [real, 'lead', 'fix/login', true], at);
+  }
+  const one = (s) => agents(sessions([{ cwd: dir, ...s }]), now);
+  assert.deepEqual(one({ status: 'idle' }).map((a) => [a.busy, a.recent]), [[false, true]]);
+  assert.deepEqual(one({ status: 'idle', statusUpdatedAt: now - 2 * 3_600_000, startedAt: now }).map((a) => a.recent), [false]);
+  // No process, no Git, or a file that is broken: no agent, and no crash.
+  for (const s of [{ pid: 2 ** 22 + 12345 }, { cwd: os.tmpdir() }, { raw: '{' }, { raw: 'null' }, { cwd: 7 }]) assert.deepEqual(one(s), [], JSON.stringify(s));
+  // A time no calendar has is no time. One from before the computer started, or busy without a word for a day, is no agent at work.
+  assert.deepEqual(one({ statusUpdatedAt: 1e20, startedAt: now }).map((a) => [a.busy, a.since]), [[false, null]]);
+  assert.deepEqual(one({ statusUpdatedAt: now - os.uptime() * 1000 - 3_600_000 }), []);
+  assert.deepEqual(one({ statusUpdatedAt: now - 25 * 3_600_000, startedAt: now }).map((a) => [a.busy, a.recent]), [[false, false]]);
+  if (process.platform !== 'win32') {
+    // The start of a process tells a long turn from a number that another program has now.
+    const procStart = (ago) => { const d = new Date(Date.now() - process.uptime() * 1000 - ago).toUTCString(); const [w, n, m, y, t] = d.replace(',', '').split(' '); return `${w} ${m} ${n} ${t} ${y}`; };
+    assert.deepEqual(one({ statusUpdatedAt: now - 30 * 3_600_000, procStart: procStart(0) }).map((a) => a.busy), [true]);
+    assert.deepEqual(one({ procStart: procStart(10 * 60_000) }), []);
+  }
+  // Projects in a folder for temporary things don't join by themselves.
+  assert.deepEqual(running(one({})), []);
+  assert.deepEqual(running([{ root: '/work/shop', recent: true }, { root: '/work/shop', recent: true }, { root: '/work/old', recent: false }]), ['/work/shop']);
+});
+
+test('a live project joins the list once and stays, and a hidden one never comes back by itself', () => {
+  const old = process.env.OPENFACTORY_HOME;
+  process.env.OPENFACTORY_HOME = homeFor();
+  try {
+    const dir = fs.realpathSync.native(project(complete));
+    const open = [{ root: path.resolve('/'), recent: false }];
+    assert.deepEqual(withLive({ open }), []);
+    remember(dir);
+    assert.deepEqual(withLive({ open: [{ root: dir, recent: true }], keep: true }).map((f) => f.folder), [dir]);
+    const [f] = listed();
+    const before = fs.readdirSync(path.join(process.env.OPENFACTORY_HOME, 'factories'));
+    assert.deepEqual(hide(f), []);
+    assert.deepEqual(hide(f), []);
+    assert.deepEqual(withLive({ open: [{ root: dir, recent: true }], keep: true }), []);
+    assert.deepEqual(fs.readdirSync(path.join(process.env.OPENFACTORY_HOME, 'factories')), before);
+    assert.throws(() => remember(dir), /hidden\. Delete .*json to see it again/);
+  } finally { if (old === undefined) delete process.env.OPENFACTORY_HOME; else process.env.OPENFACTORY_HOME = old; }
+});
+
+test('running factories come first, the others stand below, and the chosen one stays chosen', () => {
+  const state = { factories, at: 1, tab: 0, from: 0, now, status: { '/one': { ...fine, live: false }, '/two': { ...fine, live: true } } };
+  const next = arrange(state);
+  assert.deepEqual([next.factories.map((f) => f.name), next.at], [['Two', 'One'], 2]);
+  assert.equal(arrange({ ...state, at: 0 }).at, 0);
+  assert.deepEqual(arrange({ ...state, status: {} }).factories, factories);
+  const out = screen({ ...next, at: 0 }).join('\n');
+  assert.match(out, /1 running, 1 not/);
+  assert.ok(out.indexOf('Two') < out.indexOf('Not running now'));
+  assert.match(out, /Not running now[^]*One/);
+  assert.match(screen({ ...state, sure: true }).join('\n'), /x again hides it/);
+});
+
+test('nobody smiles unless the whole factory is known and fine', () => {
+  const week = { shipped: 9, hours: 2, repairs: 1, undone: 0 };
+  const well = { ...fine, pace: { branch: 'main', days: Array(14).fill(1), now: week, before: { ...week, shipped: 7 }, last: null, partial: false }, numbers: [{ id: 'n', title: 'N', state: 'ok', value: 1 }], working: [{ who: '', what: 'x', since: null }], goals: [], unread: {}, departments: [{ title: 'SEO', met: 3, of: 3, meets: true, broken: 0 }] };
+  const goal = { title: 'G', look: ['its hold is past its end'], ask: [], alone: [] };
+  const not = { 'no history': { pace: null }, 'part of the history': { pace: { ...well.pace, partial: true } }, slower: { pace: { ...well.pace, now: { ...week, hours: 10 } } },
+    'a number over': { numbers: [{ ...well.numbers[0], state: 'over' }] }, 'a number unmeasured': { numbers: [{ ...well.numbers[0], state: 'none' }] }, 'a goal': { goals: [goal] },
+    'something waits': { needs: [{ who: '', what: 'x', since: null }] }, 'a department': { departments: [{ ...well.departments[0], meets: false }] }, 'a fault': { findings: [{ row: 'a', level: 'problem', message: 'x' }] },
+    ...Object.fromEntries(['setup', 'history', 'status', 'tasks', 'limits'].map((k) => [`${k} unread`, { unread: { [k]: 'x' } }])) };
+  for (const tab of TABS) {
+    assert.equal(speech(well, tab).mood, 'good', tab);
+    for (const [what, s] of Object.entries(not)) assert.notEqual(speech({ ...well, ...s }, tab).mood, 'good', `${tab}: ${what}`);
+  }
+  assert.match(speech({ ...well, pace: null }, 'Overview').says, /^What I can see runs well\.$/);
+});
+
+test('a broken limits file is said, and is not the same as none', async () => {
+  const dir = project({ '.openfactory.json': '{ "watch": { ,' });
+  const s = await statusOf({ name: 'x', folder: dir }, CLI);
+  assert.match(s.unread.limits, /can't be read/);
+  assert.match(speech(s, 'Numbers').says, /can't be read/);
+  assert.equal((await statusOf({ name: 'x', folder: project({ 'a.txt': 'x' }) }, CLI)).unread.limits, undefined);
+});
+
+test('the crew is there in colour, says what is true, and never breaks a line', () => {
+  const at = (state, width, height) => frame({ factories, now, ...state }, { width, height });
+  setDepth(24);
+  try {
+    for (const [width, height] of [[60, 34], [84, 40], [110, 50], [200, 60]]) for (let tick = 0; tick < 70; tick += 7) {
+      for (const lines of [...[0, 1, 2, 3, 4].map((tab) => at({ at: 1, tab, tick, status: { '/one': fine } }, width, height)), at({ at: 0, tick, status: { '/one': fine } }, width, height),
+        ...[0, 0.3, 0.7, 1].map((t) => opening({ factories, tick }, t, { width, height })), welcome({ folder: 'x', tick }, { width, height })]) {
+        assert.equal(lines.length, height);
+        for (const l of lines) assert.equal(size(l), width);
+      }
+    }
+    const words = (s, tab) => plain(at({ at: 1, tab, status: { '/one': { ...fine, ...s } } }, 110, 60).join('\n'));
+    assert.match(words({ working: [], needs: [] }, 2), /Quiet here\. Nobody works right now/);
+    assert.match(words({ numbers: [] }, 3), /No limits yet, so I have nothing to watch/);
+    assert.match(words({ rows: [{ id: 'x', title: 'A fresh copy works', state: 'fail' }] }, 4), /1 row still open\. Start with: A fresh copy works/);
+    // What could not be read, or isn't fine, never gets a smile.
+    const unread = (part, words) => ({ unread: { [part]: words }, problems: [words] });
+    assert.match(words({ rows: [], ...unread('setup', 'The setup could not be read: x') }, 4), /┤ The setup could not be read: x/);
+    assert.match(words({ rows: [] }, 4), /I found no rows to check here/);
+    assert.match(words({ departments: [{ title: 'Sales', met: 1, of: 9, meets: false, broken: 1 }] }, 4), /one department is not there yet\. Start\s+[^]*Sales/);
+    assert.match(words({ departments: [{ title: 'Sales', met: 1, of: 9, meets: false, broken: 1 }] }, 0), /First: Sales: its setup has 1\s/);
+    assert.match(words(unread('history', 'Its history could not be read: x'), 1), /┤ Its history could not be read: x/);
+    assert.match(words({ pace: null }, 1), /Git has no history to read here, so I know nothing yet/);
+    assert.match(words(unread('limits', 'The limit "w" needs a "why"'), 3), /┤ The limit "w" needs a "why"/);
+    assert.match(words(unread('status', 'Its own status command failed: x'), 2), /┤ Its own status command failed: x/);
+    const all = (status) => plain(at({ at: 0, status }, 110, 60).join('\n'));
+    const well = { ...fine, numbers: [{ id: 'n', title: 'N', state: 'ok', value: 1 }] };
+    assert.match(all({ '/one': well, '/two': well }), /2 factories, 0 agents at work\. Nothing waits for you\./);
+    assert.match(all({ '/one': well }), /Still reading 1\./);
+    assert.match(all({ '/one': well, '/two': { ...well, error: 'This folder is gone' } }), /1 can't be read\./);
+    assert.match(all({ '/one': well, '/two': fine }), /I can't judge 1 yet\./);
+    // Wide signs take two places, and are never cut in half.
+    for (const title of ['長い名前のタスク '.repeat(6), `a${'🚀'.repeat(40)}`, 'x'.repeat(200)]) for (const width of [60, 110]) {
+      const lines = at({ at: 1, tab: 4, status: { '/one': { ...fine, rows: [{ id: 'x', title, state: 'fail' }] } } }, width, 60).map(plain);
+      const top = lines.findIndex((l) => /╭─+╮/.test(l) && !l.includes('Setup'));
+      assert.ok(top > 0);
+      for (const l of lines.slice(top, top + 3)) assert.match(l.trimEnd(), /[╮│╯]$/);
+      assert.doesNotMatch(lines.join(''), /\ufffd|[\ud800-\udbff](?![\udc00-\udfff])/);
+    }
+    for (const height of [18, 20, 22, 26]) assert.match(plain(welcome({ folder: 'x' }, { width: 100, height }).join('\n')), /Enter[^]*q quit/, `the keys stay at ${height} lines`);
+    assert.doesNotMatch(plain(at({ at: 1, status: { '/one': fine } }, 110, 24).join('\n')), /╭─+╮/, 'a low window keeps its lines for the facts');
+  } finally { setDepth(0); }
+  assert.doesNotMatch(at({ at: 1, tab: 2, status: { '/one': { ...fine, working: [], needs: [] } } }, 110, 60).join('\n'), /Quiet here/, 'without colour only the facts');
+});
+
+test('work that is not in Git is counted from the list of the team, and a line nobody can read is never skipped in silence', () => {
+  const at = Date.parse('2026-12-20T12:00:00Z');
+  const line = (x) => JSON.stringify(x);
+  const list = [line({ what: 'a', started: '2026-12-16', done: '2026-12-18' }), line({ what: 'b', done: '2026-12-19', repair: true }), line({ what: 'c', started: '2026-12-08', done: '2026-12-09', undone: true }), line({ what: 'old', done: '2026-10-01' })].join('\r\n');
+  const p = paceOfList(list, 'x/finished.jsonl', at);
+  assert.deepEqual([p.now, p.before, p.partial], [{ shipped: 2, timed: 1, hours: 48, repairs: 1, undone: 0 }, { shipped: 1, timed: 1, hours: 24, repairs: 0, undone: 1 }, false]);
+  assert.equal(p.days.reduce((a, b) => a + b), 3);
+  for (const bad of ['{', 'null', '[]', '{}', line({ done: 'soon' }), line({ done: 5 }), line({ done: '2026-11-31' }), line({ done: '2026-13-01' }), line({ done: '2027-12-01' }), line({ started: '2026-12-19', done: '2026-12-18' }), line({ started: 'x', done: '2026-12-18' })]) {
+    const q = paceOfList(`${list}\n${bad}`, 'x', at);
+    assert.deepEqual([q.partial, q.now.shipped], [true, 2], bad);
+  }
+  const same = paceOfList(line({ started: '2026-12-18T09:00:00Z', done: '2026-12-18' }), 'x', at);
+  assert.deepEqual([same.partial, same.now.shipped, same.now.hours], [false, 1, null]);
+  assert.equal(paceOfList('', 'x', at, false).partial, true);
+  for (const [started, done] of [['2026-12-18', '2026-12-18T09:00:00Z'], ['2026-12-17T23:00:00Z', '2026-12-18'], ['2026-12-18', '2026-12-18T01:00:00+09:00']]) { const q = paceOfList(line({ started, done }), 'x', at); assert.deepEqual([q.partial, q.now.hours], [false, null], done); }
+  assert.deepEqual([paceOfList('', 'x', at).partial, paceOfList('', 'x', at).last], [false, null]);
+  const dir = project({ 'factory/factory.json': '{"openfactory":1,"name":"a"}', 'factory/departments/seo/finished.jsonl': list });
+  const both = paces(dir, { now: at });
+  assert.deepEqual(both.departments.map((d) => [d.id, d.pace.now.shipped]), [['seo', 2]]);
+  assert.notEqual(both.pace?.branch, 'factory/finished.jsonl');
+  fs.writeFileSync(path.join(dir, 'factory/finished.jsonl'), list);
+  assert.equal(paces(dir, { now: at }).pace.now.shipped, 2);
 });

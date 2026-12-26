@@ -17,6 +17,7 @@ pages that no longer holds. Run `{{run}}`: what it calls broken counts too. Pick
 
 ## 2. Fix
 - By: builder
+- Uses: check
 
 One small change each time, at the cause. Never skip, delete or loosen a test to get there. Prove that code is unused before it goes.
 
@@ -29,6 +30,7 @@ As on [its page](review.md).
 
 ## 4. Merge
 - By: lead
+- Uses: check
 - Asks: the person, only when something under "Ask first" in `AGENTS.md` is touched
 - Next: end
 

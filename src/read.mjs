@@ -99,12 +99,20 @@ export function frontmatter(text) {
   const end = text.slice(4).search(/^---\s*$/m);
   if (end < 0) return null;
   const fields = {};
-  let key;
+  let at; // the key whose lines follow: { lines, kind }, where kind is 'block' after | or >, 'list', or 'text'
+  // In a list, a comment ends with its line, and quotes keep a #. In a block # is a letter like any other.
+  const bare = (line) => line.replace(/("[^"]*"|'[^']*')|(^|\s)#.*$/g, (_, quoted) => quoted ?? '').trim();
   for (const line of text.slice(4, 4 + end).split(/\r?\n/)) {
     const m = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
-    if (m) { key = m[1]; fields[key] = [m[2].replace(/^[>|][+-]?\s*$/, '')]; } else if (key && /^(\s+\S|-\s)/.test(line)) fields[key].push(line.trim());
+    if (m) {
+      const block = /^[>|][+-]?\s*$/.test(m[2]);
+      at = fields[m[1]] = { lines: [block ? '' : m[2]], kind: block ? 'block' : m[2].startsWith('[') ? 'list' : null };
+    } else if (at && /^(\s+\S|-\s)/.test(line)) {
+      if (!at.kind && bare(line)) at.kind = !bare(at.lines[0]) && /^(-\s|\[)/.test(line.trim()) ? 'list' : 'text';
+      at.lines.push(line.trim());
+    }
   }
-  for (const k of Object.keys(fields)) fields[k] = fields[k].length > 1 ? fields[k].join(' ').trim() : fields[k][0];
+  for (const [k, { lines, kind }] of Object.entries(fields)) fields[k] = lines.length > 1 ? lines.map(kind === 'list' ? bare : (l) => l).join(' ').trim() : lines[0];
   return fields;
 }
 

@@ -100,6 +100,11 @@
         ]
       }
     },
+    "goals": {
+      "type": "string",
+      "pattern": "^(?!.*\\.\\.)[\\w-][\\w./-]*$",
+      "description": "The folder of your goals, one file for each big piece of work, for `openfactory goals` and the screen."
+    },
     "expects": {
       "type": "object",
       "description": "What this team expects on top of the standard, by id. Each becomes a row of the check. 50 at most.",

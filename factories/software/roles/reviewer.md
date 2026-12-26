@@ -5,6 +5,7 @@ never: edits, commits or merges
 use: Use before every merge
 edits: no
 reviews: yes
+reaches: check, design
 ---
 # Reviewer
 
