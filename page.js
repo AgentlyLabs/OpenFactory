@@ -11,7 +11,7 @@ for (const b of document.querySelectorAll('[data-copy]')) {
 const box = document.querySelector('[data-live]');
 const glass = box.querySelector('.glass'), pre = glass.querySelector('pre'), who = box.querySelector('.who'), spots = [...box.querySelectorAll('[data-spot]')];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const NAMES = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'return', Escape: 'escape', c: 'c', a: 'a', f: 'f', t: 't', o: 'o', s: 's' };
+const NAMES = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'return', Escape: 'escape', c: 'c', a: 'a', f: 'f', t: 't', o: 'o', s: 's', d: 'd' };
 if (!window.DEMO) box.hidden = true;
 else {
   const all = window.DEMO;
@@ -22,7 +22,7 @@ else {
   const draw = (f) => { pre.innerHTML = d.frames[f].map((i) => d.lines[i]).join('\n'); };
   const light = (k) => { for (const s of spots) s.setAttribute('aria-pressed', s.dataset.spot === k); };
   const rest = () => { draw(d.states[state].f); light(Object.keys(d.spots).find((k) => d.spots[k] === state)); };
-  const size = () => { d = small.matches ? all.small : all.big; state = d.spots.accounts; at = 0; draw(d.states[state].f); fit(); if (!playing) rest(); };
+  const size = () => { d = small.matches ? all.small : all.big; state = d.spots.connect; at = 0; draw(d.states[state].f); fit(); if (!playing) rest(); };
   const play = () => { clearTimeout(timer); if (!playing || !seen) return; const [f, ms, k] = d.demo[at]; draw(f); light(k); at = (at + 1) % d.demo.length; timer = setTimeout(play, ms); };
   const take = () => { if (playing) { playing = false; clearTimeout(timer); } who.textContent = 'You have the keys'; box.classList.add('yours'); };
   const key = (k) => { take(); const to = d.states[state].k[k]; if (to !== undefined) state = to; rest(); };
