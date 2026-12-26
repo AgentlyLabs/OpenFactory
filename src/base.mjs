@@ -7,7 +7,7 @@ import { clean } from './keys.mjs';
 import { git, place, readInside } from './read.mjs';
 import { AGENTS } from './agents.mjs';
 import { HOMES, isFactory, readFactory, roleFile } from './factory.mjs';
-import { DEFAULT, FACTORY, PAGES } from './standard.mjs';
+import { DEFAULT, FACTORIES, FACTORY, PAGES } from './standard.mjs';
 
 const template = (name, values) => fs.readFileSync(FACTORY + name, 'utf8').replace(/\r\n/g, '\n').replace(/\{\{(\w+)\}\}/g, (_, k) => values[k]);
 
@@ -53,15 +53,16 @@ export function plan(dir, facts, run) {
   // A project with its own guide gets a factory too, unless it has roles. Its guide says how work moves there, so it gets no workflows.
   // One further up is the team of this folder too.
   const roles = !mine && !over && (!guided || (facts.instructions.files.length > 0 && !facts.instructions.subagents.length && !has('docs/roles.md')));
-  const page = (f) => ({ file: `${home}/${f}`, text: template(f, values), why: [...DEFAULT.roles.values(), ...DEFAULT.workTypes.values()].find((x) => x.file === f).does });
-  const team = mine ? readFactory(facts.factory.files, (f) => readInside(dir, `${mine}/${f}`)) : DEFAULT;
+  const page = (f) => ({ file: `${home}/${f}`, text: template(f, values), why: [...DEFAULT.roles.values(), ...DEFAULT.workTypes.values(), ...DEFAULT.extensions.values()].find((x) => x.file === f).does });
+  const teams = mine ? [facts.factory, ...(facts.departments ?? [])].map((t) => ({ home: t.home, held: t.roles, roles: readFactory(t.files, (f) => readInside(dir, `${t.home}/${f}`)).roles })) : [{ home, held: [], roles: DEFAULT.roles }];
   const holders = AGENTS.filter((a) => a.roleFile && (!mine || facts.agents.includes(a.id)));
   const files = [
     ...(guided ? [] : [{ file: 'AGENTS.md', text: template(empty ? 'new.md' : 'code.md', values), why: 'how agents work here, for every agent' },
       { file: 'CLAUDE.md', text: '@AGENTS.md\n', why: 'Claude Code reads the same file' }]),
     ...(roles ? [{ file: `${home}/factory.json`, text: `${JSON.stringify({ openfactory: 1, name: DEFAULT.name, title: DEFAULT.title }, null, 2)}\n`, why: 'the team and how work moves: change it as you like' },
-      ...PAGES.filter((f) => !guided || f.startsWith('roles/')).map(page)] : []),
-    ...(roles || mine ? holders.flatMap((a) => [...team.roles.values()].filter((r) => !facts.factory?.roles.find((x) => x.id === r.id)?.held.includes(a.id)).map((r) => roleFile(a, r, home))) : []),
+      ...PAGES.filter((f) => !guided || !f.startsWith('workflows/')).map(page)] : []),
+    ...(guided || above.length ? [] : [{ file: '.openfactory.json', text: template('limits.json', values), why: 'the first limits, counted from Git: change them to what you expect' }]),
+    ...(roles || mine ? holders.flatMap((a) => teams.flatMap((t) => [...t.roles.values()].filter((r) => !t.held.find((x) => x.id === r.id)?.held.includes(a.id)).map((r) => roleFile(a, r, t.home)))) : []),
     { file: '.gitignore', text: `${[...IGNORE, ...(empty ? ['dist/', 'build/'] : [])].join('\n')}\n`, why: 'keeps secrets and installed packages out of Git' },
   ];
   const elsewhere = /gitlab|bitbucket|dev\.azure/.test(git(dir, ['remote', '-v']).stdout ?? '');
@@ -69,6 +70,24 @@ export function plan(dir, facts, run) {
   if (ci) files.push({ file: '.github/workflows/check.yml', why: 'runs the tests on every change, from a fresh copy',
     text: `name: Check\non: [push, pull_request]\npermissions:\n  contents: read\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n${ci}` });
   return files.filter((f) => !has(f.file) && f.file.split('/').every((_, i, all) => !i || !has(all.slice(0, i).join('/')) || place(dir, all.slice(0, i).join('/')) === 'inside'));
+}
+
+/** The factories that come along and can stand next to the main one, as a department. */
+export const extras = () => fs.readdirSync(FACTORIES).filter((n) => FACTORY !== path.join(FACTORIES, n, '/')).sort();
+
+// The pages of one more department, and the files its roles need in the agents this project uses.
+export function planDepartment(facts, name) {
+  const from = path.join(FACTORIES, name);
+  const home = `${facts.factory.home}/departments/${name}`;
+  // What the main team has under the same name holds here too, so ours would only stand in its way.
+  const shared = new Map((facts.factory.extensions ?? []).map((x) => [x.id, x]));
+  const pages = ['factory.json', ...['roles', 'workflows', 'extensions'].flatMap((k) => { try { return fs.readdirSync(path.join(from, k)).sort().map((f) => `${k}/${f}`).filter((f) => k !== 'extensions' || !shared.has(path.basename(f, '.md'))); } catch { return []; } })];
+  const text = (f) => fs.readFileSync(path.join(from, f), 'utf8').replace(/\r\n/g, '\n');
+  const own = readFactory(pages.filter((f) => f !== 'factory.json'), text, shared);
+  const does = new Map([...own.roles.values(), ...own.workTypes.values(), ...own.extensions.values()].map((x) => [x.file, x.does]));
+  const files = [...pages.map((f) => ({ file: `${home}/${f}`, text: text(f), why: does.get(f) ?? 'the department: its name and what it is held to' })),
+    ...AGENTS.filter((a) => a.roleFile && facts.agents.includes(a.id)).flatMap((a) => [...own.roles.values()].map((r) => roleFile(a, r, home)))];
+  return { files, problem: own.problems[0] };
 }
 
 // 'wx' makes a new file or fails: it can't replace one, and it follows no link at the end of the path.

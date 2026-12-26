@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.10.0
+
+- **New: `openfactory run "..." --workflow feature` follows a whole workflow,** with a fresh agent for each step, back to building when a review finds
+  something, until a person is needed. It never merges or goes live by itself. [How](docs/run.md#follow-a-whole-workflow)
+- **A new software factory knows what it builds on, and starts with numbers.** Pages for the check, for where it runs and for the design rules, used
+  by the workflows. Two first limits are counted from Git, with no job to write. [How](docs/good-to-know.md#watch-your-own-numbers)
+- **The software factory goes all the way to live.** A feature and a bug end when they were seen working where people use them. New pages: stop harm
+  now, and change something large in waves. A feature that takes days has rules of its own: a real try on the first day, one owner, no early dates.
+- **New: work that isn't in Git counts too.** A team keeps a list of what it finished, and `pace` and the screen read it.
+  [How](docs/good-to-know.md#count-work-that-isnt-in-git)
+- `openfactory add seo` puts an SEO department next to your team: four roles, two workflows, and a standard of its own. New, and not yet
+  tried on real pages.
+- **New: extensions.** A page in `factory/extensions/` for each service, rule or check your work builds on, with the names of the secrets it needs
+  and whether a person decides first. Roles say what they reach, steps say what they use, and the check holds them to it, whatever the work is.
+  [How](docs/factory.md#an-extension)
+- Fixed: a factory with Windows line endings was broken on every page, and a comment inside a list hid what came after it.
+- **New: the crew.** Five small workers open the factory with you and stand on every page. What they do and say follows from what is true there: they
+  worry when a number is past its limit, and sleep when nobody works.
+- **New: departments.** `factory/departments/<name>/` holds another team with its own roles, workflows and standard, and may use what the main one has.
+  [How](docs/factory.md#departments)
+- **New: a factory can bring its own standard.** `"standard"` in `factory.json` picks from the nine rows and adds others, so a team that ships no code
+  is held to what matters there. Without it nothing changes. [How](docs/factory.md#a-standard-of-its-own)
+- **New: live factories find their own way onto the screen.** A project where Claude Code is open joins the list, from every account and every
+  worktree. Running ones come first, the others stand under "Not running now". Press `x` twice to hide one.
+- **New: a number can say it rests on too few cases,** with `"enough": false`. It is shown, and never counts as fine.
+- **New: goals for big pieces of work.** A file in the folder you name as `goals` keeps what is live today, every real try, every change to the plan, every hold and
+  every date. `openfactory goals` and the screen say what is off: a day without a real try, a hold past its end, a date given too early.
+- The claim is the open standard for AI factories. The software factory is the first one.
+
 ## 1.9.0
 
 - **New: a screen for all your factories.** `openfactory` in a terminal opens it: what shipped, how fast, who is at work and what waits for you, with

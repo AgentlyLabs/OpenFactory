@@ -45,7 +45,7 @@ export function toPage(r, h, { name, version, today = new Date() }) {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${esc(name)}: OpenFactory report</title><style>${CSS}</style></head><body><main>
 <p class="soft small">OpenFactory report · ${date}</p>
 <h1>${esc(name)}</h1>
-<p>${esc(score(r))}</p>
+<p>${esc(score(r))}</p>${(r.departments ?? []).map((d) => `\n<p class="soft">${esc(`${d.title}: ${score(d)}`)}</p>`).join('')}
 <div class="line" role="img" aria-label="${esc(r.rows.map((x) => `${x.id}: ${STATE[x.state]}`).join(', '))}">${r.rows.map((x) => `<div class="block ${x.state}" title="${esc(`${x.own ? "The team's own: " : ''}${x.title}: ${STATE[x.state]}`)}">${ICON[x.state]}</div>`).join('')}</div>
 <h2>The line</h2>
 <div class="grid">${stations.map((s) => `<section class="card"><h3>${s[0].toUpperCase()}${s.slice(1)}</h3><p class="soft small">${SAY[s]}</p>${r.rows.filter((x) => x.station === s).map((x) => `<div class="row ${x.state}"><span class="dot">${ICON[x.state]}</span><span>${esc(x.title)}${x.own ? '<br><span class="soft">The team\'s own rule</span>' : ''}${x.said ? `<br><span class="soft">Said by the team on ${esc(x.on)}</span>` : ''}</span></div>`).join('')}</section>`).join('')}</div>

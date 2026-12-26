@@ -133,6 +133,25 @@
             }
           }
         },
+        "standard": {
+          "type": "object",
+          "description": "Only when the factory brings its own standard: how many rows are its own, and which of OpenFactory's it leaves out.",
+          "required": [
+            "own",
+            "without"
+          ],
+          "properties": {
+            "own": {
+              "type": "integer"
+            },
+            "without": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
         "factory": {
           "type": "object",
           "description": "The team's own description of its factory, when there is one.",
@@ -175,6 +194,20 @@
                   "steps"
                 ]
               }
+            },
+            "extensions": {
+              "type": "array",
+              "description": "What the work builds on: services, rules and checks. Secrets by name only.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name",
+                  "kind",
+                  "secrets",
+                  "asks"
+                ]
+              }
             }
           }
         }
@@ -182,7 +215,7 @@
     },
     "rows": {
       "type": "array",
-      "minItems": 9,
+      "minItems": 1,
       "items": {
         "type": "object",
         "required": [
@@ -399,6 +432,23 @@
           }
         }
       ]
+    },
+    "departments": {
+      "type": "array",
+      "description": "Each department inside the factory, held to its own standard. Only when there is one.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "facts",
+          "rows",
+          "findings",
+          "met",
+          "onWord",
+          "meets"
+        ]
+      }
     }
   }
 }

@@ -14,7 +14,7 @@ Nothing below has a date. What is out is in the [changelog](CHANGELOG.md).
 | **Run** | Can any agent take a task, and another review it? | Released for Claude Code, Codex and agents you list. Next: our own daily work goes through it |
 | **Watch** | Is the work flowing, or is something stuck? | Released: your numbers against your limits. Next: how they change over weeks |
 | **Improve** | What costs us the most, and did the fix help? | Planned, after Watch |
-| **More factories** | Do the same pillars hold for other kinds of work? | Started: the software factory is a configuration now. Planned: a second one, which will show what is still about software only |
+| **More factories** | Do the same pillars hold for other kinds of work? | Started: the software factory is a configuration now. Next: extensions, and rows a factory brings itself. After that a second factory |
 
 ## Watch
 A setup can pass every row while the work stands still: jobs wait, a check gets slower each week, the same test fails again and again. So
@@ -29,6 +29,8 @@ will be read again, and if the fix didn't help, the report will say so.
 An AI factory is the same six building blocks, set up for one kind of work: roles, workflows, checks, limits, a standard and numbers.
 Software is the one we put our weight behind, because we work in it every day. Today the audit still
 looks for tests, Git and CI, so it judges software only. A second factory comes when it can prove its work is good without them.
+
+Two things have to move out of the core first: where the work is counted (Git today), and which factory `setup` installs.
 
 ## What it won't become
 - A coding agent, or tied to one agent or model.

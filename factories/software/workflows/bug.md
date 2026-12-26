@@ -6,8 +6,7 @@ done: the cause is gone, a test holds it, and it was seen working where it broke
 ---
 # Fix a bug
 
-**When people can't work because of it:** first undo the change that caused it, or make the smallest safe repair. The full fix and its test come
-right after, the same day.
+**When people can't work because of it,** start with [the urgent page](urgent.md) and come back here for the full fix.
 
 ## 1. See it fail
 - By: builder
@@ -16,6 +15,7 @@ Reproduce it, and write a test that fails because of it. Can't be reproduced? Sa
 
 ## 2. Fix
 - By: builder
+- Uses: check
 - Asks: the person, when the fix changes what the product promises
 
 Find the cause, not the place where it shows, and look for the same mistake elsewhere. Make the smallest change that removes the cause. Is it
@@ -30,7 +30,18 @@ As on [its page](review.md).
 
 ## 4. Merge
 - By: lead
+- Uses: check
 - Asks: the person, when it touches something under "Ask first" in `AGENTS.md`
-- Next: end
+- Next: go live
 
-Look where it broke that it works now. Only then is it closed.
+## 5. Go live
+- By: lead
+- Uses: hosting
+- Asks: the person, when it can't be undone, costs money, or touches something under "Ask first" in `AGENTS.md`
+- Next: see it fail, when it doesn't work there
+- Next: end, when it was seen working
+
+Know how to go back before you start. Then use it where people use it, not only in a test. When it breaks something, go back first and look for
+the cause after. A project that puts nothing live is done here.
+
+Look at the place where it broke. Only when it works there is it closed.

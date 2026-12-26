@@ -16,6 +16,27 @@ npx --yes github:AgentlyLabs/openfactory run --on <id> --as reviewer --with code
 
 OpenFactory itself never pushes or merges, and tells the agent not to. When the agent couldn't commit, the last line says where the work is.
 
+## Follow a whole workflow
+
+```bash
+openfactory run "Let people export their notes" --workflow feature --with claude --review-with codex
+```
+
+It takes a page of `factory/workflows/` and goes from step to step. Each step gets a fresh agent, which reads its role and that page, does its one
+step, and ends by saying where the work goes next: on, or back when a review found something.
+
+- **It starts at the first step of a role that edits or reviews.** Agreeing on what you want is done before: that is your task, in quotes.
+- **It stops where someone else comes in,** like merging and going live, which are the lead's in the software factory. You or the agent that called
+  it do that step, and `--on <id> --next <step>` goes on after it. `--next end` closes the task. Add `--answer "..."` to say what
+  the next one should know, like why it failed when it was live.
+- **A question stops it too.** `--on <id> --answer "..."` replies. The one who asked goes on, and everyone after sees what you decided.
+- **A step that uses something you decide about first,** an extension with `asks: yes`, waits for `--next <step>`, whoever does it. Any other `Asks`
+  line is told to the agent, which then asks where it applies.
+- **It follows the pages as they were last committed,** because the agents work in a copy that holds only that.
+- **No step is done more than three times in a row** without a word from you. After that, someone has to look at the plan.
+- The way is the one the page had when the task began. An agent that rewrites the page doesn't change it.
+- A step with several roles is yours to start: the page doesn't say whether each of them does it, or any one.
+
 ## Your workers
 
 Without a list, `run` takes the agents it finds here that we tried it with: Claude Code and Codex. To add others, or a second sign-in,
@@ -48,3 +69,5 @@ make `~/.openfactory/workers.json`:
 - Everything about a task is in `~/.openfactory/runs/<id>/`: the task, each handover, each log and the worktree. The branch, and Git's copies of
   the files, are in your project's `.git`. Nothing cleans up for you: `git worktree remove` takes the worktree away when you are done.
 - Codex in its sandbox can't commit in a worktree (seen on 2026-12-25), so its work waits there for you or the next worker to commit.
+- Codex as the reader can't write a file at all, so tests that need a temporary folder fail there (seen on 2026-12-26). It says so in its review. The
+  step before, done by whoever builds, is where the check ran.

@@ -5,6 +5,7 @@ never: edits code, or reviews
 use: Start it with "claude --agent lead"
 edits: no
 hands-to: builder, reviewer
+reaches: check, hosting
 ---
 # Lead
 

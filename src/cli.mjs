@@ -6,25 +6,27 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AGENTS, AGENTS_DIR } from './agents.mjs';
 import { ANSWERS_FILE, audit } from './audit.mjs';
-import { keep, plan, put, tooWide } from './base.mjs';
+import { extras, keep, plan, planDepartment, put, tooWide } from './base.mjs';
 import { git, program, readInside } from './read.mjs';
-import { endAll, factories, remember, statusOf } from './factories.mjs';
+import { endAll, hide, remember, statusOf, withLive } from './factories.mjs';
 import { history } from './history.mjs';
 import { clean } from './keys.mjs';
 import { show } from './open.mjs';
 import { frame } from './screen.mjs';
-import { pace, toPace, verdict } from './pace.mjs';
+import { counted, paces, toPace, verdict } from './pace.mjs';
 import { toPage } from './page.mjs';
 import { toBoard, toDiff, toText } from './report.mjs';
 import { list, load, start, step, workers } from './run.mjs';
 import { limitProblem, toWatch, watch } from './watch.mjs';
+import { byPerson, flowOf, follow as goAlong, whereTo } from './flow.mjs';
+import { goals, toGoals } from './goals.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const REPO = pkg.homepage;
 const COMMAND = Object.keys(pkg.bin)[0];
 const RUN = 'npx --yes github:AgentlyLabs/openfactory';
-const GUIDES = { setup: 'steps/setup.md', fix: 'steps/fix.md', build: 'steps/build.md', new: 'steps/new-project.md', 'first-job': 'steps/first-job.md', standard: 'STANDARD.md', factory: 'docs/factory.md', ...Object.fromEntries(AGENTS.map((a) => [a.id, `agents/${a.id}.md`])) };
+const GUIDES = { setup: 'steps/setup.md', fix: 'steps/fix.md', build: 'steps/build.md', new: 'steps/new-project.md', 'first-job': 'steps/first-job.md', standard: 'STANDARD.md', factory: 'docs/factory.md', goals: 'docs/goals.md', ...Object.fromEntries(AGENTS.map((a) => [a.id, `agents/${a.id}.md`])) };
 // Each names the package too: an agent that can't open the page searches for the name, and other projects share it.
 const follow = (job) => `Run \`${RUN} ${job}\` and follow it to the end, without asking me anything. More: ${REPO}`;
 const JOBS = {
@@ -41,16 +43,22 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
   ${COMMAND} setup [folder]    set up a project that has code (--plan shows the files and writes none)
   ${COMMAND} fix [folder]      repair a setup that is no longer true
 
+  ${COMMAND} add <factory>     put one more department next to your team: ${extras().join(', ')} (--plan shows the files)
+
   ${COMMAND} [folder]          look: what works, what is broken, what is missing
   ${COMMAND} report [folder]   the score and the work in numbers (--html > report.html makes a page)
   ${COMMAND} check [folder]    for CI: exit 1 unless every row passes
   ${COMMAND} pace [folder]     what was shipped, how fast and how much was repair: 7 days against the 7 before (--branch <name>)
+  ${COMMAND} goals [folder]    your big pieces of work, and what is off in each: exit 1 when one needs a look
   ${COMMAND} watch [folder]    your own numbers against your own limits: exit 1 when one needs a look (--facts <file>)
 
   ${COMMAND} open [folder]     every factory of yours on one screen; a folder joins the list (--json: read once, no screen)
 
   ${COMMAND} run "<task>"      give a task to an agent, in a worktree of its own. For projects you trust
       --with <worker>         which one, from ~/.openfactory/workers.json or the agents found here
+      --workflow <name>       follow a page of factory/workflows/, with a fresh agent for each step, until a person is needed
+      --review-with <worker>  another one for the steps that only read 
+                              --answer "<text>" replies to a question, --next <step> goes on after a step you did yourself
       --on <id>               go on with a task: another worker takes over, or --as reviewer reads it
                               "run" alone lists your tasks and workers
 
@@ -66,13 +74,14 @@ A folder that is called like a command: ./setup`;
 
 const fail = (message) => { console.error(`${message}\n\n${HELP}`); process.exitCode = 2; };
 
-const jobFor = (r) => (r.facts.start === 'empty' ? 'new' : r.facts.start === 'setup' && r.findings.some((f) => f.level === 'problem') ? 'fix' : 'setup');
+const jobFor = (r) => (r.facts.start === 'empty' ? 'new' : r.facts.start === 'setup' && everything(r).some((f) => f.level === 'problem') ? 'fix' : 'setup');
 const atTerminal = () => process.stdin.isTTY && process.stdout.isTTY;
 
-const contradicts = (r) => r.findings.some((f) => ['bad-factory', 'role-differs'].includes(f.id));
+const everything = (r) => [...r.findings, ...(r.departments ?? []).flatMap((d) => d.findings)];
+const contradicts = (r) => everything(r).some((f) => ['bad-factory', 'role-differs'].includes(f.id));
 
-function forAgent({ facts: { start }, meets, findings }) {
-  if (contradicts({ findings })) { console.log('\nNext, for a coding agent: the pages of the factory contradict each other or an agent\'s own file (✗ above), so a team that follows them gets stuck. Repair each one\nnow, then run this again until none is left. Report after that, not before.'); return; }
+function forAgent({ facts: { start }, meets, findings, departments }) {
+  if (contradicts({ findings, departments })) { console.log('\nNext, for a coding agent: the pages of the factory contradict each other or an agent\'s own file (✗ above), so a team that follows them gets stuck. Repair each one\nnow, then run this again until none is left. Report after that, not before.'); return; }
   console.log(`\nNext, for a coding agent:${meets ? '' : `
 - Asked to set this project up? Run this now, and follow it without a question: ${RUN}#v${pkg.version} ${start === 'empty' ? 'new' : 'setup'}
 - In the middle of it? Fix the rows above that this project can meet, and run this again. Where there is no program yet, the
@@ -86,7 +95,7 @@ function forAgent({ facts: { start }, meets, findings }) {
 
 // Puts the building blocks in place and says so, before any agent has done a thing.
 function build(r, dir, job, dry) {
-  const files = plan(dir, r.facts, `${RUN}#v${pkg.version}`);
+  const files = plan(dir, { ...r.facts, departments: (r.departments ?? []).map((d) => d.facts.factory) }, `${RUN}#v${pkg.version}`);
   const list = (some) => some.map((f) => `  ${f.file.padEnd(Math.max(...some.map((x) => x.file.length)))} ${f.why}`).join('\n');
   if (dry) return console.log(files.length ? `Would add these new files, and change none:\n\n${files.map((f) => `=== ${f.file}\n${f.text}`).join('\n')}` : 'No file would be added: what is missing here belongs in files you have.');
   const before = keep({ ...r, tool: pkg.version });
@@ -97,6 +106,23 @@ function build(r, dir, job, dry) {
   if (refused.length) console.log(`Refused here, so write these yourself:\n\n${refused.map((f) => `=== ${f.file} (${f.error})\n${f.text}`).join('\n')}`);
   console.log(`This is the base: rules an agent can follow. What stands in angle brackets is open, and no check of this project was run yet.\nRows that pass: ${r.met} of ${r.rows.length} before, ${now.met} now.${before ? ` The result before is in ${before}` : ''}\n`);
   return undefined;
+}
+
+// One more department, as new files. It needs the main team, which it stands next to.
+function addDepartment(name, dir, dry) {
+  if (!extras().includes(name)) return fail(`${name ? `No factory called ${name}` : 'add needs a name'}. There are: ${extras().join(', ')}`);
+  if (tooWide(dir)) return fail('This is your home folder or the whole disk. Go to the folder of one project first.');
+  const { facts } = audit(dir);
+  if (!facts.factory) return fail(`This project has no factory/ to stand next to yet. "${COMMAND} setup" makes one where there are no roles so far. With roles of your own, "${COMMAND} guide factory" says how to write them down there`);
+  const home = `${facts.factory.home}/departments/${name}`;
+  if (fs.existsSync(path.join(dir, home))) return fail(`${home} is there already, and stays as it is`);
+  const { files, problem } = planDepartment(facts, name);
+  if (problem) return fail(`${name} doesn't fit next to your team yet, so nothing was added. ${problem.file}: ${problem.message}`);
+  const list = (some) => some.map((f) => `  ${f.file.padEnd(Math.max(...some.map((x) => x.file.length)))} ${f.why}`).join('\n');
+  if (dry) return console.log(`Would add these new files, and change none:\n\n${list(files)}`);
+  const { done, refused } = put(dir, files);
+  if (refused.length) { process.exitCode = 1; console.log(`Refused here:\n${refused.map((f) => `  ${f.file} (${f.error})`).join('\n')}\n`); }
+  return console.log(`${done.length ? `New files, nothing changed or committed:\n${list(done)}` : 'No file could be added.'}\n\nNext: fill in ${home}/extensions/, where your own tools and rules go. Then run ${COMMAND}: it says what is still open.`);
 }
 
 // For a person at a terminal: what this job does, the words to paste, and their own agent one key away.
@@ -115,16 +141,17 @@ async function handOver(job, dir) {
 // Reads two files, compares and says so. Both are the team's: the limits in the project, the numbers wherever its job wrote them.
 function watched(dir, file, asJson) {
   const read = (what, get) => { try { return JSON.parse(get()); } catch { fail(`Can't read ${what} as JSON`); return null; } };
-  if (!file) return fail('watch needs --facts <file>: the numbers your own job wrote');
   const own = read(ANSWERS_FILE, () => readInside(dir, ANSWERS_FILE));
-  const facts = own && read(file, () => fs.readFileSync(file, 'utf8'));
-  if (!facts) return undefined;
+  if (!own) return undefined;
   const limits = Object.entries(own.watch ?? {});
+  if (!file && !limits.some(([, l]) => l?.from)) return fail('watch needs --facts <file>: the numbers your own job wrote');
+  const facts = file ? read(file, () => fs.readFileSync(file, 'utf8')) : { facts: [] };
+  if (!facts) return undefined;
   if (!limits.length) return fail(`${ANSWERS_FILE} has no "watch" with your limits yet`);
   const wrong = limits.map(([id, l]) => [id, limitProblem(l)]).find(([, why]) => why);
   if (wrong) return fail(`${ANSWERS_FILE}: "${wrong[0]}" ${wrong[1]}`);
   if (!Array.isArray(facts.facts)) return fail(`${file} needs a "facts" list`);
-  const rows = clean(watch(own.watch, facts.facts));
+  const rows = clean(watch(own.watch, [...facts.facts.filter((f) => !own.watch[f?.id]?.from), ...counted(own.watch, paces(dir).pace)]));
   if (rows.some((r) => r.state !== 'ok')) process.exitCode = 1;
   return console.log(asJson ? JSON.stringify({ version: 1, tool: pkg.version, rows }, null, 2) : toWatch(rows, { name: clean(path.basename(path.resolve(dir))), paint }));
 }
@@ -135,7 +162,8 @@ async function runTask(argv) {
   for (const k of Object.keys(process.env)) if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|PREFIX|OBJECT_DIRECTORY|NAMESPACE)$/.test(k)) delete process.env[k];
   const lines = (text) => text.split('\n').map(clean).join('\n');
   const value = (flag) => { const i = argv.indexOf(flag); return i < 0 ? undefined : argv.splice(i, 2)[1] ?? ''; };
-  const [who, role = 'builder', id] = [value('--with'), value('--as'), value('--on')];
+  const [who, as, id, name, reader, answer, next] = ['--with', '--as', '--on', '--workflow', '--review-with', '--answer', '--next'].map(value);
+  const role = as ?? 'builder';
   const wrong = argv.find((a) => a.startsWith('-'));
   if (wrong) return fail(`Unknown option ${wrong}`);
   if (!['builder', 'reviewer'].includes(role)) return fail('--as takes builder or reviewer');
@@ -144,21 +172,44 @@ async function runTask(argv) {
   try {
     const all = workers(AGENTS, '.');
     if (!argv.length && id === undefined) {
-      const tasks = list().map((t) => `  ${t.id}\n    ${t.steps.map((s) => `${s.role} ${s.worker}: ${s.ok ? s.verdict ?? 'done' : s.why}`).join(' · ') || 'no step ended yet'}`);
+      const tasks = list().map((t) => `  ${t.id}\n    ${t.steps.map((s) => `${s.role} ${s.worker}: ${s.ok ? s.verdict ?? (s.ask ? `asks: ${s.ask}` : 'done') : s.why}`).join(' · ') || 'no step ended yet'}${t.flow && t.steps.length && whereTo(t).stop ? `\n    waits: ${whereTo(t).stop}` : ''}`);
       return console.log(lines(`Workers: ${all.map((w) => w.name).join(', ') || 'none found'}\nTasks:${tasks.length ? `\n${tasks.join('\n')}` : ' none yet'}`));
     }
     if (id !== undefined && argv.length) return fail('--on goes on with the task it has, so give no new one');
     if (id === undefined && role === 'reviewer') return fail('A review needs --on <id>: the task to read');
-    const worker = who === undefined ? all[0] : all.find((w) => w.name === who);
-    if (!worker) return fail(`No worker ${who ?? 'found'}. There are: ${all.map((w) => w.name).join(', ') || 'none'}`);
-    const task = id === undefined ? start('.', argv[0]) : load(id);
+    const before = id === undefined ? null : load(id);
+    if (name !== undefined && before) return fail('--on goes on with the workflow the task has');
+    const flowing = before ? !!before.flow : name !== undefined;
+    if (flowing && as !== undefined) return fail('In a workflow the page says who does a step, so it takes no --as');
+    if (!flowing && [reader, answer, next].some((x) => x !== undefined)) return fail('--review-with, --answer and --next go with a task that follows a workflow');
+    if (!before && [answer, next].some((x) => x !== undefined)) return fail('--answer and --next go with --on <id>');
+    // Without another word, who built goes on building and who read goes on reading.
+    const used = (reads) => before?.steps.findLast((s) => s.reads === reads)?.worker ?? before?.workers?.[Number(reads)];
+    const names = [who ?? used(false), reader ?? used(true) ?? who];
+    const [worker, other] = names.map((n) => (n === undefined ? all[0] : all.find((w) => w.name === n)));
+    if (!worker || (flowing && !other)) return fail(`No worker ${(worker ? names[1] : names[0]) ?? 'found'}. There are: ${all.map((w) => w.name).join(', ') || 'none'}`);
+    if (flowing) {
+      if (before && (answer !== undefined || next !== undefined)) byPerson(before, { answer, next });
+      const task = before ?? start('.', argv[0], { flow: flowOf(git('.', ['rev-parse', '--show-toplevel']).stdout.trim() || '.', name), workers: [worker.name, other.name] });
+      if (task.left) console.error('Your changes that are not committed are not part of this task.');
+      console.error(lines(`Task: ${task.id}, following ${task.flow.file}\nFolder: ${task.work}`));
+      const r = await goAlong(task.id, { pick: (reads) => (reads ? other : worker), tell: ({ worker: w, role: by, at, done }) => console.error(lines(done ? `  ${done.ok ? 'done' : done.why}, ${done.seconds} s${done.next ? `, next: ${done.next}` : ''}` : `${at.title}: ${w.name} as ${by}`)) });
+      const ask = r.run.steps.at(-1)?.ask;
+      if (r.failed || ask) process.exitCode = 1;
+      const on = `${COMMAND} run --on ${task.id}`;
+      const branch = git(task.work, ['symbolic-ref', '--short', '-q', 'HEAD']).stdout.trim();
+      const loose = git(task.work, ['status', '--porcelain']).stdout.trim() !== '';
+      const how = r.failed ? `"${r.at.title}" stopped: ${r.failed.why}\nLog: ${r.failed.log}\nGo on: ${on} ${r.reads ? '--review-with' : '--with'} <worker>` : r.end ? 'The workflow is at its end.' : `${r.stop.replace(/[.?!]$/, '')}${/[?!]$/.test(r.stop) ? r.stop.at(-1) : '.'}\n${ask ? `Answer: ${on} --answer "..."` : `Go on after it: ${on} --next <step>`}`;
+      return console.log(lines(`${r.run.steps.findLast((s) => s.handover)?.handover ?? ''}\n\n${how}\nThe work is in ${task.work}, ${branch ? `on the branch ${branch}` : 'on no branch'}${loose ? ', and not all of it is committed' : ''}. Nothing was pushed, merged or put live by OpenFactory.`));
+    }
+    const task = before ?? start('.', argv[0]);
     if (role === 'reviewer' && !task.steps.length) return fail('Nothing was built in this task yet');
     if (task.left) console.error('Your changes that are not committed are not part of this task.');
     console.error(`${worker.name} starts as ${role}. Task: ${task.id}\nFolder: ${task.work}`);
     const s = await step(task, worker, role);
     if (!s.ok || s.verdict === 'not ready') process.exitCode = 1;
-    const next = !s.ok ? `Go on: ${COMMAND} run --on ${task.id} --with <worker>${role === 'reviewer' ? ' --as reviewer' : ''}` : s.verdict === 'not ready' ? `Fix it: ${COMMAND} run --on ${task.id} --with <worker>` : role === 'builder' ? `Review: ${COMMAND} run --on ${task.id} --as reviewer --with <worker>` : s.loose ? `Not committed yet: the work is in ${task.work}, on the branch ${s.branch}` : `The branch: ${s.branch}`;
-    return console.log(lines(`${s.handover}\n\n${worker.name}, ${role}: ${s.ok ? 'done' : s.why}, ${s.seconds} s, ${s.changed ? 'files changed' : 'no file changed'}${s.ok || !s.lastWords ? '' : `\nIts last words: ${s.lastWords}`}\nLog: ${s.log}\n${next}`));
+    const go = !s.ok ? `Go on: ${COMMAND} run --on ${task.id} --with <worker>${role === 'reviewer' ? ' --as reviewer' : ''}` : s.verdict === 'not ready' ? `Fix it: ${COMMAND} run --on ${task.id} --with <worker>` : role === 'builder' ? `Review: ${COMMAND} run --on ${task.id} --as reviewer --with <worker>` : s.loose ? `Not committed yet: the work is in ${task.work}, on the branch ${s.branch}` : `The branch: ${s.branch}`;
+    return console.log(lines(`${s.handover}\n\n${worker.name}, ${role}: ${s.ok ? 'done' : s.why}, ${s.seconds} s, ${s.changed ? 'files changed' : 'no file changed'}${s.ok || !s.lastWords ? '' : `\nIts last words: ${s.lastWords}`}\nLog: ${s.log}\n${go}`));
   } catch (e) { process.exitCode = 2; return console.error(clean(e.message)); }
 }
 
@@ -171,8 +222,10 @@ async function openAll(argv) {
   if (dirs.length && !(fs.existsSync(dirs[0]) && fs.statSync(dirs[0]).isDirectory())) return fail(`Not a folder: ${dirs[0]}`);
   const cli = fileURLToPath(import.meta.url);
   try {
-    const all = dirs.length ? remember(dirs[0]) : factories();
-    if (atTerminal() && !argv.includes('--json')) return await show(all, cli, { folder: clean(path.basename(path.resolve('.'))), wide: tooWide('.'), add: () => remember('.') });
+    const screen = atTerminal() && !argv.includes('--json');
+    if (dirs.length) remember(dirs[0]);
+    const all = withLive({ keep: screen });
+    if (screen) return await show(all, cli, { folder: clean(path.basename(path.resolve('.'))), wide: tooWide('.'), add: () => remember('.'), find: () => withLive({ keep: true }), hide });
     for (const [s, n] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.once(s, () => { endAll(); process.exit(n); });
     const read = await Promise.all(all.map((f) => statusOf(f, cli)));
     if (argv.includes('--json')) return console.log(JSON.stringify({ version: 1, tool: pkg.version, factories: all.map((f, i) => ({ name: f.name, folder: f.folder, verdict: verdict(read[i]), ...read[i] })) }, null, 2));
@@ -201,22 +254,30 @@ async function main(argv) {
   const bi = argv.indexOf('--branch');
   if (bi >= 0 && !argv[bi + 1]) return fail('--branch needs a name');
   const words = argv.filter((a, i) => (bi < 0 || i !== bi + 1) && !a.startsWith('-') && (ci < 0 || i !== ci + 1) && (fi < 0 || i !== fi + 1));
-  const command = ['audit', 'check', 'guide', 'report', 'watch', 'pace', ...Object.keys(JOBS)].includes(words[0]) ? words.shift() : 'audit';
+  const command = ['audit', 'check', 'guide', 'report', 'watch', 'pace', 'goals', 'add', ...Object.keys(JOBS)].includes(words[0]) ? words.shift() : 'audit';
 
   if (command === 'guide') {
     const file = GUIDES[words[0] ?? 'setup'];
     return file ? console.log(fs.readFileSync(path.join(ROOT, file), 'utf8')) : fail(`No guide called ${words[0]}`);
   }
+  const extra = command === 'add' ? words.shift() ?? '' : null;
   const dir = words[0] ?? '.';
   if (words.length > 1) return fail(`One folder at a time: ${words.join(' ')}`);
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return fail(`Not a folder: ${dir}`);
 
+  if (command === 'add') return addDepartment(extra, dir, argv.includes('--plan'));
   if (command === 'pace') {
-    const p = clean(pace(dir, { branch: bi < 0 ? undefined : argv[bi + 1] }));
+    const { pace: p, departments } = clean(paces(dir, { branch: bi < 0 ? undefined : argv[bi + 1] }));
     if (!p && bi >= 0) return fail(`No branch ${argv[bi + 1]} here`);
-    return console.log(argv.includes('--json') ? JSON.stringify({ version: 1, tool: pkg.version, pace: p }, null, 2) : toPace(p, clean(path.basename(path.resolve(dir)))));
+    return console.log(argv.includes('--json') ? JSON.stringify({ version: 1, tool: pkg.version, pace: p, departments }, null, 2) : [toPace(p, clean(path.basename(path.resolve(dir)))), ...departments.map((d) => toPace(d.pace, d.id))].join('\n\n'));
   }
   if (bi >= 0) return fail('--branch goes with pace');
+  if (command === 'goals') {
+    const all = clean(goals(dir));
+    console.log(argv.includes('--json') ? JSON.stringify(all, null, 2) : all.length ? toGoals(all, clean(path.basename(path.resolve(dir)))) : 'No goals yet: name their folder as "goals" in .openfactory.json (openfactory guide goals)');
+    if (all.some((g) => g.look.length || g.ask.length)) process.exitCode = 1;
+    return undefined;
+  }
   if (command === 'watch') return watched(dir, fi < 0 ? null : argv[fi + 1], argv.includes('--json'));
   if (fi >= 0) return fail('--facts goes with watch');
   let earlier;
@@ -226,7 +287,7 @@ async function main(argv) {
   }
   if (argv.includes('--html') && command !== 'report') return fail('--html goes with report');
   const r = audit(dir);
-  const broken = r.findings.some((f) => f.level === 'problem');
+  const broken = everything(r).some((f) => f.level === 'problem');
   if (command === 'check' && (argv.includes('--only-broken') ? broken : !r.meets)) process.exitCode = 1;
   if (from) return console.log(toDiff(earlier, r));
   if (command === 'report') {

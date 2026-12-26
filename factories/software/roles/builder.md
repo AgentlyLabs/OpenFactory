@@ -5,6 +5,7 @@ never: widens the task, reviews its own change, or loosens a test
 use: Use for every change to the code
 edits: yes
 hands-to: reviewer
+reaches: check, design, hosting
 ---
 # Builder
 
