@@ -4,17 +4,19 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { clean } from './keys.mjs';
 import { git, program } from './read.mjs';
 
 export const home = () => path.resolve(process.env.OPENFACTORY_HOME ?? path.join(os.homedir(), '.openfactory'));
 // An app may keep its program outside the PATH, so a worker can name the whole path. Never one inside the project.
-const find = (command, dir) => {
+export const find = (command, dir) => {
   if (!path.isAbsolute(command)) return program(command, dir);
   const inside = path.relative(fs.realpathSync.native(dir), fs.existsSync(command) ? fs.realpathSync.native(command) : command);
   return fs.existsSync(command) && (inside.startsWith('..') || path.isAbsolute(inside)) ? command : null;
 };
+/** Where an agent is on this computer: on the PATH, or inside an app that brings it along. */
+export const whereIs = (agent, dir) => (program(agent.command, dir) ? agent.command : (agent.places ?? []).find((p) => path.isAbsolute(p) && find(p, dir)) ?? null);
 const NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const SECRET = /(^|_)(key|token|secret|password|passwd|headers)$/i;
 const lines = (text) => text.split('\n').map(clean).join('\n');
@@ -23,8 +25,24 @@ const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string')
 
 // The workers a person listed in workers.json, or else each agent found here that says how it runs without a person.
 export function workers(agents, dir) {
+  const all = listedWorkers(agents, dir);
+  return [...all, ...added(agents).filter((w) => w.run && !all.some((x) => x.name === w.name))];
+}
+/** The accounts a person added on the screen. Each is a folder the agent signs in to by itself. A key in the shell would win over that sign-in,
+ *  so it is left out. */
+export function added(agents) {
+  const at = path.join(home(), 'accounts');
+  return (fs.existsSync(at) ? fs.readdirSync(at).sort() : []).flatMap((name) => {
+    const own = json(path.join(at, name, 'account.json'));
+    const agent = agents.find((a) => a.id === own?.agent && a.account);
+    if (!agent || !NAME.test(name)) return [];
+    const env = { ...Object.fromEntries((agent.account.keys ?? []).map((k) => [k, undefined])), [agent.account.home]: path.join(at, name, 'home') };
+    return [{ name, agent: agent.id, command: whereIs(agent, at) ?? agent.command, run: agent.run, env, minutes: 60 }];
+  });
+}
+function listedWorkers(agents, dir) {
   const file = path.join(home(), 'workers.json');
-  if (!fs.existsSync(file)) return agents.filter((a) => a.run && program(a.command, dir)).map((a) => ({ name: a.id, command: a.command, run: a.run, env: {}, minutes: 60 }));
+  if (!fs.existsSync(file)) return agents.filter((a) => a.run && whereIs(a, dir)).map((a) => ({ name: a.id, agent: a.id, command: whereIs(a, dir), run: a.run, env: {}, minutes: 60 }));
   let list;
   try { list = JSON.parse(fs.readFileSync(file, 'utf8')).workers; } catch { stop(`Can't read ${file} as JSON`); }
   if (!Array.isArray(list) || !list.length) stop(`${file} needs a "workers" list`);
@@ -38,13 +56,19 @@ export function workers(agents, dir) {
     const env = w.env ?? {};
     if (Object.entries(env).some(([k, v]) => SECRET.test(k) || typeof v !== 'string') || [...Object.values(env), ...run.builder, ...run.reviewer].some((v) => lines(v) !== v.replace(/\t/g, ' ') && lines(v) !== v)) bad('has a key in it. Sign in with the tool itself; no key belongs here');
     if (w.minutes !== undefined && !(w.minutes > 0)) bad('needs "minutes" above 0');
-    return { name: w.name, command: w.command ?? agent?.command ?? bad('needs a "command"'), run, env, minutes: w.minutes ?? 60 };
+    return { name: w.name, ...(agent ? { agent: agent.id } : {}), command: w.command ?? agent?.command ?? bad('needs a "command"'), run, env, minutes: w.minutes ?? 60 };
   });
 }
 
 const put = (file, text) => { const fd = fs.openSync(file, 'wx', 0o600); try { fs.writeSync(fd, text); } finally { fs.closeSync(fd); } };
 /** A new file of this person's own, under the home folder. It fails when the file is there. */
 export function keepNew(at, name, text) { fs.mkdirSync(at, { recursive: true, mode: 0o700 }); put(path.join(at, name), text); }
+/** A folder of ours under the home folder. */
+export function own(name) { const at = path.join(home(), name); fs.mkdirSync(at, { recursive: true, mode: 0o700 }); return at; }
+/** A new log of ours, open for a program that writes to it. */
+export function newLog() { const file = path.join(own('screen'), `${Date.now()}-${process.pid}.log`); return { file, fd: fs.openSync(file, 'wx', 0o600) }; }
+/** The end of a file, however long it is. */
+export function tail(file, most) { const fd = fs.openSync(file, 'r'); try { const all = fs.fstatSync(fd).size; const b = Buffer.alloc(Math.min(all, most)); fs.readSync(fd, b, 0, b.length, all - b.length); return b.toString('utf8'); } finally { fs.closeSync(fd); } }
 const out = (dir, ...args) => { const r = git(dir, args); return r.status === 0 ? r.stdout.trim() : stop(`git ${args[0]}: ${(r.stderr || r.error?.message || '').trim()}`); };
 
 // What the work looks like now: the branch, its commit, and every file Git doesn't ignore. Git writes that as one tree, through an index of
@@ -67,9 +91,26 @@ function state(work, index) {
   } catch { return null; }
 }
 
+/** Without what says that we were started from inside an agent's session. */
+export const apart = (env) => Object.fromEntries(Object.entries(env).filter(([k]) => !/^CLAUDE(CODE|_SESSION_ID|_CODE_(ENTRYPOINT|SESSION_ID))$/.test(k)));
 const booted = () => Math.round(Date.now() / 1000 - os.uptime());
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+// When each process started, by its number. Empty where there is no `ps`, as on Windows.
+export function starts(pids, top) {
+  const ps = pids.length && process.platform !== 'win32' ? program('ps', top) : null;
+  const r = ps ? spawnSync(ps, ['-o', 'pid=,etime=', '-p', pids.join(',')], { encoding: 'utf8', timeout: 5000, env: { PATH: process.env.PATH, LC_ALL: 'C' } }) : null;
+  return new Map((r?.stdout ?? '').split('\n').map((l) => /^\s*(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/.exec(l)).filter(Boolean)
+    .map(([, pid, d, h, m, s]) => [Number(pid), Date.now() - (((Number(d ?? 0) * 24 + Number(h ?? 0)) * 60 + Number(m)) * 60 + Number(s)) * 1000]));
+}
+// Another program may have the number of one that ended without a word. Ours began with its step: the runner before it, the worker within moments.
+const same = (pid, began, slack) => { const at = starts([pid], os.homedir()).get(pid); return at === undefined || at <= Date.parse(began) + slack; };
 const json = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+
+/** Stops a running step with all it started. The runner writes down why; Windows can only end it, and then the step counts as cut off. */
+export function stopRun(pid) {
+  if (process.platform === 'win32') spawnSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'), ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore' });
+  else process.kill(pid, 'SIGTERM');
+}
 
 export function load(id) {
   const at = path.join(home(), 'runs', NAME.test(id) ? id : stop(`Not a task: ${id}`));
@@ -81,7 +122,7 @@ export function load(id) {
     if (ended) return ended;
     // We may be gone while the worker lives on, so both count. After a restart of the computer the numbers mean nothing.
     const worker = json(path.join(at, `${n}.pid`));
-    const pid = Math.abs(begun.booted - booted()) > 300 ? undefined : [begun.pid, worker && (process.platform === 'win32' ? worker : -worker)].find((p) => p && alive(p));
+    const pid = Math.abs(begun.booted - booted()) > 300 ? undefined : [[begun.pid, 5000], [worker && (process.platform === 'win32' ? worker : -worker), 300_000]].find(([p, slack]) => p && alive(p) && same(Math.abs(p), begun.began, slack))?.[0];
     return { n, ...begun, pid, ok: false, running: pid !== undefined, why: pid === undefined ? 'was cut off' : 'is running', handover: '' };
   });
   return { at, work: path.join(at, 'work'), ...JSON.parse(fs.readFileSync(path.join(at, 'task.json'), 'utf8')), steps };
@@ -163,13 +204,13 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
   put(at('start'), JSON.stringify({ worker: worker.name, role, ...more, pid: process.pid, booted: booted(), began: new Date(began).toISOString() }));
   const before = state(run.work, at('before'));
   // A worker started from inside an agent's session is a session of its own.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^CLAUDE(CODE|_SESSION_ID|_CODE_(ENTRYPOINT|SESSION_ID))$/.test(k)));
+  const env = apart(process.env);
   const [o, e] = [fs.openSync(at('md'), 'wx', 0o600), fs.openSync(at('log'), 'wx', 0o600)];
   const r = await finish(file, worker.run[mode].map((a) => (a === '{task}' ? text : a)), { cwd: run.work, env: { ...env, ...worker.env }, stdio: ['ignore', o, e] }, worker.minutes * 60000, (pid) => put(at('pid'), String(pid)));
   fs.closeSync(o); fs.closeSync(e);
   const after = state(run.work, at('after'));
   const same = before !== null && before === after;
-  const end = (f, size) => { const fd = fs.openSync(f, 'r'); try { const all = fs.fstatSync(fd).size; const b = Buffer.alloc(Math.min(all, size)); fs.readSync(fd, b, 0, b.length, all - b.length); return lines(b.toString('utf8').trim()); } finally { fs.closeSync(fd); } };
+  const end = (f, size) => lines(tail(f, size).trim());
   const handover = end(at('md'), 12000);
   const judged = judge?.(handover);
   const verdict = !judge && role === 'reviewer' ? /^verdict: (ready|not ready)\.?$/i.exec(handover.split('\n').at(-1).replace(/[*_`#]/g, '').trim())?.[1].toLowerCase() : undefined;

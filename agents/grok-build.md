@@ -21,6 +21,8 @@ How Grok Build does what [the standard](../STANDARD.md) asks. Cursor's docs now 
   "id": "grok-build",
   "name": "Grok Build",
   "command": "cursor-agent",
+  "account": { "command": "grok", "home": "GROK_HOME", "signIn": ["login"], "keys": ["XAI_API_KEY"] },
+  "chat": { "model": "--model", "models": [] },
   "docs": "https://docs.grok.com/build/",
   "uses": ["(^|/)\\.(cursor|grok)/", "^\\.cursorrules$"],
   "instructions": ["AGENTS.md"],

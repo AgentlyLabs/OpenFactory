@@ -8,17 +8,29 @@ const TIMES = 3; // the same step for one task: more of it means the plan is wro
 // One role for a step. With several, the page doesn't say whether each of them does it or any one, so a person starts those.
 const works = (flow, s) => s.by.length === 1 && (flow.roles[s.by[0]]?.edits || flow.roles[s.by[0]]?.reviews);
 
-/** The steps and roles as they are now, kept with the task: a worker that changes the pages doesn't change its own way. */
-export function flowOf(root, name) {
-  // Read from the last commit, as the agents get it: they work in a copy that holds only that.
+// The factory of the last commit, as the agents get it: they work in a copy that holds only that.
+function committed(root) {
   const show = (f) => { const r = git(root, ['show', '--no-textconv', `HEAD:${f}`], { maxBuffer: 1 << 26 }); return r.status === 0 ? r.stdout : ''; };
   const home = HOMES.find((h) => isFactory(show(`${h}/factory.json`)));
   if (!home) throw new Error(HOMES.some((h) => isFactory(readInside(root, `${h}/factory.json`))) ? 'The factory is not committed yet, and the agents work in a copy that holds only what is. Commit it first' : 'This project has no factory, so there is no workflow to follow. "openfactory setup" makes one');
   const list = git(root, ['ls-tree', '-r', '-z', '--full-tree', 'HEAD', '--', `${home}/`]).stdout.split('\0').filter((l) => /^100/.test(l)).map((l) => l.slice(l.indexOf('\t') + home.length + 2)).filter((f) => /^(roles|workflows|extensions)\/[^/]+$/.test(f));
-  const factory = readFactory(list, (f) => show(`${home}/${f}`));
+  return { home, factory: readFactory(list, (f) => show(`${home}/${f}`)) };
+}
+const sound = ({ home, factory }) => { if (factory.problems.length) throw new Error(`The factory has a fault, so nobody can follow it: ${home}/${factory.problems[0].file}: ${factory.problems[0].message}`); };
+
+/** The workflows an agent can begin here. It throws with the reason when there is none. */
+export function flowsOf(root) {
+  const all = committed(root);
+  sound(all);
+  return [...all.factory.workTypes].filter(([, w]) => w.steps.some((s) => works({ roles: Object.fromEntries(all.factory.roles) }, s))).map(([id, w]) => ({ id, name: w.name ?? id, does: w.does ?? '' }));
+}
+
+/** The steps and roles as they are now, kept with the task: a worker that changes the pages doesn't change its own way. */
+export function flowOf(root, name) {
+  const { home, factory } = committed(root);
   const work = factory.workTypes.get(name);
   if (!work) throw new Error(`No workflow called ${name}. There are: ${[...factory.workTypes.keys()].join(', ') || 'none'}`);
-  if (factory.problems.length) throw new Error(`The factory has a fault, so nobody can follow it: ${home}/${factory.problems[0].file}: ${factory.problems[0].message}`);
+  sound({ home, factory });
   const flow = { id: name, file: `${home}/${work.file}`, steps: work.steps.map(({ id, title, by, next, asks, reads, uses }) => ({ id, title, by, next, asks, reads, gate: uses.some((x) => factory.extensions.get(x)?.asks) })), roles: Object.fromEntries([...factory.roles.values()].map((r) => [r.id, { file: `${home}/${r.file}`, edits: r.edits, reviews: r.reviews }])) };
   if (!flow.steps.some((s) => works(flow, s))) throw new Error(`No step of ${name} is done by a role that edits or reviews`);
   return flow;

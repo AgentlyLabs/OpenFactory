@@ -1,5 +1,6 @@
 // The lines of a page a person can open: what each one is, why it matters and what to do about it. A line that an agent can take on has a
 // task, in words the person reads before anything starts.
+import { taskLine } from './tasks.mjs';
 import { withUnit } from './watch.mjs';
 
 // Why each of the nine rows is asked for. A row a team added brings its own reason, or stands for itself.
@@ -55,11 +56,22 @@ const need = (x) => ({ id: `need:${x.who}|${x.what}`, of: x, title: x.what, stat
 const work = (x) => ({ id: `work:${x.who}|${x.what}`, of: x, title: x.what, state: 'good', since: x.since, parts: [['Who works on it', [x.who || 'an agent']], ['What to do', ['Nothing. To talk to it, go to the window it runs in.']]] });
 const goal = (g) => ({ id: `goal:${g.title}`, of: g, title: g.title, state: g.look.length || g.ask.length ? 'warn' : 'good', parts: [...(g.owner ? [['Who leads it', [g.owner]]] : []), ...(g.ask.length ? [['For you', g.ask]] : []), ...(g.look.length ? [['Needs a look', g.look]] : []), ...(g.alone.length ? [['Lands alone', g.alone]] : [])] });
 
+/** The tasks nobody is at and nobody is asked about, the newest first. */
+export const through = (s) => (s.tasks ?? []).filter((t) => ['end', 'done', 'paused', 'new'].includes(t.state)).slice(-6).reverse();
+/** The way into a factory: the building blocks first, then the person's agent, which fits them to the project. */
+export function begin(s) {
+  if (s.built) return [{ id: 'setup', of: 'setup', title: 'The building blocks are in place', state: 'good', built: s.built, parts: [['Next', ['Your agent fits them to this project: it fills in what is open, tries the check, and tells you what it did.']]], verb: 'Fit them to this project', task: `${s.built.ask} When the check holds, commit these files, so that the first task can begin.` }];
+  if (!s.setup || s.setup.home || !s.rows.length) return [];
+  return [{ id: 'setup', of: 'setup', title: 'Set up a factory here', state: 'warn', acts: [{ key: 'g', say: 'Put the building blocks in place', setup: true }], parts: [
+    ['What you get', ['A team with a lead, a builder and a reviewer. Workflows for a feature, a bug, a review and more. A place for your checks, your limits and your numbers.', 'Where this project has instructions or a team of its own, those stay, and only what goes with them is added.']],
+    ['What it does', ['It adds the files that are missing. It changes none you have, commits nothing and sends nothing.']]] }];
+}
+
 /** What a reason on the Overview is about: the page to go to, and the line there. */
 function leads(s, why) {
   const over = s.numbers.find((n) => why === `${n.title} is over its limit`);
   if (over) return { tab: 'Numbers', id: `number:${over.id}` };
-  if (/^\d+ things? waits? for you$/.test(why)) return { tab: 'Work', id: need(s.needs[0]).id };
+  if (/^\d+ things? waits? for you$/.test(why)) return { tab: 'Work', id: s.needs[0].task ? `task:${s.needs[0].task}` : need(s.needs[0]).id };
   if (/^The setup has \d+ faults?$/.test(why)) return { tab: 'Setup', id: `row:${s.rows.find(isOpen)?.id}` };
   if (/^(It ships less|A change takes longer)/.test(why)) return { tab: 'Performance' };
   const big = (s.goals ?? []).find((g) => !g.done && why.startsWith(`${g.title}: `));
@@ -72,13 +84,14 @@ export function linesOf(...of) {
   return list(...of).map((x) => { const n = (count.get(x.id) ?? 0) + 1; count.set(x.id, n); return { ...x, id: n > 1 ? `${x.id}#${n}` : x.id, ...(x.task ? { task: seen(x.task) } : {}) }; });
 }
 function list(s, tab, { why = [], numbers = [] } = {}) {
-  const needs = s.needs.map(need);
-  const working = s.working.map(work);
+  const task = (x) => { const t = x.task && s.tasks?.find((y) => y.id === x.task); return t ? taskLine(t, x) : null; };
+  const needs = s.needs.map((x) => task(x) ?? need(x));
+  const working = s.working.map((x) => task(x) ?? work(x));
   switch (tab) {
     case 'Overview': return [...why.slice(0, 6).map((w) => ({ id: `why:${w.replace(/\d+/g, '')}`, of: w, title: w, state: 'warn', parts: [['What happened', [w]]], to: leads(s, w) })), ...needs.slice(0, 5), ...working.slice(0, 5)];
-    case 'Work': return [...(s.goals ?? []).filter((g) => !g.done).map(goal), ...needs, ...working];
+    case 'Work': return [...(s.goals ?? []).filter((g) => !g.done).map(goal), ...needs, ...working, ...through(s).map((t) => taskLine(t))];
     case 'Numbers': return numbers.map(number);
-    case 'Setup': return [...s.rows.filter(isOpen), ...[...new Set(s.rows.map((r) => r.station))].flatMap((p) => s.rows.filter((r) => r.station === p && !isOpen(r)))].map((r) => row(s, r));
+    case 'Setup': return [...begin(s), ...[...s.rows.filter(isOpen), ...[...new Set(s.rows.map((r) => r.station))].flatMap((p) => s.rows.filter((r) => r.station === p && !isOpen(r)))].map((r) => row(s, r))];
     default: return [];
   }
 }

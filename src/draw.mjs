@@ -103,6 +103,8 @@ export function chart(list, width, high, { now = list.length, grow = 1 } = {}) {
 }
 /** One sign for each value. Nothing at all is a dot, and a time nobody measured a gap, so neither looks like a small one. */
 export const bars = (list) => { const most = Math.max(...list, 0); return list.map((v) => (v === null ? ' ' : v > 0 ? EIGHTHS[Math.min(8, Math.ceil((v / most) * 8))] : '·')).join(''); };
+/** How full something is, from 0 to 100. */
+export const meter = (value, width, colour, grow = 1) => { const n = Math.round(width * Math.max(0, Math.min(100, value)) / 100 * grow); return `${ink('━'.repeat(n), colour)}${ink('─'.repeat(width - n), 'line')}`; };
 /** A line up to the value, with a mark where the limit is. What lies past a limit that may not be passed has its own colour. */
 export function ruler(value, limit, most, width, colour, grow = 1) {
   const scale = Math.max(value ?? 0, limit) * 1.12 || 1;

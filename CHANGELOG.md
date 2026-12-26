@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.12.0
+
+- **New: the whole way runs inside the screen.** Set up a factory, give work (`n`), follow each step, answer questions, send work on or back, stop it. Tasks are
+  read every two seconds, and go on when the screen is closed. [Which keys](docs/good-to-know.md#everything-from-one-screen)
+- **New: your accounts in one place** (`c`), as many as you like of each kind. For Claude Code and Codex: the plan, how much is left, when it starts again, and
+  which one does the work. It needs no factory: `openfactory accounts`. Grok Build and Gemini CLI sign in and chat, OpenCode chats. Each agent signs in by itself; no password or key is ever read.
+- **New: open a chat** (`t`) with the account and the model you choose.
+- `setup --json` and `new --json` now set up, and say which files are new and how many rows hold. `--json` alone still only checks.
+- Codex is found inside the ChatGPT app for Mac too.
+
 ## 1.11.0
 
 - **New: every line on the screen opens.** Choose it with the arrows, press Enter, and it says what it is, why it matters and what to do. An open point of

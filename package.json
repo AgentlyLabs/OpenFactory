@@ -1,6 +1,6 @@
 {
   "name": "@agentlylabs/openfactory",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "The open standard for AI factories: roles, workflows, checks, limits, a standard and numbers. It starts with software: sets up your software factory, tests it and shows how it runs.",
   "type": "module",
   "license": "MIT",

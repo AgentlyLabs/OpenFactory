@@ -37,10 +37,12 @@ step, and ends by saying where the work goes next: on, or back when a review fou
 - The way is the one the page had when the task began. An agent that rewrites the page doesn't change it.
 - A step with several roles is yours to start: the page doesn't say whether each of them does it, or any one.
 
+Everything on this page also works from the screen: `openfactory`, then `n`. [Which keys](good-to-know.md#everything-from-one-screen)
+
 ## Your workers
 
-Without a list, `run` takes the agents it finds here that we tried it with: Claude Code and Codex. To add others, or a second sign-in,
-make `~/.openfactory/workers.json`:
+Without a list, `run` takes the agents it finds here that we tried it with: Claude Code and Codex. A second sign-in is added on the screen (`c`, then `n`).
+To add others, make `~/.openfactory/workers.json`:
 
 ```json
 {

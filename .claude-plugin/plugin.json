@@ -1,6 +1,6 @@
 {
   "name": "openfactory",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "Set up a project so any coding agent can find work in it, build it, check it and ship it.",
   "author": { "name": "Agently", "url": "https://agently.dev" },
   "repository": "https://github.com/AgentlyLabs/openfactory",

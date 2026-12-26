@@ -12,7 +12,8 @@ import { cleanEnv, endAll, hide, remember, statusOf, withLive } from './factorie
 import { history } from './history.mjs';
 import { clean } from './keys.mjs';
 import { show } from './open.mjs';
-import { frame } from './screen.mjs';
+import { frame, leftOf, SAID, soonest } from './screen.mjs';
+import { accounts, askAccount } from './accounts.mjs';
 import { counted, paces, toPace, verdict } from './pace.mjs';
 import { toPage } from './page.mjs';
 import { toBoard, toDiff, toText } from './report.mjs';
@@ -54,6 +55,8 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
 
   ${COMMAND} open [folder]     every factory of yours on one screen; a folder joins the list (--json: read once, no screen)
 
+  ${COMMAND} accounts          your AI plans in one place, and what is left of each. Needs no factory (--json: asked once, no screen)
+
   ${COMMAND} run "<task>"      give a task to an agent, in a worktree of its own. For projects you trust
       --with <worker>         which one, from ~/.openfactory/workers.json or the agents found here
       --workflow <name>       follow a page of factory/workflows/, with a fresh agent for each step, until a person is needed
@@ -94,7 +97,7 @@ function forAgent({ facts: { start }, meets, findings, departments }) {
 }
 
 // Puts the building blocks in place and says so, before any agent has done a thing.
-function build(r, dir, job, dry) {
+function build(r, dir, job, dry, asJson) {
   const files = plan(dir, { ...r.facts, departments: (r.departments ?? []).map((d) => d.facts.factory) }, `${RUN}#v${pkg.version}`);
   const list = (some) => some.map((f) => `  ${f.file.padEnd(Math.max(...some.map((x) => x.file.length)))} ${f.why}`).join('\n');
   if (dry) return console.log(files.length ? `Would add these new files, and change none:\n\n${files.map((f) => `=== ${f.file}\n${f.text}`).join('\n')}` : 'No file would be added: what is missing here belongs in files you have.');
@@ -102,6 +105,7 @@ function build(r, dir, job, dry) {
   const { done, refused } = put(dir, files);
   if (job === 'new' && git(dir, ['rev-parse']).status !== 0 && !fs.readdirSync(dir).includes('.git') && git(dir, ['init', '-q']).status !== 0) console.log('Git could not start here. Run this: git init');
   const now = audit(dir);
+  if (asJson) return console.log(JSON.stringify(clean({ version: 1, tool: pkg.version, job, files: done.map(({ file, why }) => ({ file, why })), refused: refused.map((f) => ({ file: f.file, why: f.error })), rows: { of: now.rows.length, before: r.met, now: now.met }, ask: JOBS[job].ask }), null, 2));
   console.log(done.length ? `The building blocks are in place. New files, nothing changed or committed:\n${list(done)}` : files.length ? 'No file could be added.' : 'This project has a setup already. Nothing was added or changed: the steps below say what to repair.');
   if (refused.length) console.log(`Refused here, so write these yourself:\n\n${refused.map((f) => `=== ${f.file} (${f.error})\n${f.text}`).join('\n')}`);
   console.log(`This is the base: rules an agent can follow. What stands in angle brackets is open, and no check of this project was run yet.\nRows that pass: ${r.met} of ${r.rows.length} before, ${now.met} now.${before ? ` The result before is in ${before}` : ''}\n`);
@@ -202,7 +206,7 @@ async function runTask(argv) {
       const how = r.failed ? `"${r.at.title}" stopped: ${r.failed.why}\nLog: ${r.failed.log}\nGo on: ${on} ${r.reads ? '--review-with' : '--with'} <worker>` : r.end ? 'The workflow is at its end.' : `${r.stop.replace(/[.?!]$/, '')}${/[?!]$/.test(r.stop) ? r.stop.at(-1) : '.'}\n${ask ? `Answer: ${on} --answer "..."` : `Go on after it: ${on} --next <step>`}`;
       return console.log(lines(`${r.run.steps.findLast((s) => s.handover)?.handover ?? ''}\n\n${how}\nThe work is in ${task.work}, ${branch ? `on the branch ${branch}` : 'on no branch'}${loose ? ', and not all of it is committed' : ''}. Nothing was pushed, merged or put live by OpenFactory.`));
     }
-    const task = before ?? start('.', argv[0]);
+    const task = before ?? start('.', argv[0], { workers: [worker.name, worker.name] });
     if (role === 'reviewer' && !task.steps.length) return fail('Nothing was built in this task yet');
     if (task.left) console.error('Your changes that are not committed are not part of this task.');
     console.error(`${worker.name} starts as ${role}. Task: ${task.id}\nFolder: ${task.work}`);
@@ -213,8 +217,15 @@ async function runTask(argv) {
   } catch (e) { process.exitCode = 2; return console.error(clean(e.message)); }
 }
 
+// Every account, asked once.
+async function tellAccounts(asJson) {
+  const all = await Promise.all(accounts().map((a) => askAccount(a)));
+  if (asJson) return console.log(JSON.stringify({ version: 1, tool: pkg.version, accounts: all.map(({ name, title, state, plan, limits }) => ({ name, agent: title, state, plan, limits: limits.map((l) => ({ title: l.title, used: l.used, left: Math.max(0, 100 - l.used), resets: l.resets })) })) }, null, 2));
+  return console.log(all.map((a) => [a.name, `  ${[a.title, a.plan, SAID[a.state]].filter(Boolean).join(' · ')}`, ...a.limits.map((l) => `  ${l.title}: ${leftOf(l)}${l.resets ? `, starts again ${soonest(l.resets, Date.now())}` : ''}`)].join('\n')).join('\n\n') || 'No agent was found here. Install Claude Code or Codex first.');
+}
+
 // All factories of this person on one screen. Without a terminal, or with --json, they are read once.
-async function openAll(argv) {
+async function openAll(argv, view) {
   const wrong = argv.find((a) => a.startsWith('-') && a !== '--json');
   const dirs = argv.filter((a) => !a.startsWith('-'));
   if (wrong) return fail(`Unknown option ${wrong}`);
@@ -225,7 +236,8 @@ async function openAll(argv) {
     const screen = atTerminal() && !argv.includes('--json');
     if (dirs.length) remember(dirs[0]);
     const all = withLive({ keep: screen });
-    if (screen) return await show(all, cli, { folder: clean(path.basename(path.resolve('.'))), wide: tooWide('.'), add: () => remember('.'), find: () => withLive({ keep: true }), hide });
+    if (view && !screen) return await tellAccounts(argv.includes('--json'));
+    if (screen) return await show(all, cli, { view, folder: clean(path.basename(path.resolve('.'))), wide: tooWide('.'), here: fs.realpathSync.native('.'), add: () => remember('.'), find: () => withLive({ keep: true }), hide });
     for (const [s, n] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.once(s, () => { endAll(); process.exit(n); });
     const read = await Promise.all(all.map((f) => statusOf(f, cli)));
     if (argv.includes('--json')) return console.log(JSON.stringify({ version: 1, tool: pkg.version, factories: all.map((f, i) => ({ name: f.name, folder: f.folder, verdict: verdict(read[i]), ...read[i] })) }, null, 2));
@@ -243,6 +255,7 @@ async function main(argv) {
   // A person who starts it plainly gets the screen. An agent has no terminal, and gets the audit.
   if (!argv.length && atTerminal()) return openAll([]);
   if (argv[0] === 'open' && !argv.includes('--help')) return openAll(argv.slice(1));
+  if (argv[0] === 'accounts' && !argv.includes('--help')) return argv.slice(1).some((a) => a !== '--json') ? fail('accounts takes only --json') : openAll(argv.slice(1), 'accounts');
   if (argv.includes('--help')) return console.log(HELP);
   if (argv.includes('--version')) return console.log(pkg.version);
   const ci = argv.indexOf('--compare');
@@ -298,18 +311,20 @@ async function main(argv) {
     console.log(toBoard(r, h, { name, paint }));
     return console.log(`\nAs a page: ${RUN} report --html > report.html`);
   }
-  if (argv.includes('--json')) return console.log(JSON.stringify({ ...r, tool: pkg.version }, null, 2));
+  const asJson = argv.includes('--json');
+  const builds = ['new', 'setup'].includes(command) && !argv.includes('--plan');
+  if (asJson && !builds) return console.log(JSON.stringify({ ...r, tool: pkg.version }, null, 2));
   if (JOBS[command]) {
     // An empty folder has nothing to set up or repair yet, and `new` is only for an empty one.
     if (command !== 'fix' && git(dir, ['check-ignore', '-q', '.']).status === 0) return fail('The Git repo around this folder ignores it, so its files can\'t be read as a project. Run "git init" in it first.');
     if (command === 'fix' && r.facts.start !== 'setup') return console.log(`There is no setup to repair here. To make one: ${RUN} ${r.facts.start === 'empty' ? 'new' : 'setup'}`);
     const begun = /^## First job$/m.test(readInside(dir, 'AGENTS.md')); // set up, and still without a program
     const job = r.facts.start === 'empty' || begun ? 'new' : command === 'new' ? jobFor(r) : command;
-    if (job !== command) console.log(job === 'new' ? 'There is no program here yet, so this starts a new project.' : `This folder isn't empty, so this is "${COMMAND} ${job}".`);
+    if (job !== command && !asJson) console.log(job === 'new' ? 'There is no program here yet, so this starts a new project.' : `This folder isn't empty, so this is "${COMMAND} ${job}".`);
     if (command !== 'fix') {
       if (tooWide(dir)) return fail('This is your home folder or the whole disk. Go to the folder of one project first.');
-      build(r, dir, job, argv.includes('--plan'));
-      if (argv.includes('--plan')) return undefined;
+      build(r, dir, job, argv.includes('--plan'), asJson);
+      if (argv.includes('--plan') || asJson) return undefined;
     }
     if (atTerminal()) return handOver(job, dir);
     return console.log(fs.readFileSync(path.join(ROOT, GUIDES[job]), 'utf8'));
