@@ -51,7 +51,7 @@ test('the package runs nothing on install and depends on nothing', () => {
   for (const f of fs.readdirSync(path.join(ROOT, 'src'))) assert.deepEqual([...read(`src/${f}`).matchAll(/\b(?:mkdir|openSync|open|writeSync|write)(?:Sync)?\(.*/g)].filter((m) => !['base.mjs', 'run.mjs'].includes(f) && !m[0].startsWith('write(') && !(f === 'usage.mjs' && m[0] === "openSync(file, 'r');")).map((m) => m[0]), [], f);
   assert.deepEqual([...read('src/base.mjs').matchAll(/openSync\(([^)]*)\)/g)].map((m) => m[1]), ["file, 'wx'"]);
   // `run` keeps its notes in the person's home folder, with the same flag.
-  assert.deepEqual([...read('src/run.mjs').matchAll(/openSync\([^,]+, ('\w+')/g)].map((m) => m[1]), ["'wx'", "'wx'", "'r'", "'wx'", "'r'", "'r'", "'wx'", "'wx'"]);
+  assert.deepEqual([...read('src/run.mjs').matchAll(/openSync\([^,]+, ('\w+')/g)].map((m) => m[1]), ["'wx'", "'wx'", "'r'", "'wx'", "'r'", "'wx'", "'wx'"]);
   assert.deepEqual([...read('src/run.mjs').matchAll(/mkdirSync\((\w+)/g)].map((m) => m[1]), ['at', 'at', 'at']);
 });
 
