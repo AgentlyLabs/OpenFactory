@@ -81,6 +81,7 @@ export function press({ sure, ...state }, key, { high = 20, long = Infinity, top
     case 'p': return !state.at && !state.view && state.canAdd ? { ...state, add: true } : state;
     // Twice, so a slip takes nothing away.
     case 'x': { const it = chosen(state, lines); return !it ? state : sure !== it.id ? { ...state, sure: it.id } : it.chat ? { ...state, remove: it.chat } : { ...state, hide: it.factory }; }
+    case 'u': return state.newer?.can ? { ...state, quit: 'update' } : state;
     case 'q': case 'ctrl-c': return { ...state, quit: true };
     default: return state;
   }
@@ -121,7 +122,7 @@ const LIGHT_MS = 3600; // the light goes over the name, then the maker's
 const LONGEST_MS = 5500; // a slow factory never keeps the person at the door
 
 /** Opens the screen and stays until the person leaves. Each factory is read on its own, so a slow one holds up no other. */
-export function show(factories, cli, { env = process.env, folder, view: first, wide = false, here: folderHere, add, find, hide } = {}) {
+export function show(factories, cli, { env = process.env, folder, view: first, wide = false, here: folderHere, add, find, hide, look: lookNewer } = {}) {
   const { stdin, stdout } = process;
   setDepth(depthOf(env));
   const calm = depthOf(env) === 0;
@@ -348,6 +349,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
     const safe = (f) => (...a) => { try { return f(...a); } catch (e) { return leave(e); } };
     const timers = [setInterval(safe(readAccounts), ACCOUNTS_MS), setInterval(safe(read), EVERY_MS), setInterval(safe(() => { state.tick += calm ? 0 : 1; readTasks(); readChats(); draw(); }), TICK_MS)];
     let left = false;
+    lookNewer?.().then(safe((version) => { if (version && !left) { state = { ...state, newer: version }; draw(); } }), () => {});
     const leave = (error) => {
       if (left) return;
       left = true;
@@ -356,7 +358,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, w
       stdout.off('resize', resized);
       for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.off(s, stop);
       if (away) { away.kill('SIGTERM'); away.unref(); stdout.write('\x1b[?25h'); } else give();
-      if (error instanceof Error) reject(error); else resolve();
+      if (error instanceof Error) reject(error); else resolve(state.quit === 'update' ? 'update' : undefined);
     };
     const stop = (signal) => { if (!(away && signal === 'SIGINT')) leave(); };
     const give = () => { pasting = false; stdin.off('keypress', keys); stdin.setRawMode(false); stdin.pause(); stdout.write('\x1b[0m\x1b[?25h\x1b[?2004l\x1b[?1049l'); };

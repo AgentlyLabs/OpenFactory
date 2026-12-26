@@ -104,14 +104,14 @@ export function cleanEnv(folder, { own = false } = {}) {
 
 const MOST = 50_000_000;
 // One command to its end, as JSON. Its own words when it fails, never a guess: `says` picks the line that holds them.
-export const ask = (command, args, cwd, { ms = 60_000, says = (l) => l.at(-1) } = {}) => new Promise((resolve) => {
-  const file = command === 'node' ? process.execPath : path.isAbsolute(command) ? command : program(command, cwd);
+export const ask = (command, args, cwd, { ms = 60_000, says = (l) => l.at(-1), read = JSON.parse, from = cwd, env = {}, shell = false } = {}) => new Promise((resolve) => {
+  const file = command === 'node' ? process.execPath : shell || path.isAbsolute(command) ? command : program(command, from);
   if (!file) return resolve({ error: `no program called ${command} outside the project; its whole path works too` });
   let out = '';
   let err = '';
   let child;
   // Some commands can't even be tried, such as a .cmd file on Windows.
-  try { child = spawn(file, args, { cwd, env: cleanEnv(fs.realpathSync.native(cwd)), stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true }); } catch (e) { return resolve({ error: `${command} can't be started: ${e.message}` }); }
+  try { child = spawn(file, args, { cwd, env: { ...cleanEnv(fs.realpathSync.native(from)), ...env }, shell, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true }); } catch (e) { return resolve({ error: `${command} can't be started: ${e.message}` }); }
   let grace;
   const done = (answer) => {
     if (!running.delete(give)) return;
@@ -123,7 +123,7 @@ export const ask = (command, args, cwd, { ms = 60_000, says = (l) => l.at(-1) } 
   const timer = setTimeout(() => give(`no answer in ${ms / 1000} s`), ms);
   running.add(give);
   const finish = (code) => {
-    try { done({ value: JSON.parse(out) }); } catch { done({ error: says(err.trim().split('\n').filter(Boolean)) || `ended with code ${code} and no JSON` }); }
+    try { done({ value: read(out) }); } catch { done({ error: says(err.trim().split('\n').filter(Boolean)) || `ended with code ${code} and no JSON` }); }
   };
   child.stdout.setEncoding('utf8').on('data', (d) => { out += d; if (out.length > MOST) give('an answer that is far too long'); });
   child.stderr.setEncoding('utf8').on('data', (d) => { if (err.length < 20_000) err += d; });
