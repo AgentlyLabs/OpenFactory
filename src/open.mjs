@@ -20,7 +20,7 @@ import { ask, cleanEnv, endAll, NOTHING, statusOf, withTasks, copyOf, isIn } fro
 import { finds, spot } from './find.mjs';
 import { doing } from './doing.mjs';
 import { flowsOf } from './flow.mjs';
-import { fill, formOf, newAccountForm, newFactory, newChat, newRole, newTask, presetForm, setForm } from './form.mjs';
+import { withModels, fill, formOf, newAccountForm, newFactory, newChat, newRole, newTask, presetForm, setForm } from './form.mjs';
 import { wishOf } from './home.mjs';
 import { actOf } from './keymap.mjs';
 import { clean } from './keys.mjs';
@@ -28,8 +28,8 @@ import { choose, chosenFor } from './roles.mjs';
 import { own, apart, home, keepNew, list, load, newLog, stopRun, wokeAt, workers } from './run.mjs';
 import { OURS, removeChat, canChat, chatOf, chats, changeWait, leaves, newChatIn, send, sendAfter, sendWait, stopChat, takeBack, tellOf, waitIn } from './chats.mjs';
 import { callOf, firstToTell, newestOf } from './pulse.mjs';
-import { canHint, others, roomOf, talkingTo, hasSide, stops, arrange, choices, frame, inside, opening, page, readToEnd, roomIn, settle, TABS, topOf } from './screen.mjs';
-import { called, found, wantsOf } from './talk.mjs';
+import { chatRoom, canHint, others, roomOf, talkingTo, hasSide, stops, arrange, choices, frame, inside, opening, page, readToEnd, roomIn, settle, TABS, topOf } from './screen.mjs';
+import { meant, called, found, wantsOf } from './talk.mjs';
 import { chosenOf, turnedOn, dropPreset, goesOn, keepPreset, presetFor, presets, set, settings, withPresets } from './who.mjs';
 
 /** What x takes away here: the chat or the factory that is chosen, in the sidebar, in a list or on its own page. */
@@ -363,6 +363,8 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       }
       return draw();
     };
+    // A page that a word after a slash leads to.
+    const goTo = (view) => { state = settle({ ...state, view, chat: undefined, at: 0, tab: 0, line: 0, on: undefined, open: null, side: false, writing: true, paged: false, from: 0, ...FRESH }, true); if (view === 'usage') readOwn(); if (['usage', 'accounts'].includes(view)) readAccounts(); };
     const toDoing = () => { state = settle({ ...state, view: 'doing', chat: undefined, at: 0, line: 0, on: undefined, open: null, side: false, writing: true, paged: false, from: 0, ...FRESH }, true); };
     // A message that waits goes when the answer before it ended well, here where that was seen. Only one screen can take it.
     const seen = new Set();
@@ -392,11 +394,14 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     // Letters are words here, so every shortcut needs ctrl.
     // The list of models: asked for once for each account, while the person can type a name already.
     const lists = new Map();
-    const openModels = () => {
+    const waysOf = (name) => AGENTS.find((x) => x.id === state.accounts?.find((a) => a.name === name)?.agent)?.chat;
+    /** Asks an account for its models. One that did not answer is asked again the next time. */
+    const askModels = (a) => modelsOf(a).then(safe(({ sure, all }) => { if (sure) lists.set(a.name, all); if (state.models?.name === a.name) state = { ...state, models: { ...state.models, all } }; if (state.form) state = { ...state, form: withModels(state.form, Object.fromEntries(lists)) }; draw(); }), () => {});
+    const openModels = (words = '') => {
       const a = state.view === 'home' ? wishOf(look()).account : talkingTo(state).turns.of;
       if (!a) return;
-      state = { ...state, models: { name: a.name, words: '', at: 0, all: lists.get(a.name) } };
-      if (!lists.has(a.name)) modelsOf(a).then(safe((all) => { lists.set(a.name, all); if (state.models?.name === a.name) { state = { ...state, models: { ...state.models, all, at: 0 } }; draw(); } }), () => {});
+      state = { ...state, models: { name: a.name, words, at: 0, all: lists.get(a.name), newest: waysOf(a.name)?.newest ? waysOf(a.name).models : [] } };
+      if (!lists.has(a.name)) askModels(a);
     };
     let spent = false; // what stood in the field was a command, so it is no draft
     let yes; // a y that waits a moment, in case a word follows
@@ -419,7 +424,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     const use = (name) => { const p = presetFor(name, state.accounts ?? accounts(), state.presets); turnTo({ account: p.account, model: p.model, preset: p.name }); };
     // A command of ours, on the first page and in a chat. True when the text was one.
     const command = (text) => {
-      const c = commandIn(text, state.view === 'home' ? 'box' : 'chat');
+      let c = commandIn(text, state.view === 'home' ? 'box' : 'chat');
       if (!c) return false;
       spent = true;
       const empty = () => { state = state.view === 'home' ? { ...state, wish: { ...state.wish, words: '', caret: 0 }, hit: undefined } : { ...state, draft: '', caret: 0, hit: undefined }; };
@@ -431,7 +436,15 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       empty(); // first, so the choice is for what stands there without it
       if (c.name === 'use') use(c.arg);
       if (c.name === 'account') { if (!c.arg) next(); else turnTo({ account: c.arg }); }
-      if (c.name === 'model') { if (!c.arg) openModels(); else if (state.view === 'home') state = { ...state, wish: { ...state.wish, account: wishOf(look()).account?.name, model: c.arg, preset: undefined } }; else if (!store({ model: c.arg })) state = { ...state, model: c.arg }; }
+      const its = c.name === 'model' && c.arg ? lists.get((state.view === 'home' ? wishOf(look()).account : talkingTo(state).turns.of)?.name) : null;
+      if (c.name === 'model' && c.arg) c = { ...c, arg: meant(its, c.arg) ?? c.arg };
+      if (c.name === 'model') { if (!c.arg || /\s/.test(c.arg)) openModels(c.arg); else if (state.view === 'home') state = { ...state, wish: { ...state.wish, account: wishOf(look()).account?.name, model: c.arg, preset: undefined } }; else if (!store({ model: c.arg })) state = { ...state, model: c.arg }; }
+      // The rest does what its key does, or goes to its page.
+      const by = { handover: 'ctrl-g', auto: 'shift-tab', stop: 'ctrl-x', menu: 'ctrl-b', who: 'ctrl-t', delete: 'ctrl-d' }[c.name];
+      if (c.name === 'auto' && !talkingTo(state).turns.canAlone) throw new Error('The agent of this account cannot be told that here. Its own settings decide what it may do');
+      if (by && state.view === 'chat') typed(undefined, undefined, by, false); else if (by) toDoing();
+      if (c.name === 'steps') state = { ...state, steps: !state.steps };
+      if (['chats', 'usage', 'accounts', 'settings', 'factories'].includes(c.name)) goTo(c.name === 'factories' ? undefined : c.name);
       if (c.name === 'help') state = { ...state, help: state.view === 'home' ? 'box' : 'chat' };
       if (c.name === 'new') state = { ...state, view: 'home', at: 0, chat: undefined, writing: true, open: null, ...FRESH }; // what was begun there still stands there
       return true;
@@ -516,8 +529,8 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       const draft = state.draft ?? '';
       const other = !draft && !quick && /^[12]$/.test(char ?? '') && talkingTo(state).move[Number(char) - 1];
       if (other) { turnTo({ account: other.name }); return draw(); }
-      const { may, turns, apart, account: who } = talkingTo({ ...state, room: roomOf(dims().width), high: inside(dims().height) });
-      const row = (by) => { const t = draft && from === null && byRow({ text: draft, caret }, by, roomOf(dims().width) - 6); if (t) wrote(t); else scroll(-by); };
+      const { may, turns, apart, account: who } = talkingTo({ ...state, room: chatRoom(state, dims()).text, high: chatRoom(state, dims()).high });
+      const row = (by) => { const t = draft && from === null && byRow({ text: draft, caret }, by, chatRoom(state, dims()).room - 4); if (t) wrote(t); else scroll(-by); };
       // The box has to have been there for a moment, and a y with more behind it is the beginning of a word.
       if (char === 'y' && !draft && !quick && !sure && may.length) { if (Date.now() - boxed.at < 700) return draw(); yes = setTimeout(safe(() => { yes = undefined; if (left || away || state.view !== 'chat' || state.chat !== c.id || state.draft) return; try { allow(c, who, may); } catch (e) { wrong(clean(e.message)); } draw(); }), HELD_MS); return draw(); }
       const caret = Math.min(state.caret ?? draft.length, draft.length);
@@ -530,6 +543,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
         case 'delete': if (sure) drop(state.chat); else state = { ...state, sure: true }; break;
         case 'alone': if (turns.canAlone && !quick) { if (!store({ alone: !turns.alone }) || apart) state = { ...state, alone: !turns.alone }; } break;
         case 'leave': state = settle({ ...state, view: 'chats', chat: undefined, model: undefined, open: null, note: undefined, on: `chat:${state.chat}` }); break;
+        case 'fold': if (hasSide(dims().width)) state = { ...state, menu: !state.menu }; else state = { ...state, note: 'The menu needs a window of 100 letters or more. /chats, /accounts and /factories lead there too' }; break;
         case 'menu': if (!draft && hasSide(dims().width)) state = { ...state, side: true }; else wrote(edit({ text: draft, caret }, '', k)); break;
         case 'earlier':
           if (quick) { scroll(1); break; }
@@ -560,7 +574,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
           if (command(draft)) break;
           {
             const now0 = shown();
-            if (!now0.account) throw new Error('This account is not here any more. Ctrl s picks another');
+            if (!now0.account) throw new Error('This account is not here any more. /account picks another');
             const m = { text: draft.trim(), account: now0.account.name, model: now0.model, alone: now0.alone };
             if (c.running) waitIn(c.id, m); else say(c.id, m);
           }
@@ -667,9 +681,14 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     };
     const names = (at) => { try { return withPresets(workers(AGENTS, at.folder)).map((w) => w.name); } catch (e) { wrong(clean(e.message)); return []; } };
     const formFor = (of, at) => {
+      const form = formOn(of, at);
+      if (['chat', 'preset', 'set'].includes(form?.kind) && of.key !== 'folder') for (const a of state.accounts ?? []) if (a.chats && a.state === 'in' && !lists.has(a.name)) askModels(a);
+      return form && withModels(form, Object.fromEntries(lists));
+    };
+    const formOn = (of, at) => {
       if (of.kind === 'account') { const all = kinds(); const now0 = accounts(); return newAccountForm(all, Object.fromEntries(all.map((x) => [x.value, readyName(x.value, brandName(x.value), now0)]))); }
       const picks = () => (state.accounts ?? accounts()).filter((a) => a.state !== 'gone').map((a) => ({ value: a.name, label: called(a).filter(Boolean).join(' ') }));
-      if (of.kind === 'set') return setForm(of.key, { accounts: picks(), now: state.set[of.key], models: AGENTS.find((x) => x.id === state.accounts?.find((a) => a.name === state.set.account)?.agent)?.chat?.models });
+      if (of.kind === 'set') return setForm(of.key, { of: state.set.account, accounts: picks(), now: state.set[of.key], models: AGENTS.find((x) => x.id === state.accounts?.find((a) => a.name === state.set.account)?.agent)?.chat?.models });
       if (of.kind === 'preset') return presetForm({ accounts: picks(), preset: state.presets.find((p) => p.name === of.preset) });
       const room = roomIn(state.accounts, state.presets);
       if (of.kind === 'chat') { const all = state.accounts ?? accounts(); return newChat({ names: all.map((a) => a.name), room, chats: chatsOf(all), account: of.account, words: of.words, ours: of.ours, folder: at?.folder ?? folderHere ?? home() }); }
@@ -752,7 +771,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     let asked = 0;
     const drafts = new Map(); // what was written and not sent waits in its chat
     const heard = (char, key) => {
-      const k = nameOf(key);
+      const said = nameOf(key); const k = said === 'shift-tab' && (state.view !== 'chat' || state.form) ? 'tab' : said;
       if (/^paste-(start|end)$/.test(k ?? '')) { pasting = k === 'paste-start'; return; }
       if (pasting && Date.now() - lastKey > 1000) pasting = false; // its end got lost on the way
       const quick = pasting || Date.now() - lastKey < HAND_MS;
@@ -874,6 +893,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
         return draw();
       }
       if (inBox() && k !== 'ctrl-c') { if (opens()) began = 0; try { return boxed0(char, key, k, quick); } catch (e) { return wrong(clean(e.message)); } }
+      if (state.view === 'chat' && state.side && k === 'ctrl-b') { state = { ...state, side: false, menu: false }; return draw(); }
       if (state.view === 'chat' && !state.side && k !== 'ctrl-c') { try { return typed(char, key, k, quick); } catch (e) { return wrong(clean(e.message)); } }
       if (!['q', 'escape', 'ctrl-c'].includes(k)) {
         // Any key goes past the opening.

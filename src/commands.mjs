@@ -4,14 +4,17 @@ import { canChat } from './chats.mjs';
 
 const ALL = [
   { name: 'model', arg: 'maybe', say: 'choose the model, or name it' }, { name: 'account', arg: 'maybe', say: 'another account answers' }, { name: 'use', arg: 'yes', say: 'a preset: account and model by one name' },
-  { name: 'folder', arg: 'yes', say: 'where it works', only: 'box' }, { name: 'new', arg: 'no', say: 'a new chat', only: 'chat' }, { name: 'help', arg: 'no', say: 'the keys' },
+  { name: 'folder', arg: 'yes', say: 'where it works', only: 'box' }, { name: 'handover', arg: 'no', say: 'another account goes on with this chat', only: 'chat' }, { name: 'auto', arg: 'no', say: 'let it work by itself, or ask first again', only: 'chat' },
+  { name: 'stop', arg: 'no', say: 'stop the answer', only: 'chat' }, { name: 'steps', arg: 'no', say: 'show or fold everything it did', only: 'chat' }, { name: 'menu', arg: 'no', say: 'show or fold the menu on the left', only: 'chat' }, { name: 'new', arg: 'no', say: 'a new chat', only: 'chat' }, { name: 'delete', arg: 'no', say: 'delete this chat, after a question', only: 'chat' },
+  { name: 'chats', arg: 'no', say: 'all your chats' }, { name: 'who', arg: 'no', say: 'who is doing what' }, { name: 'usage', arg: 'no', say: 'what you used, and every limit' }, { name: 'accounts', arg: 'no', say: 'your AI plans, and add another' },
+  { name: 'factories', arg: 'no', say: 'your factories' }, { name: 'settings', arg: 'no', say: 'presets, and how chats start' }, { name: 'help', arg: 'no', say: 'the keys' },
 ];
 const here = (place) => ALL.filter((c) => !c.only || c.only === place);
 /** The command in a text, or null when it is no command of ours. One that needs a name and has none says so with `lacks`. */
 export function commandIn(text, place) {
   const [, name, arg = ''] = /^\/([a-z]+)(?:[ \t]+([^\n]*?))?\s*$/.exec(text) ?? [];
   const c = here(place).find((x) => x.name === name);
-  if (!c || (arg && c.arg === 'no') || (name !== 'folder' && /\s/.test(arg))) return null;
+  if (!c || (arg && c.arg === 'no') || (name !== 'folder' && /\s/.test(arg) && !(name === 'model' && /^[a-z][\w-]* \d[\w.-]*$/i.test(arg)))) return null; // "opus 5.5" is a model, a sentence is not
   return { name, arg, ...(!arg && c.arg === 'yes' ? { lacks: true } : {}) };
 }
 /** The accounts that can answer there. What the list shows and what the command takes are these. */

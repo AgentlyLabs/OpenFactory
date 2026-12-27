@@ -23,7 +23,7 @@ https://github.com/google-gemini/gemini-cli/tree/main/docs on 2026-12-24.
   "name": "Gemini CLI",
   "command": "gemini",
   "account": { "home": "GEMINI_CLI_HOME", "signIn": [], "keys": ["GEMINI_API_KEY", "GOOGLE_API_KEY"] },
-  "chat": { "model": "--model", "models": [], "words": true },
+  "chat": { "model": "--model", "models": ["auto", "gemini-3.1-pro-preview", "gemini-3-pro-preview", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite"], "words": true },
   "install": { "unix": "npm install -g @google/gemini-cli", "windows": "npm install -g @google/gemini-cli" },
   "docs": "https://github.com/google-gemini/gemini-cli/blob/main/docs/",
   "uses": ["(^|/)GEMINI\\.md$", "(^|/)\\.gemini/(settings\\.json|commands/|skills/|agents/|hooks/)"],

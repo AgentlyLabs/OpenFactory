@@ -14,15 +14,26 @@ const rgb = (c) => (typeof c === 'string' ? RGB[c] : c);
 export const ink = (s, c) => (depth && s ? `${code(rgb(c), 38)}${s}\x1b[39m` : s);
 export const on = (s, c) => (depth ? `${code(rgb(c), 48)}${s}\x1b[49m` : s);
 export const bold = (s) => (depth ? `\x1b[1m${s}\x1b[22m` : s);
+export const slant = (s) => (depth ? `\x1b[3m${s}\x1b[23m` : s);
 export const dim = (s) => ink(s, 'dim');
 export const mix = (a, b, t) => rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * Math.max(0, Math.min(1, t))));
 
 export const segments = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+/** The signs of a text, one after the other. It is split a part at a time: each sign keeps a copy of all it was split from, which takes gigabytes for one long line. */
+export function* signs(text) { for (let at = 0; at < text.length;) { let end = at + 512; if (/[\ud800-\udbff]/.test(text[end - 1] ?? '')) end += 1; for (const { segment } of segments.segment(text.slice(at, end))) yield segment; at = end; } }
 // Wide signs, like Chinese and emoji, take two places in a terminal.
 const wide = (s) => (/\p{Extended_Pictographic}|[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{1f1e6}-\u{1f1ff}\u{20000}-\u{3ffff}]/u.test(s) ? 2 : 1);
 const NARROW = /^[\x20-\x7e\u00a0-\u00a8\u00aa-\u00ad\u00af-\u02ff\u2010-\u2027\u2190-\u2193\u2500-\u25a9\u25cb-\u25cf\u2800-\u28ff\u2713\u2717]*$/;
+/** A text with no spaces to break at, in rows that fit. Signs of one place each are cut by number. */
+export function broken(text, most) {
+  const rows = []; let room = most;
+  if (NARROW.test(text)) { for (let i = 0; i < text.length || !rows.length;) { rows.push(text.slice(i, i + room)); i += room; room = most; } return rows; }
+  let row = '';
+  for (const segment of signs(text)) { const n = wide(segment); if (n > room) { rows.push(row); row = ''; room = most; } row += segment; room -= n; }
+  return [...rows, row];
+}
 export const plain = (s) => s.replace(/\x1b\[[\d;]*m|\u0001/g, '');
-export const size = (s) => { const p = plain(s); return NARROW.test(p) ? p.length : [...segments.segment(p)].reduce((n, { segment }) => n + wide(segment), 0); };
+export const size = (s) => { const p = plain(s); if (NARROW.test(p)) return p.length; let n = 0; for (const s1 of signs(p)) n += wide(s1); return n; };
 /** One line of any text. Every row of the screen comes through here, so no line break or tab from outside can move what stands under it. */
 export const oneLine = (s) => (/[\t\n\v\f\r\u0085\u2028\u2029]/.test(s) ? s.replace(/ *[\t\n\v\f\r\u0085\u2028\u2029]+\s*/g, ' ') : s);
 /** Shortens plain words. A line with colours is cut only as a last resort, and loses them. */
@@ -31,7 +42,7 @@ export function cut(text, most) {
   if (size(s) <= most) return s;
   let out = '';
   let n = 0;
-  for (const { segment } of segments.segment(plain(s))) { n += wide(segment); if (n > most - 1) break; out += segment; }
+  for (const segment of signs(plain(s))) { n += wide(segment); if (n > most - 1) break; out += segment; }
   return most > 0 ? `${out}…` : '';
 }
 export const pad = (s, to) => s + ' '.repeat(Math.max(0, to - size(s)));
@@ -95,7 +106,7 @@ function filled(line, width) {
   for (const w of line.split(' ')) {
     if (out.at(-1) && size(out.at(-1)) + 1 + size(w) <= width) { out[out.length - 1] += ` ${w}`; continue; }
     if (out.at(-1)) out.push('');
-    for (const { segment } of segments.segment(w)) { if (size(out.at(-1)) + wide(segment) > width) out.push(''); out[out.length - 1] += segment; }
+    out.pop(); for (const part of broken(w, width)) out.push(part);
   }
   return out;
 }

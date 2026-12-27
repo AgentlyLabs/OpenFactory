@@ -2,7 +2,7 @@
 import { segments, size, whole } from './draw.mjs';
 
 /** The key as one word, like `ctrl-w`, `meta-left` or `return`. Escape alone comes with meta set. */
-export const nameOf = (key) => (!key?.name ? undefined : key.name === 'escape' ? 'escape' : key.ctrl ? `ctrl-${key.name}` : key.meta ? `meta-${key.name}` : key.shift && ['up', 'down'].includes(key.name) ? `shift-${key.name}` : key.name);
+export const nameOf = (key) => (!key?.name ? undefined : key.name === 'escape' ? 'escape' : key.name === 'tab' && key.shift ? 'shift-tab' : key.ctrl ? `ctrl-${key.name}` : key.meta ? `meta-${key.name}` : key.shift && ['up', 'down'].includes(key.name) ? `shift-${key.name}` : key.name);
 const printed = (char) => !!char && !/[\x00-\x1f\x7f-\x9f]/.test(char);
 
 /** The text after a key, with the place of the cursor. Null when that key writes nothing. */
