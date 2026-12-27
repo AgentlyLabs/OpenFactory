@@ -1,4 +1,5 @@
 // What every agent is doing: its last sign, when it counts as quiet, who is told, and how its work goes on with another account.
+import './tmp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

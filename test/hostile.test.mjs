@@ -1,4 +1,5 @@
 // Projects that are odd, broken or meant to do harm. The audit's promises hold on all of them.
+import './tmp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

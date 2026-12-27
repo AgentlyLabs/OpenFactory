@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.22.0
+
+- **Give your accounts the names you use.** Open an account and press `e`. The new name stands in the menu, on the first page, in "Who is doing what" and wherever you choose an account, and `/account` finds it. A task's own page keeps the name it was given to. Its sign-in, its chats and what it used stay as they are, and an empty name brings the old one back.
+- **A task says what counts as done by you.** When a workflow begins with steps of a person, like agreeing on what you want, `run` names them and what a person decides there. The first agent hears it too, and asks where your task leaves such a decision open.
+
 ## 1.21.0
 
 - **An agent you give a task can't push.** Until now it was only told not to. Now Git refuses it for as long as the agent works, also from a script. Fetching goes on. [Where its limits are](docs/run.md#before-you-use-it).

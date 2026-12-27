@@ -25,7 +25,8 @@ openfactory run "Let people export their notes" --workflow feature --with claude
 It takes a page of `factory/workflows/` and goes from step to step. Each step gets a fresh agent, which reads its role and that page, does its one
 step, and ends by saying where the work goes next: on, or back when a review found something.
 
-- **It starts at the first step of a role that edits or reviews.** Agreeing on what you want is done before: that is your task, in quotes.
+- **It starts at the first step of a role that edits or reviews.** What comes before it, like agreeing on what you want, counts as done by you: that is your task, in quotes.
+  `run` names those steps and what a person decides there. The first agent hears it too, and asks where the task leaves such a decision open.
 - **It stops where someone else comes in,** like merging and going live, which are the lead's in the software factory. You or the agent that called
   it do that step, and `--on <id> --next <step>` goes on after it. `--next end` closes the task. Add `--answer "..."` to say what
   the next one should know, like why it failed when it was live.
