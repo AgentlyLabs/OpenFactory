@@ -5,12 +5,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { answerOf, chatOf, chats, newChatIn, removeChat, send } from '../src/chats.mjs';
 import { plain, size, whole } from '../src/draw.mjs';
+import { accounts, addHeld, askHeld, heldElsewhere, modelIn, takeOff, toldBy } from '../src/accounts.mjs';
 import { fill, newChat, withModels } from '../src/form.mjs';
 import { press } from '../src/open.mjs';
 import { prose } from '../src/prose.mjs';
+import { heldLines } from '../src/connect.mjs';
 import { folded } from '../src/talk.mjs';
-import { frame } from '../src/screen.mjs';
+import { choices, frame } from '../src/screen.mjs';
 import { discard } from '../src/run.mjs';
+const posix = { skip: process.platform === 'win32' && 'the stand-in for an agent is a shell program' };
 
 const lines = (...all) => all.map((x) => JSON.stringify(x)).join('\n');
 const spot = () => { const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'of-chat-'))); process.env.OPENFACTORY_HOME = path.join(top, 'home'); const folder = path.join(top, 'project'); fs.mkdirSync(folder); return { top, folder }; };
@@ -98,7 +101,7 @@ test('chats, accounts and factories stand beside every page, and a chat fits eve
     assert.ok(out.every((l) => size(l) <= width), `${view} at ${width}`);
   }
   const out = frame({ ...state, draft: '' }, { width: 132, height: 38 }).map(plain).join('\n');
-  for (const part of [/by Agently/, /the last words/, /almost/, /91% used/, /ctrl x stop/]) assert.match(out, part);
+  for (const part of [/by Agently/, /the last words/, /almost/, /91%/, /ctrl x stop/]) assert.match(out, part);
   assert.doesNotMatch(out, /CHATS|FACTORIES|ACCOUNTS/); // a chat has the whole window until a person opens the menu
   const beside = frame({ ...state, draft: '', menu: true }, { width: 132, height: 38 }).map(plain).join('\n');
   for (const part of [/CHATS/, /FACTORIES/, /ACCOUNTS/, /the last words/]) assert.match(beside, part);
@@ -350,4 +353,102 @@ test('a low window keeps the row that is written in, and says only what works th
   assert.doesNotMatch(show({ draft: '/s', caret: 2 }, 60, 14), /use it/);
   assert.match(show({ draft: '', up: 5 }, 100, 24), /↓ 5 more +ctrl x stop/);
   assert.match(show({ draft: '', sure: true }, 100, 24), /ctrl d again deletes/);
+});
+
+test('the line under a chat names the model that answers, each limit, and the way to the menu', () => {
+  const day = 86_400_000; const now = Date.parse('2027-01-05T12:00:00Z'); const at = (n) => new Date(now + n).toISOString();
+  const a = { name: 'work', agent: 'claude-code', title: 'Claude', state: 'in', limits: [], at: now - day };
+  const said = answerOf('claude-code', lines({ type: 'system', subtype: 'init', session_id: 's1', model: 'claude-opus-5-6' }, { type: 'assistant', parent_tool_use_id: 'x', message: { model: 'claude-haiku-5-5', content: [] } }, { type: 'assistant', message: { model: '<synthetic>', content: [] } },
+    { type: 'rate_limit_event', rate_limit_info: { unifiedWindows: { seven_day: { utilization: 0.46, resetsAt: (now + 3 * day) / 1000 }, five_hour: { utilization: 0.88, resetsAt: (now + 7_200_000) / 1000 } } } }, { type: 'result', result: 'hello' }));
+  assert.equal(said.ran, 'claude-opus-5-6', 'not the one of a helper, and no name that stands for none');
+  const turn = { n: 1, text: 'Hi', account: 'work', agent: 'claude-code', model: null, allow: [], began: at(-60_000), running: false, ...said };
+  const show = (x = {}, width = 120, more = {}) => frame({ factories: [], view: 'chat', chat: 'c1', now, accounts: [{ ...a, ...x }], chats: [{ id: 'c1', title: 'Hi', folder: '/p', account: 'work', turns: [turn], waits: [], running: false, at: turn.began }], ...more }, { width, height: 26 }).map(plain).findLast((l) => /Claude/.test(l));
+  assert.match(show(), /Claude work · opus-5-6 .*5 h 88% starts again in 2 h {2}week 46% {3}← menu/);
+  assert.match(show({ at: now, limits: [{ title: 'This week', used: 51, main: true }] }), /week 51%/, 'what the account said later counts');
+  assert.doesNotMatch(show({}, 120, { draft: 'x' }), /menu/, 'while something is written the arrow moves in the text');
+  assert.doesNotMatch(show({}, 120, { menu: true }), /← menu/);
+  assert.match(show({}, 62), /5 h 88%/, 'where there is little room the fullest counts');
+  for (const w of [60, 75, 99, 100, 140]) for (const l of frame({ factories: [], view: 'chat', chat: 'c1', now, accounts: [a], chats: [{ id: 'c1', title: 'Hi', folder: '/p', account: 'work', turns: [turn], waits: [], running: false, at: turn.began }] }, { width: w, height: 26 })) assert.ok(size(plain(l)) <= w);
+});
+
+test('the model of a Codex answer comes from its own record', () => {
+  const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'of-codex-'))); const dir = path.join(top, 'sessions', '2027', '01', '05'); fs.mkdirSync(dir, { recursive: true });
+  const id = '01a2a748-cd81-7751-8334-1b99928ada25';
+  fs.writeFileSync(path.join(dir, `rollout-2027-01-05T09-00-00-${id}.jsonl`), lines({ type: 'session_meta' }, { type: 'turn_context', payload: { model: 'gpt-6' } }, { type: 'turn_context', payload: { model: 'gpt-6-luna' } }));
+  const a = { agent: 'codex', env: { CODEX_HOME: top } };
+  assert.equal(modelIn(a, id, '2027-01-05T12:00:00Z'), 'gpt-6-luna');
+  assert.equal(modelIn(a, '../../../../etc', '2027-01-05T12:00:00Z'), null);
+  assert.equal(modelIn(a, id, 'no day'), null);
+  assert.equal(modelIn({ agent: 'claude-code', env: {} }, id, '2027-01-05T12:00:00Z'), null);
+});
+
+test('sign-ins that other folders hold already are offered, and added without a new sign-in', posix, async () => {
+  const { top } = spot(); const was = { ...process.env };
+  const bin = path.join(top, 'bin'); fs.mkdirSync(bin); const log = path.join(top, 'calls');
+  fs.writeFileSync(path.join(bin, 'claude'), `#!${process.execPath}
+const fs = require('node:fs'); const at = process.env.CLAUDE_CONFIG_DIR ?? ''; const args = process.argv.slice(2).join(' ');
+fs.appendFileSync(${JSON.stringify(log)}, args + ' in ' + at + '\\n');
+if (args.includes('status')) { if (at.endsWith('ended')) process.exit(1); console.log(JSON.stringify({ email: at.endsWith('twin') ? 'ada@work.example' : at.split('/').pop() + '@x.example', orgId: 'o1', planTier: 'max_20x', loginExpiresAt: '2027-02-01T00:00:00Z' })); }
+`, { mode: 0o755 });
+  const put = (...p) => { const d = path.join(top, ...p); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, '.claude.json'), '{}'); return d; };
+  const work = put('.claude-work'); put('.claude'); put('.claude-accounts', 'studio'); put('.claude-accounts', 'ended'); fs.mkdirSync(path.join(top, '.claude-empty')); put('other', 'claude');
+  try {
+    Object.assign(process.env, { HOME: top, PATH: `${bin}${path.delimiter}${path.dirname(process.execPath)}` }); delete process.env.CLAUDE_CONFIG_DIR;
+    assert.deepEqual(heldElsewhere().map((f) => f.name), ['ended', 'studio', 'work']);
+    const held = await askHeld();
+    assert.deepEqual(held.map((f) => [f.name, f.who, f.plan]), [['studio', 'studio@x.example', held[0].plan], ['work', '.claude-work@x.example', held[0].plan]], 'one nobody is signed in to is not offered');
+    const name = addHeld(held[1]);
+    const a = accounts().find((x) => x.name === name);
+    assert.deepEqual([a.env.CLAUDE_CONFIG_DIR, a.added, a.held], [work, true, true]);
+    assert.deepEqual(heldElsewhere().map((f) => f.name), ['ended', 'studio'], 'what is added is not offered again');
+    assert.equal(addHeld(held[1]), name, 'the same folder is one account');
+    assert.equal(addHeld({ ...held[0], name: 'work' }), 'work-2');
+    await takeOff({ ...a, state: 'in' });
+    assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /logout|login/, 'others may use that sign-in, so it is left as it is');
+    assert.ok(fs.existsSync(path.join(work, '.claude.json')));
+    assert.ok(!accounts().some((x) => x.name === name));
+  } finally { for (const k of ['HOME', 'PATH', 'CLAUDE_CONFIG_DIR']) if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k]; }
+});
+
+test('the page of the accounts: by AI, each limit, and what is here already', () => {
+  const now = Date.parse('2027-01-05T12:00:00Z'); const l = (title, used) => ({ title, used, resets: '2027-01-05T14:00:00Z', main: true });
+  const a = (name, agent, limits, more) => ({ name, agent, title: agent, state: 'in', can: true, chats: true, limits, past: [], ...more });
+  const accounts = [a('claude-code', 'claude-code', [l('Now, 5 hours', 34), l('This week', 46)], { who: 'ada@x.example', until: '2027-01-21T12:00:00Z' }), a('codex', 'codex', [l('This month', 100)]), a('work', 'claude-code', [], { state: 'out' })];
+  const held = [{ agent: 'claude-code', name: 'studio', home: '/h/.claude-studio', who: 'studio@x.example', same: 's' }, { agent: 'claude-code', name: 'twin', home: '/h/.claude-twin', same: 't' }];
+  const state = { factories: [], view: 'accounts', at: 0, line: 0, now, accounts, held, missing: [], chats: [] };
+  for (const width of [60, 80, 100, 120, 200]) {
+    const out = frame(state, { width, height: 50 }); const text = out.map(plain).join('\n');
+    for (const o of out) assert.ok(size(plain(o)) <= width, `${width}`);
+    assert.match(text, /Claude[^]*main[^]*34%[^]*46%[^]*work[^]*not signed in[^]*ChatGPT[^]*100%[^]*Already signed in on this computer[^]*Add all 2[^]*studio[^]*Add an account/);
+  }
+  const lines = choices(state);
+  assert.deepEqual(lines.map((x) => x.id), ['account:claude-code', 'account:work', 'account:codex', 'held:all', 'held:/h/.claude-studio', 'held:/h/.claude-twin', 'account:new']);
+  assert.equal(lines[3].act.take.length, 2);
+  assert.match(frame(state, { width: 120, height: 50 }).map(plain).join('\n'), /until about 21 January/);
+});
+
+test('what is found is never the account a person has already, and limits are as new as they can be', () => {
+  const now = Date.parse('2027-01-05T12:00:00Z'); const at = (m) => new Date(now + m * 60_000).toISOString();
+  const main = { name: 'claude-code', agent: 'claude-code', state: 'in', same: 'ada o1', env: {}, limits: [] };
+  const f = (name, same) => ({ agent: 'claude-code', name, home: `/h/.claude-${name}`, same });
+  const ids = (held, accounts) => heldLines(held, accounts).map((l) => l.id);
+  assert.deepEqual(ids([f('twin', 'ada o1'), f('work', 'eve o2')], [main]), ['held:/h/.claude-work']);
+  assert.deepEqual(ids([f('work', null)], [main, { ...main, name: 'work', same: null, state: 'asking', added: true, env: { CLAUDE_CONFIG_DIR: '/h/.claude-work' } }]), [], 'its folder is on the list');
+  assert.deepEqual(ids([f('twin', 'ada o1')], [{ ...main, same: undefined, state: 'asking' }]), [], 'not before the usual one said who it is');
+  assert.deepEqual(ids([f('twin', 'ada o1')], [{ ...main, same: null, counting: true }]), [], 'nor while it still answers');
+  const a = { name: 'work', limits: [{ title: 'Now, 5 hours', used: 97, main: true }], at: now - 5 * 60_000 };
+  const turn = (limits, more) => ({ account: 'work', began: at(-15), sign: now - 60_000, limits, ...more });
+  assert.equal(toldBy(a, [turn({ five_hour: { used: 60, resets: at(60) } })], now).limits[0].used, 60, 'said at its end, after the account was asked');
+  assert.deepEqual(toldBy(a, [turn({ five_hour: { used: 97, resets: at(-0.5) } })], now).limits, [], 'it has begun again');
+  assert.equal(toldBy(a, [turn({ five_hour: { used: 60, resets: at(60) } }, { sign: now - 9 * 60_000 })], now).limits[0].used, 97);
+});
+
+test('the menu and the page of the accounts point at the same one', () => {
+  const a = (name, agent) => ({ name, agent, title: agent, state: 'in', can: true, chats: true, limits: [], past: [] });
+  const state = { factories: [], view: 'accounts', at: 0, now: Date.now(), accounts: [a('claude-code', 'claude-code'), a('codex', 'codex'), a('work', 'claude-code')], missing: [], chats: [], side: true };
+  for (const [line, id, says] of [[0, 'claude-code', /Claude/], [1, 'work', /Claude work/], [2, 'codex', /ChatGPT/]]) {
+    assert.equal(choices(state)[line].id, `account:${id}`);
+    const menu = frame({ ...state, line }, { width: 120, height: 44 }).map(plain).filter((l) => l.slice(0, 5).includes('▎'));
+    assert.equal(menu.length, 1); assert.match(menu[0].slice(0, 34), says);
+  }
 });

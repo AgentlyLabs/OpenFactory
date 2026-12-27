@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
-import { modelsOf, takeOff, accounts, askAccount, chatsOf, endAsking, startAsking, keepAccount, kinds, leaveAccount, missing, newAccount, openWith, readyName, unsettled, workOf } from './accounts.mjs';
+import { addHeld, askHeld, modelIn, modelsOf, takeOff, accounts, askAccount, chatsOf, endAsking, startAsking, keepAccount, kinds, leaveAccount, missing, newAccount, openWith, readyName, unsettled, workOf } from './accounts.mjs';
 import { AGENTS } from './agents.mjs';
 import { ownWork } from './analytics.mjs';
 import { setDepth, short } from './draw.mjs';
@@ -273,12 +273,20 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     };
     // Chats are files too. The open one is looked at often while it answers, so its words appear as they are written.
     let chatsAt = 0;
+    // Codex says which model it is only in its own record, which is read once for an answer.
+    const ran = new Map();
+    const withModel = (c) => ({ ...c, turns: c.turns.map((t) => {
+      if (t.ran || t.agent !== 'codex' || !t.session) return t;
+      const key = `${c.id} ${t.n}`; const a = state.accounts?.find((x) => x.name === t.account);
+      if (a && !ran.has(key)) { const m = t.model || t.n === c.turns.at(-1).n ? t.model ?? modelIn(a, t.session, c.turns.find((x) => x.session === t.session).began) : null; if (m || t.done) ran.set(key, m); }
+      return { ...t, ran: ran.get(key) ?? null };
+    }) });
     const readChats = (now = false) => {
       const t = Date.now();
       if (away || (!now && t - chatsAt < (state.chats?.some((c) => c.running) ? 350 : TASKS_MS))) return;
       chatsAt = t;
       const was = state.chats?.find((c) => c.id === state.chat)?.running;
-      state = settle({ ...state, chats: chats() });
+      state = settle({ ...state, chats: chats().map((c) => (c.id === state.chat ? withModel(c) : c)) });
       sendWaiting(); goOn(); tell();
       // What broke off is seen once it stands on the screen.
       const open = state.view === 'chat' && !state.form && !state.find && !state.help && state.chats.find((c) => c.id === state.chat);
@@ -648,6 +656,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       const has = missing();
       state = settle({ ...state, missing: has });
       const put = safe((a) => { if (left) return; state = settle({ ...state, accounts: state.accounts.map((x) => (x.name === a.name ? { ...a, counted: x.counted, used: a.used ?? x.used } : x)) }); signed(a); });
+      askHeld().then(safe((held) => { if (!left) { state = settle({ ...state, held }); } }), () => {});
       readUsage();
       Promise.all(all.map((a) => askAccount(a, Date.now(), put).then(put, () => put({ ...a, state: 'unknown' })))).then(() => { asking = false; });
     };
@@ -914,6 +923,13 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       if (act?.setup) setUp(at);
       if (act?.diff) state = { ...state, from: 0, paged: true, diff: state.diff ? undefined : true };
       if (act?.takeOff) { const a = state.accounts.find((x) => x.name === act.takeOff); takeOff(a).then(safe(() => { if (!left) { asking = false; state = settle({ ...state, open: null, line: 0, from: 0 }); readAccounts(); draw(); } }), safe((e) => { if (!left) wrong(clean(e.message)); })); }
+      if (act?.take) {
+        const done = []; let why = '';
+        for (const f of act.take) try { done.push(addHeld(f)); } catch (e) { why = clean(e.message); }
+        asking = false; readAccounts();
+        state = settle({ ...state, on: done.length ? `account:${done[0]}` : state.on, note: done.length ? `· ${done.length === 1 ? `${done[0]} is added` : `${done.length} accounts are added`}. Nobody has to sign in again` : state.note });
+        return why ? wrong(why) : draw();
+      }
       if (act?.signIn || act?.another) {
         try { return act.signIn ? signIn(state.accounts.find((x) => x.name === act.signIn)) : signIn(newAccount(act.another, readyName(act.another, brandName(act.another)), { later: true }), true); } catch (e) { return wrong(clean(e.message)); }
       }

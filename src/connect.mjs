@@ -7,7 +7,7 @@ import { beside, bold, cut, dim, ends, ink, pad, pick, pill, rest, size, spinner
 import { called, mark, named } from './talk.mjs';
 
 const ORDER = ['claude-code', 'codex', 'grok-build', 'antigravity', 'gemini-cli', 'opencode'];
-const rank = (agent) => { const i = ORDER.indexOf(agent); return i < 0 ? ORDER.length : i; };
+export const rank = (agent) => { const i = ORDER.indexOf(agent); return i < 0 ? ORDER.length : i; };
 export const brandName = (agent) => called({ agent, name: agent })[0];
 const full = (a) => called(a).filter(Boolean).join(' ');
 export const isReady = (a) => ['in', 'unknown'].includes(a.state);
@@ -22,9 +22,9 @@ export const installPage = (m, width) => [bold(`Install ${m.title}`), '', ...(m.
   : [...whole('1. Its own page says how to install it on this computer:', width), '', `   ${ink(m.docs, 'pink')}`, '', ...whole('2. Come back here. This page looks again by itself, and then you can sign in.', width)]), '', dim(cut('OpenFactory installs nothing by itself.', width))];
 
 /** The lines of "Connect your AI": what is here, then what is not, and the last one goes on. */
-export function connectLines(lines, missing = []) {
+export function connectLines(lines, missing = [], held = []) {
   const by = (a, b) => rank(a.of.agent) - rank(b.of.agent);
-  return [...lines.map((l) => ({ ...l, ...(isReady(l.of) ? { use: l.of.name } : {}), ...(l.of.state === 'in' && canBeMore(l.of.agent) ? { another: l.of.agent } : {}) })).sort(by), ...missing.map(missingLine).sort(by), { id: 'continue', title: 'Continue', on: true, parts: [], acts: [] }];
+  return [...lines.map((l) => ({ ...l, ...(isReady(l.of) ? { use: l.of.name } : {}), ...(l.of.state === 'in' && canBeMore(l.of.agent) ? { another: l.of.agent } : {}) })).sort(by), ...held, ...missing.map(missingLine).sort(by), { id: 'continue', title: 'Continue', on: true, parts: [], acts: [] }];
 }
 /** Where a person starts on that page: at Continue once something is ready or still being asked, else at the first agent that is here, else at the first to install. */
 export function nextStep(lines) {
@@ -34,6 +34,10 @@ export function nextStep(lines) {
   const out = at((l) => !l.missing && ['out', 'late'].includes(l.of?.state));
   return out >= 0 ? out : at((l) => l.missing) >= 0 ? at((l) => l.missing) : go;
 }
+/** Sign-ins that are on this computer already. One key adds them, and nobody signs in again. None is shown until the usual
+ *  account said who it is, since one of these could be the same. */
+export const heldLines = (held = [], accounts = []) => { const all = held.filter((f) => !accounts.some((a) => a.agent === f.agent && (Object.values(a.env ?? {}).includes(f.home) || (f.same && a.same === f.same) || ((a.state === 'asking' || a.counting) && !a.added && !a.same)))); return [...(all.length > 1 ? [{ id: 'held:all', take: all, act: { take: all }, title: `Add all ${all.length}`, parts: [], acts: [] }] : []), ...all.map((f) => ({ id: `held:${f.home}`, take: [f], act: { take: [f] }, held: f, title: `Add ${f.name}`, parts: [], acts: [] }))]; };
+export const heldRows = (lines, here, width) => (lines.length ? beside(width, { title: 'Already signed in on this computer', tone: lines.some(here) ? 'pink' : 'dim', lines: (w) => [...lines.map((l) => pick(here(l), ends(l.held ? `${pad(cut(`${mark(l.held.agent)} ${brandName(l.held.agent)} ${l.held.name}`, 22), 24)}${dim(cut([l.held.who, l.held.plan].filter(Boolean).join(' · '), Math.max(8, w - 40)))}` : `${ink('+', 'pink')} ${bold(l.title)}`, here(l) ? `${pill('Enter', 'pink')} ${bold('add')}` : '', w))), dim(cut('You do not sign in again. Each one stays where it is.', w))] }) : []);
 const mind = "You sign in with each company's app. OpenFactory never sees a password and sends nothing.";
 export const CONNECT_WIDTH = 92;
 export function connectPage(lines, { line, tick, low }, width) {
@@ -53,7 +57,7 @@ export function connectPage(lines, { line, tick, low }, width) {
   const card = (title, list) => beside(width, { title, tone: list.some(here) ? 'pink' : 'dim', lines: (w) => list.map((l) => row(l, w)) });
   const ready = mine.filter((l) => isReady(l.of) && worst(l.of) < 100).map((l) => full(l.of));
   const names = ready.length > 3 ? `${ready.length} accounts` : ready.join(', ').replace(/, ([^,]*)$/, ' and $1');
-  return [...(low && mine.length > 2 ? card('', mine) : mine.flatMap((l) => card('', [l]))), ...(not.length ? card('Not installed yet', not) : []), ...(low ? [] : ['']),
+  return [...(low && mine.length > 2 ? card('', mine) : mine.flatMap((l) => card('', [l]))), ...heldRows(lines.filter((l) => l.take), here, width), ...(not.length ? card('Not installed yet', not) : []), ...(low ? [] : ['']),
     pick(here(go), ` ${here(go) ? pill('▸ Continue', 'pink') : rest('Continue')}  ${dim(ready.length ? `with ${names}` : 'you can connect one later')}`), ...(low ? [] : ['']), ...whole(mind, width - 2).map((l) => ` ${dim(l)}`)];
 }
 /** Under the cards of the accounts: the agents that are not here. */

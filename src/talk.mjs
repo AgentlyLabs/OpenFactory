@@ -94,4 +94,14 @@ export const field = ({ draft = '', caret = draft.length, running, account, used
   ...(draft ? rowsAround(`${draft.slice(0, caret)}▏${draft.slice(caret)}`, i - 2).map((l, n) => `${n ? ' ' : ink('❯', 'pink')} ${l}`) : [`${ink('❯', 'pink')} ${dim(running ? 'It answers. What you write now waits its turn' : 'Say something, or / for commands')}`]),
 ].map((l) => ` ${l}`), rule]; };
 /** Under the field: who answers next and how, and what is used of that plan. */
-export const answers = ({ account, model, alone, used, stop, more }, w) =>  ends(account ? `${named(account)}${model ? ` ${dim('·')} ${cut(model.replace(/^claude-/, ''), Math.max(8, w - 60))}` : ''}${mayWords(account.agent, alone) ? ` ${dim('·')} ${(alone ? (l) => ink(l, 'pink') : dim)(mayWords(account.agent, alone))}` : ''}` : dim('This account is gone. /account picks another'), [more ?? '', stop ? `${ink('ctrl x', 'text')} ${dim('stop')}` : '', used === null || used === undefined ? '' : `${percent(used)} ${dim('used')}`].filter(Boolean).join('   '), w);
+const SPAN = { 'Now, 5 hours': '5 h', Today: 'today', 'This week': 'week', 'This month': 'month' };
+/** What is used of each limit of a plan, in a few letters. Where there is no room only the fullest counts. */
+export const limitsOf = (account, room, soon = () => '') => { const all = (account?.limits ?? []).filter((l) => l.main); const top = all.reduce((a, b) => (b.used > (a?.used ?? -1) ? b : a), null); const say = (l, late) => `${dim(SPAN[l.title] ?? l.title.toLowerCase())} ${l.used >= 80 ? ink(percent(l.used), 'warn') : percent(l.used)}${late ? ` ${dim(late)}` : ''}`;
+  if (!top) return '';
+  const late = top.used >= 80 && top.resets ? `starts again ${soon(top.resets)}` : '';
+  return [all.map((l) => say(l, l === top ? late : '')), all.map((l) => say(l)), [say(top)]].map((l) => l.join('  ')).find((l) => size(l) <= room) ?? ''; };
+export const answers = ({ account, model, ran, alone, stop, more, menu, soon }, w) => { const say = ran || model; const left = account ? `${named(account)}${say ? ` ${dim('·')} ${cut(say.replace(/^claude-/, ''), Math.max(8, w - 60))}` : ''}${mayWords(account.agent, alone) ? ` ${dim('·')} ${(alone ? (l) => ink(l, 'pink') : dim)(mayWords(account.agent, alone))}` : ''}` : dim('This account is gone. /account picks another');
+  const keys = [more ?? '', stop ? `${ink('ctrl x', 'text')} ${dim('stop')}` : '', menu ? `${ink('←', 'text')} ${dim('menu')}` : ''].filter(Boolean); const free = w - size(left) - 3;
+  const its = limitsOf(account, free - keys.reduce((n, k) => n + size(k) + 3, 0), soon);
+  const right = [...keys.slice(0, menu ? -1 : undefined), its, menu ? keys.at(-1) : ''].filter(Boolean); while (right.length > 1 && size(right.join('   ')) > free) right.pop();
+  return ends(left, right.join('   '), w); };

@@ -34,8 +34,9 @@ export function workers(agents, dir) {
 export function added(agents) {
   const at = path.join(home(), 'accounts');
   return (fs.existsSync(at) ? fs.readdirSync(at).sort() : []).flatMap((name) => {
-    const agent = agents.find((a) => a.id === json(path.join(at, name, 'account.json'))?.agent && a.account);
-    return !agent || !NAME.test(name) || fs.existsSync(path.join(at, name, 'removed')) ? [] : [signInOf(agent, name)];
+    const about = json(path.join(at, name, 'account.json'));
+    const agent = agents.find((a) => a.id === about?.agent && a.account);
+    return !agent || !NAME.test(name) || fs.existsSync(path.join(at, name, 'removed')) ? [] : [signInOf(agent, name, about.home)];
   });
 }
 /** What holds the name of an account: `kept` when it is one, `open` while a sign-in for it goes on. Each try is a file of its own, `begun-1.json`
@@ -48,10 +49,10 @@ export function nameHeld(name) {
   const open = !kept && n > 0 && !files.includes(`left-${n}`);
   return { n, kept, open, by: open ? json(path.join(at, `begun-${n}.json`)) : null };
 }
-/** One sign-in of an agent in the folder of that name. */
-export function signInOf(agent, name) {
+/** One sign-in of an agent in the folder of that name, or in the `kept` one that held it before. */
+export function signInOf(agent, name, kept) {
   const at = path.join(home(), 'accounts');
-  const env = { ...Object.fromEntries((agent.account.keys ?? []).map((k) => [k, undefined])), [agent.account.home]: path.join(at, name, 'home') };
+  const env = { ...Object.fromEntries((agent.account.keys ?? []).map((k) => [k, undefined])), [agent.account.home]: typeof kept === 'string' && path.isAbsolute(kept) ? kept : path.join(at, name, 'home') };
   return { name, agent: agent.id, command: whereIs(agent, at) ?? agent.command, run: agent.run, ...speaks(agent, agent.run), env, minutes: 60 };
 }
 // An agent started our own way reports each thing it does, and can be spoken to again. One a person described prints its last message, no more.
