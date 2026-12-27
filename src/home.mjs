@@ -2,10 +2,11 @@
 // Also the help and the settings, for they are of the same few lines.
 import { WORDS, isReady } from './connect.mjs';
 import { beside, bold, cut, dim, ends, ink, pad, pick, pill, rest, run, short, size, spinner, whole } from './draw.mjs';
+import { nowLines, nowRow } from './doing.mjs';
 import { helpOf } from './keymap.mjs';
 import { called, heat, mark, named, percent, rowsAround } from './talk.mjs';
 import { worst } from './accounts.mjs';
-import { startsWith } from './who.mjs';
+import { chosenOf, startsWith } from './who.mjs';
 
 /** Wishes to begin with. Choosing one only writes it into the box. */
 export const TRY = ['Explain this project to me in simple words', 'Find the riskiest bug here, and show me before you change anything', 'Make a small web page that greets people, and tell me how to open it'];
@@ -20,15 +21,17 @@ export const wishOf = ({ wish = {}, accounts = [], presets = [], set = {}, here,
 const end = (t, w) => (size(t) > w ? `…${t.slice(-(w - 1))}` : t);
 
 /** The lines under the box, in their order. Beside the menu, what stands in there is not said twice. */
-export function homeLines({ accounts = [], chats = [], factories = [], beside: menu }, most = fits(40)) {
+export function homeLines({ accounts = [], chats = [], factories = [], beside: menu, ...s }, most = fits(40)) {
+  const busy = nowLines({ ...s, accounts, chats, factories }, most.busy);
+  const old = chats.filter((c) => !busy.some((l) => l.chat === c.id)); // nobody stands there twice
   const few = menu ? [] : accounts.slice(0, most.accounts);
   const all = few.map((a) => ({ id: `use:${a.name}`, of: a, title: full(a), ...(isReady(a) || a.state === 'asking' ? { use: a.name } : a.can && a.state !== 'gone' ? { act: { signIn: a.name } } : { go: { view: 'accounts' } }) }));
-  return [...all, ...(!accounts.length ? [{ id: 'connect', title: 'Connect your AI', go: { view: 'accounts', meet: true } }] : !menu && accounts.length > few.length ? [{ id: 'connect', title: `${accounts.length - few.length} more`, go: { view: 'accounts' } }] : []),
-    ...(chats.length < 3 && (menu || !chats.length) ? TRY.map((t, i) => ({ id: `try:${i}`, fill: t, title: t })) : []), ...chats.slice(0, most.chats).map((c) => ({ id: `chat:${c.id}`, chat: c.id, of: c, title: c.title })),
+  return [...busy, ...all, ...(!accounts.length ? [{ id: 'connect', title: 'Connect your AI', go: { view: 'accounts', meet: true } }] : !menu && accounts.length > few.length ? [{ id: 'connect', title: `${accounts.length - few.length} more`, go: { view: 'accounts' } }] : []),
+    ...(chats.length < 3 && (menu || !chats.length) ? TRY.map((t, i) => ({ id: `try:${i}`, fill: t, title: t })) : []), ...old.slice(0, most.chats).map((c) => ({ id: `chat:${c.id}`, chat: c.id, of: c, title: c.title })),
     ...(factories.length ? menu ? [] : factories.slice(0, most.factories).map((f, i) => ({ id: `factory:${f.folder}`, of: f, title: f.name, go: { view: undefined, at: i + 1, tab: 0 } })) : [{ id: 'factory', title: 'Set up a factory', act: { form: { kind: 'factory' } } }])].map((l) => ({ parts: [], acts: [], ...l }));
 }
 /** How many of each fit in this window. */
-export const fits = (high) => (high < 24 ? { accounts: 3, chats: 3, factories: 1 } : high < 32 ? { accounts: 4, chats: 4, factories: 2 } : { accounts: 6, chats: 6, factories: 3 });
+export const fits = (high) => (high < 24 ? { busy: 2, accounts: 3, chats: 3, factories: 1 } : high < 32 ? { busy: 4, accounts: 4, chats: 4, factories: 2 } : { busy: 6, accounts: 6, chats: 6, factories: 3 });
 
 const state = (a, tick) => (a.state === 'asking' && !a.limits.length ? `${spinner(tick)} ${dim(WORDS.asking)}` : a.counting && !a.limits.length ? `${ink('✓', 'good')} ${dim('ready, its limits come in a moment')}` : a.state === 'in' ? `${ink('✓', 'good')} ${dim('ready')}` : `${isReady(a) ? ink('✓', 'good') : dim('○')} ${dim(WORDS[a.state] ?? '')}`);
 /** The box: the words, then where it works and who does it. */
@@ -67,7 +70,9 @@ export function homePage(s, { width, high, tick, line, under = [] }) {
   // The presets under the box: the one in use is lit.
   const chips = (s.presets ?? []).reduce((list, p) => { const a = s.accounts?.find((x) => x.name === p.account); const chip = `${now.preset === p.name ? pill(p.name, 'pink') : rest(p.name)} ${dim(a ? [full(a), p.model].filter(Boolean).join(', ') : `${p.account} is gone`)}`; return size([...list, chip].join('   ')) < width - 16 ? [...list, chip] : list; }, []);
   const presets = chips.length ? [` ${[...chips, dim('tab picks one')].join('   ')}`, ...(low ? [] : [''])] : [];
+  const busy = kind('now:');
   return [...box(s, now, width, low), ...presets, ...(under.length ? under : [
+    ...(busy.length ? beside(width, { title: `Who is doing what   ${s.writing && !s.side ? 'ctrl t' : 'w'} shows all`, tone: busy[0].of.kind === 'work' ? 'dim' : 'warn', lines: (w) => busy.map((l) => pick(here(l), nowRow(l.of, w, tick))) }) : []),
     ...(ai.length ? beside(width, { title: s.accounts?.length ? 'Your AI' : '', lines: (w) => ai.map((l) => row(l, w)) }) : []),
     ...(kind('try:').length ? beside(width, { title: 'Try one of these', lines: (w) => kind('try:').map((l) => pick(here(l), cut(l.title, w))) }) : []),
     ...(chats.length ? beside(width, { title: 'Go on with', lines: () => chats.map((l) => pick(here(l), older(l))) }) : []),
@@ -96,6 +101,8 @@ export function settingLines({ set = {}, presets = [], accounts = [] }) {
     line('folder', 'Outside a project they work in', set.folder ? short(set.folder) : 'the folder you are in, after a second Enter', 'In a project they always work there', form('folder')),
     line('opening', 'The opening', set.opening === false ? 'off' : 'on', 'The few seconds with the name', { act: { toggle: 'opening' } }),
     line('update', 'Look for a new version', set.update === false ? 'off' : 'on', 'Once at the start. Nothing about you is sent', { act: { toggle: 'update' } }),
+    line('quiet', 'An agent counts as quiet after', ((m) => (m ? `${m} minutes without a sign` : 'never'))(chosenOf(set, 'quiet')), 'It is only said. OpenFactory stops nobody by itself', { act: { turn: 'quiet' } }),
+    line('nudge', 'This terminal calls you', { off: 'never', needs: 'when an agent needs you or goes quiet', all: 'then, and when one has finished' }[chosenOf(set, 'nudge')], 'With its bell, and a notification where the terminal has them. Not for what is on the screen', { act: { turn: 'nudge' } }),
     ...presets.map((p) => { const a = accounts.find((x) => x.name === p.account); return line(`preset ${p.name}`, p.name, a ? `${full(a)}${p.model ? ` · ${p.model}` : ''}` : `${p.account} is not here any more`, '', { preset: p.name, lost: !a, act: { form: { kind: 'preset', preset: p.name } } }); }),
     line('new', 'A new preset', '', 'An account and a model by one name, like plan or quick', { fresh: true, act: { form: { kind: 'preset' } } })];
 }
@@ -103,7 +110,7 @@ export function settingsPage(s, { width, line, side }) {
   const all = settingLines(s);
   const row = (l, w) => pick(!side && all[line] === l, `${pad(l.fresh ? `${ink('+', 'pink')} ${l.title}` : l.preset ? bold(l.title) : l.title, 34)}${l.fresh ? dim(cut(l.says, w - 34)) : l.lost ? ink(cut(l.value, w - 34), 'warn') : cut(l.value, w - 34)}`);
   const some = all.find((l, i) => i === line && l.says && !l.fresh);
-  return [...beside(width, { title: 'New chats', lines: (w) => all.slice(0, 3).map((l) => row(l, w)) }), ...beside(width, { title: 'This screen', lines: (w) => all.slice(3, 5).map((l) => row(l, w)) }),
-    ...beside(width, { title: 'Presets', lines: (w) => all.slice(5).map((l) => row(l, w)) }), ...whole(some && !side ? `${some.says}.` : 'Choose a preset with tab in a new chat, with /use and its name, or when you give work.', width - 2).map((l) => ` ${dim(l)}`),
+  return [...beside(width, { title: 'New chats', lines: (w) => all.slice(0, 3).map((l) => row(l, w)) }), ...beside(width, { title: 'This screen', lines: (w) => all.slice(3, 7).map((l) => row(l, w)) }),
+    ...beside(width, { title: 'Presets', lines: (w) => all.slice(7).map((l) => row(l, w)) }), ...whole(some && !side ? `${some.says}.` : 'Choose a preset with tab in a new chat, with /use and its name, or when you give work.', width - 2).map((l) => ` ${dim(l)}`),
     ...whole(`All of it is in plain files: ${short(s.home0)}/settings and ${short(s.home0)}/presets. The newest file counts.`, width - 2).map((l) => ` ${dim(l)}`)];
 }

@@ -51,7 +51,9 @@ function limits(accounts, width, now) {
 export function weekOf(accounts, now) {
   const all = accounts.map((a) => sumOf(a.used, 7, now)).filter(Boolean);
   const split = all.filter((s) => s.split);
-  if (!all.length) return accounts.some((a) => a.agent === 'claude-code' && !a.used && !a.counted) ? 'counting …' : 'nothing counted yet';
+  // A sum with one account still missing looks final and then jumps, so none is shown until all are in.
+  if (accounts.some((a) => a.used?.partial || (a.agent === 'claude-code' && !a.used && !a.counted))) return 'counting …';
+  if (!all.length) return 'nothing counted yet';
   return split.length ? `${many(split.reduce((n, s) => n + s.fresh, 0))} new tokens this week` : `${many(all.reduce((n, s) => n + s.tokens, 0))} tokens this week`;
 }
 

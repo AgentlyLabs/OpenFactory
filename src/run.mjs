@@ -102,7 +102,10 @@ export function kept(kind) {
 export function newLog() { const file = path.join(own('screen'), `${Date.now()}-${process.pid}.log`); return { file, fd: fs.openSync(file, 'wx', 0o600) }; }
 /** What a program reads, and two new files for what it says. */
 export const channels = (at, n) => [['in', 'r'], ['out', 'wx'], ['err', 'wx']].map(([kind, how]) => { const file = path.join(at, `${n}.${kind}`); return how === 'r' ? fs.openSync(file, 'r') : fs.openSync(file, 'wx', 0o600); });
-const part = (file, from, most) => { const fd = fs.openSync(file, 'r'); try { const b = Buffer.alloc(Math.max(0, Math.min(fs.fstatSync(fd).size - from, most))); return b.subarray(0, fs.readSync(fd, b, 0, b.length, from)); } finally { fs.closeSync(fd); } };
+const opened = (file, use) => { const fd = fs.openSync(file, 'r'); try { return use(fd); } finally { fs.closeSync(fd); } };
+const part = (file, from, most) => opened(file, (fd) => { const b = Buffer.alloc(Math.max(0, Math.min(fs.fstatSync(fd).size - from, most))); return b.subarray(0, fs.readSync(fd, b, 0, b.length, from)); });
+/** How long a file is and when it was written, asked of the open file: Windows is late to say so of one another program still writes. */
+export const written = (file) => opened(file, (fd) => fs.fstatSync(fd));
 /** The beginning of a file, up to `most`. */
 export const head = (file, most) => part(file, 0, most).toString('utf8');
 /** The end of a file, however long it is. */
@@ -147,23 +150,52 @@ function state(work, index) {
 
 /** Without what says that we were started from inside an agent's session. */
 export const apart = (env) => Object.fromEntries(Object.entries(env).filter(([k]) => !/^CLAUDE(CODE|_SESSION_ID|_CODE_(ENTRYPOINT|SESSION_ID))$/.test(k)));
-const booted = () => Math.round(Date.now() / 1000 - os.uptime());
+// When this program began, asked once: its own clock stands still while a computer sleeps, and that of the computer does not.
+const BORN = os.uptime() - process.uptime();
 export const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
-// When each process started, by its number. Empty where there is no `ps`, as on Windows.
-export function starts(pids, top) {
+// For how many seconds each process has run, by its number. Empty where there is no `ps`, as on Windows.
+function ages(pids, top) {
   const ps = pids.length && process.platform !== 'win32' ? program('ps', top) : null;
   const r = ps ? spawnSync(ps, ['-o', 'pid=,etime=', '-p', pids.join(',')], { encoding: 'utf8', timeout: 5000, env: { PATH: process.env.PATH, LC_ALL: 'C' } }) : null;
   return new Map((r?.stdout ?? '').split('\n').map((l) => /^\s*(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/.exec(l)).filter(Boolean)
-    .map(([, pid, d, h, m, s]) => [Number(pid), Date.now() - (((Number(d ?? 0) * 24 + Number(h ?? 0)) * 60 + Number(m)) * 60 + Number(s)) * 1000]));
+    .map(([, pid, d, h, m, s]) => [Number(pid), ((Number(d ?? 0) * 24 + Number(h ?? 0)) * 60 + Number(m)) * 60 + Number(s)]));
 }
-// Another program may have the number of one that ended without a word. Ours began with its step: the runner before it, the worker within moments.
-export const same = (pid, began, slack) => { const at = starts([pid], os.homedir()).get(pid); return at === undefined || at <= Date.parse(began) + slack; };
+/** When each process started. */
+export const starts = (pids, top) => new Map([...ages(pids, top)].map(([pid, s]) => [pid, Date.now() - s * 1000]));
+/** Whether a process, or with a minus its whole group, is still the one that began then. Another program may have the number by now. `up` is how long
+ *  the computer had been on, which no change of the clock moves. A Mac counts the age of a process by the clock all the same, so either one will do. */
+export function lives(pid, { began, up, slack = 60_000 }) {
+  if (!pid || !alive(pid)) return false;
+  const then = Date.parse(began);
+  const on = os.uptime();
+  const age = ages([Math.abs(pid)], os.homedir()).get(Math.abs(pid));
+  // Nobody says its age: its first process is gone, or this is Windows. Then it counts when the computer was not started again since.
+  if (age === undefined || up === undefined) return on > (up ?? 0) - 5 && then > Date.now() - on * 1000 - 60_000 && (age === undefined || Date.now() - age * 1000 <= then + slack);
+  return Math.abs(on - age - up) * 1000 <= slack || Math.abs(Date.now() - age * 1000 - then) <= slack;
+}
+/** When this computer last woke up, where the system says so, as on a Mac: what passed before that is no silence of an agent. */
+export function wokeAt(platform = process.platform) {
+  const file = platform === 'darwin' ? program('sysctl', os.homedir()) : null;
+  return file ? Number(/sec = (\d+)/.exec(spawnSync(file, ['-n', 'kern.waketime'], { encoding: 'utf8', timeout: 2000 }).stdout ?? '')?.[1] ?? 0) * 1000 : 0;
+}
 const json = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 
-/** Stops a running step with all it started. The runner writes down why; Windows can only end it, and then the step counts as cut off. */
-export function stopRun(pid, { group = false } = {}) {
-  if (process.platform === 'win32') spawnSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'), ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore' });
-  else if (!group) process.kill(pid, 'SIGTERM');
+// Windows gives a number to another program sooner or later. So one is ended there only when PowerShell says that it began when ours did. False when
+// ours is gone, and null when nobody could tell: then it may well run.
+export function endOnWindows(pid, { began, slack = 60_000 }, start = spawnSync) {
+  const at = (...p) => path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', ...p);
+  const r = start(at('WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', `$p = Get-Process -Id ${Number(pid)} -ErrorAction SilentlyContinue; if ($p) { [DateTimeOffset]::new($p.StartTime).ToUnixTimeMilliseconds() } else { 'none' }`], { encoding: 'utf8', timeout: 8000, windowsHide: true });
+  const says = String(r.stdout ?? '').trim();
+  if (says !== 'none' && !/^\d+$/.test(says)) return null;
+  if (says === 'none' || Math.abs(Number(says) - Date.parse(began)) > slack) return false;
+  start(at('taskkill.exe'), ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+  return true;
+}
+/** Stops a running step with all it started. The runner writes down why; Windows can only end it, and then the step counts as cut off. False when
+ *  it is gone already, and null when it can't be stopped from here. */
+export function stopRun(pid, { group = false, ...born } = {}) {
+  if (process.platform === 'win32') return endOnWindows(pid, born);
+  if (!group) process.kill(pid, 'SIGTERM');
   else {
     // What the agent started, like a test run or a server, goes with it.
     const all = (signal) => { try { process.kill(-pid, signal); } catch { /* it has ended */ } };
@@ -178,6 +210,7 @@ export function stopRun(pid, { group = false } = {}) {
       if (there) all('SIGKILL');
     }, 200);
   }
+  return true;
 }
 
 export function load(id) {
@@ -188,10 +221,14 @@ export function load(id) {
     const begun = json(path.join(at, `${n}.start`)) ?? {};
     const ended = json(path.join(at, `${n}.json`));
     if (ended) return ended;
-    // We may be gone while the worker lives on, so both count. After a restart of the computer the numbers mean nothing.
+    // We may be gone while the worker lives on, so both count. The runner began before its step, and the worker within moments of it.
     const worker = json(path.join(at, `${n}.pid`));
-    const pid = Math.abs(begun.booted - booted()) > 300 ? undefined : [[begun.pid, 5000], [worker && (process.platform === 'win32' ? worker : -worker), 300_000]].find(([p, slack]) => p && alive(p) && same(Math.abs(p), begun.began, slack))?.[0];
-    return { n, ...begun, pid, ok: false, running: pid !== undefined, why: pid === undefined ? 'was cut off' : 'is running', handover: '' };
+    const { began, up } = begun;
+    const runner = begun.own === undefined ? { began, slack: 5000 } : { began: new Date(Date.parse(began) - (up - begun.own) * 1000).toISOString(), up: begun.own, slack: 5000 };
+    const [pid, born] = fs.existsSync(path.join(at, `${n}.gone`)) ? [] : [[begun.pid, runner], [worker && (process.platform === 'win32' ? worker : -worker), { began, up, slack: 300_000 }]].find(([p, b]) => lives(p, b)) ?? [];
+    const late = pid ? null : json(path.join(at, `${n}.json`)); // it may have come to its end while this was asked
+    if (late) return late;
+    return { n, ...begun, pid, born, ok: false, running: pid !== undefined, why: pid === undefined ? 'was cut off' : 'is running', handover: '' };
   });
   return { at, work: path.join(at, 'work'), ...JSON.parse(fs.readFileSync(path.join(at, 'task.json'), 'utf8')), steps };
 }
@@ -277,7 +314,7 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
   const n = (run.steps.at(-1)?.n ?? 0) + 1;
   const at = (end) => path.join(run.at, `${n}.${end}`);
   const began = Date.now();
-  put(at('start'), JSON.stringify({ worker: worker.name, role, agent: worker.agent, speaks: worker.speaks, ...more, pid: process.pid, booted: booted(), began: new Date(began).toISOString() }));
+  put(at('start'), JSON.stringify({ worker: worker.name, role, agent: worker.agent, speaks: worker.speaks, ...more, pid: process.pid, up: os.uptime(), own: BORN, began: new Date(began).toISOString() }));
   const before = state(run.work, at('before'));
   // A worker started from inside an agent's session is a session of its own.
   const env = apart(process.env);

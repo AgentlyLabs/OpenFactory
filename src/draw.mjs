@@ -23,8 +23,11 @@ const wide = (s) => (/\p{Extended_Pictographic}|[\u1100-\u115f\u2e80-\ua4cf\uac0
 const NARROW = /^[\x20-\x7e\u00a0-\u00a8\u00aa-\u00ad\u00af-\u02ff\u2010-\u2027\u2190-\u2193\u2500-\u25a9\u25cb-\u25cf\u2800-\u28ff\u2713\u2717]*$/;
 export const plain = (s) => s.replace(/\x1b\[[\d;]*m|\u0001/g, '');
 export const size = (s) => { const p = plain(s); return NARROW.test(p) ? p.length : [...segments.segment(p)].reduce((n, { segment }) => n + wide(segment), 0); };
+/** One line of any text. Every row of the screen comes through here, so no line break or tab from outside can move what stands under it. */
+export const oneLine = (s) => (/[\t\n\v\f\r\u0085\u2028\u2029]/.test(s) ? s.replace(/ *[\t\n\v\f\r\u0085\u2028\u2029]+\s*/g, ' ') : s);
 /** Shortens plain words. A line with colours is cut only as a last resort, and loses them. */
-export function cut(s, most) {
+export function cut(text, most) {
+  const s = oneLine(text);
   if (size(s) <= most) return s;
   let out = '';
   let n = 0;
@@ -35,10 +38,10 @@ export const pad = (s, to) => s + ' '.repeat(Math.max(0, to - size(s)));
 export const left = (s, to) => ' '.repeat(Math.max(0, to - size(s))) + s;
 export const middle = (s, to) => pad(' '.repeat(Math.max(0, (to - size(s)) >> 1)) + s, to);
 /** Words on the left, more on the right, exactly as wide as asked. */
-export const ends = (a, b, width) => `${pad(cut(a, Math.max(0, width - size(b) - (b ? 1 : 0))), width - size(b))}${b}`;
+export const ends = (a, end, width) => { const b = oneLine(end); return `${pad(cut(a, Math.max(0, width - size(b) - (b ? 1 : 0))), width - size(b))}${b}`; };
 
 /** A whole line of the screen on its ground. */
-export const ground = (s, width) => { const l = size(s) > width ? cut(s, width) : s; return depth ? `${code(RGB.base, 48)}${code(RGB.text, 38)}${pad(l, width).replaceAll('\x1b[39m', code(RGB.text, 38)).replaceAll('\x1b[49m', code(RGB.base, 48))}\x1b[0m` : l; };
+export const ground = (text, width) => { const s = oneLine(text); const l = size(s) > width ? cut(s, width) : s; return depth ? `${code(RGB.base, 48)}${code(RGB.text, 38)}${pad(l, width).replaceAll('\x1b[39m', code(RGB.text, 38)).replaceAll('\x1b[49m', code(RGB.base, 48))}\x1b[0m` : l; };
 
 // Stands before the line a person is on, and only a card reads it. Nothing from outside holds one: control signs never get this far.
 export const HERE = '\u0001';
@@ -51,7 +54,8 @@ export function card(title, lines, width, tone = 'dim') {
   if (!depth) return [...[...(title ? [cut(title, inner)] : []), ...lines].map((l) => (l[0] === HERE ? `${HERE}${cut(`${POINTER} ${l.slice(1)}`, width)}` : cut(l, width))), ''];
   const edge = mix(EDGE[tone] ?? 'line', 'base', EDGE[tone] ? 0.35 : 0);
   const head = title ? ` ${cut(title, inner - 2)} ` : '';
-  const row = (line) => {
+  const row = (words) => {
+    const line = oneLine(words);
     const here = line[0] === HERE;
     if (here && line[1] === HERE) return `${HERE}${ink('│', edge)} ${pad(cut(line.slice(2), inner), inner)} ${ink('│', edge)}`; // the whole card is chosen, and its edge says so
     const l = here ? line.slice(1) : line;

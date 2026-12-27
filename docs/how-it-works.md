@@ -63,7 +63,7 @@ You run this because of a link, on a project you care about. What holds each pro
 
 | Promise | How | Test |
 |---|---|---|
-| Runs none of your code | Apart from `run`, an agent, a chat or a sign-in you start from the screen, the agents that say how much of your plan is used, and a status command you wrote down in your home folder for `open`, it starts one program, `git` (and for `open` also `ps`, to see which agents are alive, and `git` and `npm` to look for a newer version, from outside every project), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
+| Runs none of your code | Apart from `run`, an agent, a chat or a sign-in you start from the screen, the agents that say how much of your plan is used, and a status command you wrote down in your home folder for `open`, it starts one program, `git` (and for `open` also `ps`, to see which agents are alive, on a Mac `sysctl` once, to know when it last woke up, on Windows PowerShell when you stop an agent, to be sure that it is that one, and `git` and `npm` to look for a newer version, from outside every project), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
 | Sends nothing | There is no network code in the source. The screen asks `git` and `npm` for the public list of versions, and says nothing about you; `OPENFACTORY_NO_UPDATE_CHECK=1` turns that off | `the package runs nothing on install and depends on nothing` |
 | The audit writes nothing | Only `new` and `setup` make files in a project. `run` and `open` keep their notes in your home folder, and `run` its work in a worktree there. No code renames anything, and only a chat or the note of a hidden project is ever deleted, when a person asks | `the package runs nothing on install and depends on nothing` |
 | A setup changes no file of yours | It opens each file as a new one, which fails when one is there, and follows no link out of the project | `the building blocks never replace a file or leave the project` |
@@ -80,7 +80,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 6,800 lines of plain JavaScript, with no build step.
+Under 7,150 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -111,6 +111,8 @@ Under 6,800 lines of plain JavaScript, with no build step.
 | [`src/find.mjs`](../src/find.mjs) | `ctrl k`: everything on the screen by its name |
 | [`src/form.mjs`](../src/form.mjs) | What you fill in on the screen, and the command it becomes |
 | [`src/chats.mjs`](../src/chats.mjs) | Chats inside the screen: what you say, and what the agent reports back |
+| [`src/pulse.mjs`](../src/pulse.mjs) | When an agent last gave a sign, what it did last, when it counts as quiet, and how the terminal calls you |
+| [`src/doing.mjs`](../src/doing.mjs) | "Who is doing what": every agent in one list |
 | [`src/talk.mjs`](../src/talk.mjs) | How a chat looks |
 | [`src/accounts.mjs`](../src/accounts.mjs) | Your accounts: what each has left, and one more sign-in |
 | [`src/usage.mjs`](../src/usage.mjs) | What each account used, by day, by model and by project |

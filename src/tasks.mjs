@@ -65,7 +65,7 @@ export function taskLine(t, of) {
   }[t.state] ?? [];
   const seen = ['waits', 'end', 'done'].includes(t.state) && t.steps.length ? [{ key: 'd', say: 'See the change, line by line', diff: true }] : [];
   return {
-    id: `task:${t.id}`, of: of ?? t, title: t.task, state: ['running', 'end', 'done'].includes(t.state) && t.verdict !== 'not ready' ? 'good' : 'warn', since: null, live: true, acts: [...acts, ...talk, ...seen], approve: t.state === 'waits' && !!t.at && t.steps.length > 0, own: !!t.at?.own, stuck: t.stuck ? stop : null, asks: t.at?.asks ?? [], at: t.at?.title ?? null, by: t.at?.by.join(', ') ?? '', branch: t.branch, steps: t.steps, ahead: t.ahead, now: t.state,
+    id: `task:${t.id}`, of: of ?? t, title: t.task, state: ['running', 'end', 'done'].includes(t.state) && t.verdict !== 'not ready' ? 'good' : 'warn', since: null, live: true, acts: [...acts, ...talk, ...seen], approve: t.state === 'waits' && !!t.at && t.steps.length > 0, own: !!t.at?.own, stuck: t.stuck ? stop : null, asks: t.at?.asks ?? [], at: t.at?.title ?? null, by: t.at?.by.join(', ') ?? '', branch: t.branch, steps: t.steps, ahead: t.ahead, now: t.state, sign: t.sign, last: t.last,
     parts: [['Now', [t.state === 'running' ? `${t.steps.at(-1).title}: ${t.steps.at(-1).worker} works on it` : `${t.state === 'done' && t.verdict ? `Reviewed: ${t.verdict}` : WORDS[t.state]}${t.state === 'failed' ? `: ${t.why}` : ''}`,
       ...(t.ask ? [large(t.ask)] : stop ? [stop] : [])]],
     ...(['end', 'done', 'waits'].includes(t.state) ? [['Where the work is', [`On the branch ${t.branch}`]]] : [])],
