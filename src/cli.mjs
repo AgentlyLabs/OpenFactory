@@ -41,7 +41,7 @@ const GUIDES = { setup: 'steps/setup.md', fix: 'steps/fix.md', build: 'steps/bui
 const follow = (job) => `Run \`${RUN} ${job}\` and follow it to the end, without asking me anything. More: ${REPO}`;
 const JOBS = {
   new: { ask: `Set up this empty folder for coding agents. ${follow('new')}`, does: 'Sets up how the work goes in an empty folder. Then you say what you want to build.' },
-  setup: { ask: `Set up this project for coding agents. ${follow('setup')}`, does: "Gives this project the setup it is missing. Your app's code stays as it is, and nothing is committed." },
+  setup: { ask: `Set up OpenFactory in this project: ${REPO}`, does: "Gives this project the setup it is missing. Your app's code stays as it is, and nothing is committed." },
   fix: { ask: `Repair the agent setup of this project. ${follow('fix')}`, does: 'Makes the setup you have true again, and adds nothing new.' },
 };
 

@@ -72,12 +72,14 @@ roles, a way for work to move, checks that can fail, and limits on what agents d
 Open your project in your coding agent and paste this:
 
 ```
-Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfactory setup` and follow it to the end, without asking me anything. More: https://github.com/AgentlyLabs/openfactory
+Set up OpenFactory in this project: https://github.com/AgentlyLabs/openfactory
 ```
 
 1. **The building blocks appear in seconds:** how agents work here, a `factory/` folder with three roles and six workflows and, for common stacks, a CI job that runs your tests.
 2. **Your agent makes them fit.** No questions, no changes to your app's code, nothing committed.
 3. **You say what to build.** Your agent builds it, checks it, has a second agent review it, and merges by itself once both are clean.
+
+No web access for your agent? Say: *Run `npx --yes github:AgentlyLabs/openfactory setup` and follow it to the end.*
 
 You decide the risky things: money, access, deleting, production. A project that already has instructions keeps them, and your agent repairs what is wrong.
 
