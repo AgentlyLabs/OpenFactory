@@ -134,7 +134,7 @@ the next one, `ctrl o` lists the models, and `/folder` and a path choose another
 **A preset is an account and a model by one name,** like `plan` or `quick`. You make them under Settings. `tab` picks one in a new chat, `/use plan` in any chat, and it stands
 beside your accounts when you give work. When its account is gone, it says so, and nothing takes its place by itself.
 
-Settings and presets are plain files under `~/.openfactory/`. A change makes a new file, and the newest counts.
+Settings, presets and the names you give accounts are plain files under `~/.openfactory/`. A change makes a new file, and the newest counts.
 
 In a project without a factory, the Setup page starts with "Set up a factory here". It adds the missing files and shows them. Then `c` has one of your accounts fit them to the project, in a chat on the screen.
 

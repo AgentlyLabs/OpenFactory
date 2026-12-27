@@ -14,17 +14,20 @@ const here = (place) => ALL.filter((c) => !c.only || c.only === place);
 export function commandIn(text, place) {
   const [, name, arg = ''] = /^\/([a-z]+)(?:[ \t]+([^\n]*?))?\s*$/.exec(text) ?? [];
   const c = here(place).find((x) => x.name === name);
-  if (!c || (arg && c.arg === 'no') || (name !== 'folder' && /\s/.test(arg) && !(name === 'model' && /^[a-z][\w-]* \d[\w.-]*$/i.test(arg)))) return null; // "opus 5.5" is a model, a sentence is not
+  if (!c || (arg && c.arg === 'no') || (name !== 'folder' && !(name === 'account' && arg.length <= 30) && /\s/.test(arg) && !(name === 'model' && /^[a-z][\w-]* \d[\w.-]*$/i.test(arg)))) return null; // "opus 5.5" is a model, a sentence is not
   return { name, arg, ...(!arg && c.arg === 'yes' ? { lacks: true } : {}) };
 }
 /** The accounts that can answer there. What the list shows and what the command takes are these. */
 export const answering = (accounts, place) => (accounts ?? []).filter((a) => !['out', 'gone'].includes(a.state) && (place !== 'chat' || canChat(a.agent)));
+const shownAs = (name, all) => all.filter((a) => (a.label || a.name).toLowerCase() === name.toLowerCase());
+/** The account a person means by a name: the one that is shown with it, or, where two are, the one that has it inside. */
+export function accountFor(name, all) { const shown = shownAs(name, all); return shown.length === 1 ? shown[0] : all.find((a) => a.name === name) ?? shown[0]; }
 /** What fits the beginning of a command: the commands, then the names they take. Null when nothing does. */
 export function suggest(text, place, { accounts = [], presets = [] } = {}) {
   const [, head] = /^\/([a-z]*)$/.exec(text) ?? [];
-  const [, name, part] = /^\/(use|account) +(\S*)$/.exec(text) ?? [];
+  const [, name, part] = /^\/(use|account) +(|\S.*)$/.exec(text) ?? [];
   const list = head !== undefined ? here(place).filter((c) => c.name.startsWith(head)).map((c) => ({ text: `/${c.name}${c.arg === 'no' ? '' : ' '}`, label: `/${c.name}`, say: c.say, whole: c.arg !== 'yes' }))
     : name === 'use' ? presets.filter((p) => p.name.startsWith(part)).map((p) => ({ text: `/use ${p.name}`, label: p.name, say: [p.account, p.model].filter(Boolean).join(' · '), whole: true }))
-      : name ? answering(accounts, place).filter((a) => a.name.startsWith(part)).map((a) => ({ text: `/account ${a.name}`, label: a.name, say: a.title ?? '', whole: true })) : [];
+      : name ? answering(accounts, place).filter((a) => a.name.startsWith(part) || a.label?.toLowerCase().startsWith(part.toLowerCase())).map((a) => ({ text: `/account ${a.label && shownAs(a.label, answering(accounts, place)).length === 1 ? a.label : a.name}`, label: a.label || a.name, say: a.title ?? '', whole: true })) : [];
   return list.length ? list : null;
 }

@@ -1,4 +1,5 @@
 // The screen as a person meets it: keys go in as a terminal sends them, and what stands on the lines is read.
+import './tmp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

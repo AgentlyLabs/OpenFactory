@@ -1,9 +1,11 @@
+import './tmp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { audit } from '../src/audit.mjs';
 import { plan } from '../src/base.mjs';
 import { readFactory } from '../src/factory.mjs';
@@ -167,4 +169,22 @@ test('a department takes what the main team has under the same name, and a folde
   assert.ok(!fs.existsSync(path.join(other, 'factory/departments')));
   const large = project({ 'packages/app/package.json': pkg, 'packages/app/a.test.js': '' });
   assert.ok(!names(path.join(large, 'packages/app')).includes('.openfactory.json'));
+});
+
+test('every test file keeps its folders in one that goes with it', () => {
+  const dir = path.dirname(fileURLToPath(import.meta.url));
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.mjs') && f !== 'tmp.mjs');
+  const loose = files.filter((f) => { const s = fs.readFileSync(path.join(dir, f), 'utf8'); return s.includes('mkdtempSync(') && !s.includes("import './tmp.mjs';"); });
+  assert.deepEqual(loose, []);
+  assert.match(path.basename(os.tmpdir()), /^of-tests-/);
+});
+
+test('a stopped test file leaves no folder behind', { skip: process.platform === 'win32' }, async () => {
+  const code = `import ${JSON.stringify(new URL('./tmp.mjs', import.meta.url).href)}; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; fs.mkdtempSync(path.join(os.tmpdir(), 'x-')); console.log(os.tmpdir()); setInterval(() => {}, 1000);`;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const dir = await new Promise((done) => child.stdout.once('data', (d) => done(String(d).trim())));
+  assert.ok(fs.existsSync(dir));
+  child.kill('SIGTERM');
+  await new Promise((done) => child.once('exit', done));
+  assert.equal(fs.existsSync(dir), false);
 });

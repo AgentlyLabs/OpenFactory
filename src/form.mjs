@@ -11,10 +11,12 @@ export const valueOf = (form, id) => { const f = form.fields.find((x) => x.id ==
 const free = (r) => !r || r.free;
 // What is suggested by itself is an account, never a preset: those a person chooses.
 const fits = (r) => free(r) && !r?.preset;
-const pickOf = (names, room) => names.map((n) => ({ value: n, label: n, does: room[n]?.says ?? '' }));
+const pickOf = (names, room) => names.map((n) => ({ value: n, label: room[n]?.label ?? n, does: room[n]?.says ?? '' }));
 /** One more account: which agent, and what the person calls it. */
 export const newAccountForm = (kinds, ready = {}) => ({ kind: 'account', title: 'Another account', send: 'Sign in', quick: true, on: 0, blocked: !kinds.length, ready, fields: [choice('agent', 'Which AI', kinds), { ...text('name', 'Its name here', 'Like work, or claude-2.'), value: ready[kinds[0]?.value] ?? '' }],
   says: kinds.length ? ['Its own sign-in opens right here. OpenFactory never sees your password.', 'Check that your plan allows several accounts.'] : ['Nothing is here yet that can hold a second account. Press esc, and choose an AI to install.'] });
+/** Another name for an account that is here. */
+export const labelForm = (a, says) => ({ kind: 'label', of: a.name, title: `What do you call ${says}?`, send: 'Keep it', quick: true, on: 0, fields: [{ ...text('label', 'Its name here', 'Like work or private. Empty means: the name it had.'), value: a.label ?? '' }], says: ['Only the name you see changes. Its sign-in, its chats and what it used stay with it.'] });
 /** One of the settings that is typed or chosen. */
 export const setForm = (key, { accounts, now, models = [], of }) => ({ kind: 'set', key, of, quick: true, on: 0, send: 'Keep it', ...{
   account: { title: 'Which account do new chats start with?', fields: [choice('value', 'Account', [{ value: null, label: 'The first one with room' }, ...accounts], accounts.findIndex((a) => a.value === now) + 1)], says: [] },
@@ -118,6 +120,7 @@ export function commandOf(form) {
   if (form.kind === 'factory') return !v('folder') ? { missing: 'folder' } : { args: [v('folder')] };
   if (form.kind === 'set') return { args: [form.key, v('value') || null] };
   if (form.kind === 'preset') return !v('name') ? { missing: 'name' } : { args: [{ name: v('name'), account: v('account'), model: v('model') ?? '' }, form.was] };
+  if (form.kind === 'label') return { args: [form.of, v('label') ?? ''] };
   if (form.kind === 'account') return !v('name') ? { missing: 'name' } : { args: [v('agent'), v('name')] };
   if (form.kind === 'answer') return !v('answer') ? { missing: 'answer' } : { args: ['run', '--on', form.task, '--answer', v('answer')] };
   if (form.kind === 'again') return { args: ['run', '--on', form.task, ...(form.flow ? [form.reads ? '--review-with' : '--with', v('who')] : ['--with', v('who'), '--as', form.reads ? 'reviewer' : 'builder'])] };

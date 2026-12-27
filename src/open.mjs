@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
-import { addHeld, askHeld, modelIn, modelsOf, takeOff, accounts, askAccount, chatsOf, endAsking, startAsking, keepAccount, kinds, leaveAccount, missing, newAccount, openWith, readyName, unsettled, workOf } from './accounts.mjs';
+import { addHeld, askHeld, callIt, modelIn, modelsOf, takeOff, accounts, askAccount, chatsOf, endAsking, startAsking, keepAccount, kinds, leaveAccount, missing, newAccount, openWith, readyName, unsettled, workOf } from './accounts.mjs';
 import { AGENTS } from './agents.mjs';
 import { ownWork } from './analytics.mjs';
 import { setDepth, short } from './draw.mjs';
@@ -13,14 +13,14 @@ import { otherPeriod } from './usage-page.mjs';
 import { changesOf, stageOf } from './change.mjs';
 import { git, program } from './read.mjs';
 import { projectFolder, tooWide } from './base.mjs';
-import { answering, commandIn, suggest } from './commands.mjs';
+import { accountFor, answering, commandIn, suggest } from './commands.mjs';
 import { brandName } from './connect.mjs';
 import { byRow, edit, nameOf, put } from './edit.mjs';
 import { ask, cleanEnv, endAll, NOTHING, statusOf, withTasks, copyOf, isIn } from './factories.mjs';
 import { finds, spot } from './find.mjs';
 import { doing } from './doing.mjs';
 import { flowsOf } from './flow.mjs';
-import { withModels, fill, formOf, newAccountForm, newFactory, newChat, newRole, newTask, presetForm, setForm } from './form.mjs';
+import { withModels, fill, formOf, labelForm, newAccountForm, newFactory, newChat, newRole, newTask, presetForm, setForm } from './form.mjs';
 import { wishOf } from './home.mjs';
 import { actOf } from './keymap.mjs';
 import { clean } from './keys.mjs';
@@ -437,13 +437,14 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       spent = true;
       const empty = () => { state = state.view === 'home' ? { ...state, wish: { ...state.wish, words: '', caret: 0 }, hit: undefined } : { ...state, draft: '', caret: 0, hit: undefined }; };
       if (c.lacks) throw new Error(c.name === 'use' ? state.presets.length ? `Which preset? You have: ${state.presets.map((p) => p.name).join(', ')}` : 'You have no presets yet. Press , outside a text box to make one' : 'Which folder? Type its path after /folder');
-      if (c.name === 'account' && c.arg && !able().some((a) => a.name === c.arg)) throw new Error(`No account called ${c.arg} can answer now. You have: ${able().map((a) => a.name).join(', ')}`);
+      const picked = c.name === 'account' && c.arg ? accountFor(c.arg, able()) : null;
+      if (c.name === 'account' && c.arg && !picked) throw new Error(`No account called ${c.arg} can answer now. You have: ${able().map((a) => a.label || a.name).join(', ')}`);
       if (c.name === 'folder') { const at = folderFrom(c.arg, folderHere ?? home()); if (!fs.statSync(at, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`There is no folder ${clean(at)}`); state = { ...state, wish: { ...state.wish, folder: at } }; }
       if (c.name === 'model' && c.arg.startsWith('-')) throw new Error('A model has a name, not an option');
       if (c.name === 'use') presetFor(c.arg, state.accounts ?? accounts(), state.presets);
       empty(); // first, so the choice is for what stands there without it
       if (c.name === 'use') use(c.arg);
-      if (c.name === 'account') { if (!c.arg) next(); else turnTo({ account: c.arg }); }
+      if (c.name === 'account') { if (!c.arg) next(); else turnTo({ account: picked.name }); }
       const its = c.name === 'model' && c.arg ? lists.get((state.view === 'home' ? wishOf(look()).account : talkingTo(state).turns.of)?.name) : null;
       if (c.name === 'model' && c.arg) c = { ...c, arg: meant(its, c.arg) ?? c.arg };
       if (c.name === 'model') { if (!c.arg || /\s/.test(c.arg)) openModels(c.arg); else if (state.view === 'home') state = { ...state, wish: { ...state.wish, account: wishOf(look()).account?.name, model: c.arg, preset: undefined } }; else if (!store({ model: c.arg })) state = { ...state, model: c.arg }; }
@@ -652,10 +653,10 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       try { all = accounts(); } catch (e) { if (state.view) wrong(clean(e.message)); return; }
       asking = true;
       const old = new Map((state.accounts ?? []).map((a) => [a.name, a]));
-      state = settle({ ...state, accounts: all.map((a) => (old.has(a.name) ? { ...a, ...old.get(a.name), can: a.can } : { ...a, used: countedBefore(a.name) ?? undefined })) });
+      state = settle({ ...state, accounts: all.map((a) => (old.has(a.name) ? { ...a, ...old.get(a.name), can: a.can, label: a.label } : { ...a, used: countedBefore(a.name) ?? undefined })) });
       const has = missing();
       state = settle({ ...state, missing: has });
-      const put = safe((a) => { if (left) return; state = settle({ ...state, accounts: state.accounts.map((x) => (x.name === a.name ? { ...a, counted: x.counted, used: a.used ?? x.used } : x)) }); signed(a); });
+      const put = safe((a) => { if (left) return; state = settle({ ...state, accounts: state.accounts.map((x) => (x.name === a.name ? { ...a, label: x.label, counted: x.counted, used: a.used ?? x.used } : x)) }); signed(a); });
       askHeld().then(safe((held) => { if (!left) { state = settle({ ...state, held }); } }), () => {});
       readUsage();
       Promise.all(all.map((a) => askAccount(a, Date.now(), put).then(put, () => put({ ...a, state: 'unknown' })))).then(() => { asking = false; });
@@ -696,6 +697,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     };
     const formOn = (of, at) => {
       if (of.kind === 'account') { const all = kinds(); const now0 = accounts(); return newAccountForm(all, Object.fromEntries(all.map((x) => [x.value, readyName(x.value, brandName(x.value), now0)]))); }
+      if (of.kind === 'label') { const a = (state.accounts ?? accounts()).find((x) => x.name === of.account); return a && labelForm(a, called(a).filter(Boolean).join(' ')); }
       const picks = () => (state.accounts ?? accounts()).filter((a) => a.state !== 'gone').map((a) => ({ value: a.name, label: called(a).filter(Boolean).join(' ') }));
       if (of.kind === 'set') return setForm(of.key, { of: state.set.account, accounts: picks(), now: state.set[of.key], models: AGENTS.find((x) => x.id === state.accounts?.find((a) => a.name === state.set.account)?.agent)?.chat?.models });
       if (of.kind === 'preset') return presetForm({ accounts: picks(), preset: state.presets.find((p) => p.name === of.preset) });
@@ -850,6 +852,14 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
         }
         if (args && form.kind === 'account') {
           try { signIn(newAccount(...args, { later: true }), true); } catch (e) { state = { ...state, form: was }; wrong(clean(e.message)); }
+          return draw();
+        }
+        if (args && form.kind === 'label') {
+          try {
+            callIt(...args);
+            const now0 = new Map(accounts().map((a) => [a.name, a.label]));
+            state = settle({ ...state, accounts: state.accounts?.map((a) => ({ ...a, label: now0.get(a.name) })) });
+          } catch (e) { state = { ...state, form: was }; wrong(clean(e.message)); }
           return draw();
         }
         if (args && ['set', 'preset'].includes(form.kind)) {

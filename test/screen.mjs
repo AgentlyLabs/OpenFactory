@@ -1,4 +1,5 @@
 // The real screen in a made-up terminal, with stand-in agents, for the tests that press keys.
+import './tmp.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

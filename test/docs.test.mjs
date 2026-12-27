@@ -1,4 +1,5 @@
 // The pages in docs/, SPEC.md and schemas/ say what the tool does. These tests hold them to it.
+import './tmp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -74,11 +74,16 @@ export function byPerson(run, { answer, next }) {
   return note(run, { step: to.at?.id ?? 'end', next, ...(answer === undefined ? {} : { said: answer }) });
 }
 
+/** The steps before the first one a worker can do. Whoever gave the task did them, and what they ask of a person may still be open. */
+export function before(flow) {
+  const n = flow.steps.findIndex((s) => s.by.some((r) => flow.roles[r]?.edits || flow.roles[r]?.reviews));
+  return flow.steps.slice(0, n).map((s) => `"${s.title}"${s.asks.length ? `, where a person decides: ${s.asks.join('; ')}` : ''}`);
+}
 const words = (run, at, role) => `You are the ${role}. Read the project's instructions, then ${run.flow.roles[role].file}, which is your role, and ${run.flow.file}, which is how this work moves. Do only the step "${at.title}" of it. ${place(run)} Stay in this folder. Never push, never merge, never put anything live, and change no other branch.${reading(run.flow, at, role) ? ' You only read here: change no file and commit nothing.' : ' Commit there if you can; if that is refused, leave the files as they are.'}
 
 The task:
 
-${run.task}${run.steps.filter((s) => s.answer).map((s) => `\n\nThe person was asked: ${s.question}\nand decided: ${s.answer}`).join('')}${run.steps.filter((s) => s.asked && !s.only).map((s) => `\n\nThe person told the ${s.role}: ${s.asked}`).join('')}${told(run)}${at.asks.length ? `\n\nIn this step a person decides: ${at.asks.join('; ')}. Where that applies and nothing above settles it, ask before you act.` : ''}
+${run.task}${run.steps.filter((s) => s.answer).map((s) => `\n\nThe person was asked: ${s.question}\nand decided: ${s.answer}`).join('')}${run.steps.filter((s) => s.asked && !s.only).map((s) => `\n\nThe person told the ${s.role}: ${s.asked}`).join('')}${told(run)}${at.asks.length ? `\n\nIn this step a person decides: ${at.asks.join('; ')}. Where that applies and nothing above settles it, ask before you act.` : ''}${at.id === run.flow.steps[before(run.flow).length].id && before(run.flow).length ? `\n\nWhoever gave you this task did what comes before this step: ${before(run.flow).join('. ')}. Where the task needs such a decision and nothing above says it was made, ask before you act.` : ''}
 
 Your last message is the handover for the next worker, who knows only that: what is done or found, with lines, what you ran and what it printed, and what is open. End it with one last line, exactly one of these:
 ${at.next.map((n) => `Next: ${n.to}${n.when ? `   (${n.when})` : ''}`).join('\n')}

@@ -1,3 +1,4 @@
+import './tmp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -41,6 +42,16 @@ test('a task goes through the steps, back when it has to, and stops where a pers
   assert.match(r.run('--on', r.id(), '--answer', 'yes').stderr, /No question is open/);
   assert.match(r.run('--on', r.id(), '--next', 'end').stdout, /at its end/);
   assert.match(r.run('--on', r.id()).stdout, /at its end/);
+});
+
+test('steps before the first agent are named, with what a person decides there, and only that agent hears of them', () => {
+  const page = PAGE.replace('## Agree\n- By: lead\n', '## Agree\n- By: lead\n- Asks: the boss, when it costs money\n');
+  const r = rig("fs.writeFileSync('heard.txt',told);console.log('Wrote it\\nNext: read')", "console.log((told.includes('costs money')?'heard':'not heard')+'\\nNext: publish')", { 'factory/workflows/page.md': page });
+  const done = r.run('a page', '--workflow', 'page');
+  assert.match(done.stderr, /Taken as done by you: "Agree", where a person decides: the boss, when it costs money/);
+  assert.match(fs.readFileSync(path.join(r.home, 'runs', r.id(), 'work', 'heard.txt'), 'utf8'), /did what comes before this step: "Agree", where a person decides: the boss, when it costs money\. Where the task needs such a decision/);
+  assert.match(fs.readFileSync(path.join(r.home, 'runs', r.id(), '2.md'), 'utf8'), /^not heard/);
+  assert.doesNotMatch(r.run('--on', r.id()).stderr, /Taken as done/);
 });
 
 test('work that never gets through stops after three times', () => {

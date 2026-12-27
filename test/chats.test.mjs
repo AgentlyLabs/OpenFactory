@@ -1,3 +1,4 @@
+import './tmp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -441,6 +442,15 @@ test('what is found is never the account a person has already, and limits are as
   assert.equal(toldBy(a, [turn({ five_hour: { used: 60, resets: at(60) } })], now).limits[0].used, 60, 'said at its end, after the account was asked');
   assert.deepEqual(toldBy(a, [turn({ five_hour: { used: 97, resets: at(-0.5) } })], now).limits, [], 'it has begun again');
   assert.equal(toldBy(a, [turn({ five_hour: { used: 60, resets: at(60) } }, { sign: now - 9 * 60_000 })], now).limits[0].used, 97);
+});
+
+test('an account that is busy keeps its numbers whole at every width', () => {
+  const lim = (used, title) => ({ title, used, resets: null, main: true });
+  const accounts = [{ name: 'claude-code', agent: 'claude-code', title: 'Claude Code', plan: 'Max 20x', who: 'ada@example.com', state: 'in', limits: [lim(91, 'Now, 5 hours'), lim(58, 'This week')], past: [] }];
+  for (let width = 60; width <= 200; width += 1) {
+    const row = frame({ factories: [], view: 'accounts', at: 0, line: 0, now: Date.now(), accounts, missing: [], chats: [], work: { 'claude-code': { busy: 1 } } }, { width, height: 36 }).map(plain).find((l) => /\bmain\b/.test(l));
+    assert.match(row, /91%.*58%/, `${width}`);
+  }
 });
 
 test('the menu and the page of the accounts point at the same one', () => {

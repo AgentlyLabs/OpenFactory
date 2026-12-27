@@ -11,7 +11,7 @@ const brand = (agent) => BRAND[agent] ?? [null, '•', 'dim', [GREY, GREY]];
 /** The sign of an agent, always the same one in the same colour. */
 export const mark = (agent) => ink(brand(agent)[1], brand(agent)[2]);
 /** What an account is called: whose AI it is, and the name the person gave it. The first one of an agent has none. */
-export const called = (a) => { const [b] = brand(a?.agent); const own = b && a.name !== a.agent ? a.name.replace(new RegExp(`^${b}(-|$)`, 'i'), '') : ''; return [b ?? a?.name ?? '', own]; };
+export const called = (a) => { const [b] = brand(a?.agent); const name = a?.label || (a?.name !== a?.agent ? a?.name : ''); const own = b && name ? name.replace(new RegExp(`^${b}([- ]|$)`, 'i'), '') : ''; return [b ?? (a?.label || a?.name) ?? '', own]; };
 export const named = (a, strong) => { const [b, own] = called(a); return `${mark(a?.agent)} ${strong ? bold(b) : b}${own ? ` ${dim(own)}` : ''}`; };
 const cutName = (a) => (size(named(a)) > 20 ? `${mark(a.agent)} ${cut(called(a).filter(Boolean).join(' '), 18)}` : named(a));
 export const brandOf = (agent) => brand(agent)[3];

@@ -1,4 +1,5 @@
 // Big pieces of work: each rule fires on the case it is for, and stays quiet on a goal that follows them all.
+import './tmp.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';

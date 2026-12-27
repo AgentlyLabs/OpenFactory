@@ -24,7 +24,7 @@ import { toPage } from './page.mjs';
 import { toBoard, toDiff, toText } from './report.mjs';
 import { installed, list, load, start, step, workers } from './run.mjs';
 import { limitProblem, toWatch, watch } from './watch.mjs';
-import { byPerson, doerOf, flowOf, follow as goAlong, talk, teamOf as rolesOf, whereTo } from './flow.mjs';
+import { byPerson, doerOf, flowOf, follow as goAlong, talk, teamOf as rolesOf, whereTo, before as earlier } from './flow.mjs';
 import { assign, whoDoes, chosenFor } from './roles.mjs';
 import { greets, withPresets } from './who.mjs';
 import { goals, toGoals } from './goals.mjs';
@@ -274,6 +274,7 @@ async function runTask(argv) {
       }
       task ??= start('.', argv[0], { flow, does });
       if (task.left) console.error('Your changes that are not committed are not part of this task.');
+      if (!before && earlier(task.flow).length) console.error(lines(`Taken as done by you: ${earlier(task.flow).join('. ')}`));
       console.error(lines(`Task: ${task.id}, following ${task.flow.file}\nFolder: ${task.work}`));
       const r = await goAlong(task.id, { pick: workerFor, tell: ({ worker: w, role: by, at, done }) => console.error(lines(done ? `  ${done.ok ? 'done' : done.why}, ${done.seconds} s${done.next ? `, next: ${done.next}` : ''}` : `${at.title}: ${w.name} as ${by}`)) });
       const ask = r.run.steps.at(-1)?.ask;

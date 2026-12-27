@@ -9,7 +9,8 @@ import { cleanEnv, factories } from './factories.mjs';
 import { clean } from './keys.mjs';
 import { projectOf } from './live.mjs';
 import { within } from './read.mjs';
-import { added, apart, discard, find, home, keepNew, lives, nameHeld, own, signInOf, tail, whereIs, workers } from './run.mjs';
+import { called } from './talk.mjs';
+import { added, apart, discard, find, home, keep, keepNew, kept, lives, nameHeld, own, signInOf, tail, whereIs, workers } from './run.mjs';
 import { presets } from './who.mjs';
 import os from 'node:os';
 
@@ -157,7 +158,23 @@ export function accounts() {
   const has = (name) => work.some((w) => w.name === name);
   const talk = [...AGENTS.filter((a) => a.chat && !a.run && whereIs(programOf(a), here)).map((a) => ({ name: a.id, agent: a.id, env: {} })), ...added(AGENTS).filter((w) => !w.run)].filter((w) => !has(w.name)).map((w) => ({ ...w, talks: true, command: programOf(agentOf(w.agent)).command }));
   const mine = new Set(added(AGENTS).map((w) => w.name));
-  return [...work, ...talk].map((w) => rowOf(w, mine.has(w.name)));
+  const says = labels();
+  return [...work, ...talk].map((w) => ({ ...rowOf(w, mine.has(w.name)), ...(says[w.name] ? { label: says[w.name] } : {}) }));
+}
+// What the person calls an account, the newest word last. Its name stays what it is, since chats, counts and projects go by that.
+const labels = () => Object.fromEntries(kept('labels').filter((v) => typeof v.account === 'string').map((v) => [v.account, typeof v.label === 'string' ? clean(v.label).slice(0, LABEL) : '']));
+const LABEL = 30;
+/** Gives an account another name on the screen, or with an empty one the name it had. */
+export function callIt(name, words, all = accounts()) {
+  const a = all.find((x) => x.name === name);
+  if (!a) throw new Error('That account is not here any more');
+  const typed = clean(words).replace(/\s+/g, ' ').trim();
+  const [whose, own] = called({ ...a, label: typed });
+  const label = typed && (own.trim() || (whose === typed ? typed : '')); // "Claude work" is work: whose AI it is stands there already
+  if (label.length > LABEL) throw new Error(`A name has at most ${LABEL} letters`);
+  const as = (x) => called(x).join(' ').toLowerCase();
+  if (all.some((x) => x.name !== name && as(x) === as({ ...a, label }))) throw new Error('Another account is called that already');
+  keep('labels', { account: name, label });
 }
 const rowOf = (w, isMine) => ({ name: w.name, agent: w.agent ?? null, title: agentOf(w.agent)?.name ?? w.command, command: w.command, env: w.env, state: 'asking', plan: null, limits: [], can: !!agentOf(w.agent)?.account, chats: !!agentOf(w.agent)?.chat, talks: !!w.talks, added: isMine, held: isMine && !!agentOf(w.agent)?.account?.home && w.env?.[agentOf(w.agent).account.home] !== path.join(place(), w.name, 'home'), ...before(w.name) });
 // What it said the last time stands until it answers, with its age. A limit that began again since is left out.
@@ -279,9 +296,10 @@ export function workOf(tasks, now = Date.now(), presets = []) {
 }
 
 /** Why an account can't have this name, or null when it can. */
+const slug = (words) => words.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const refused = (id, all = accounts()) => {
   const held = nameHeld(id);
-  return AGENTS.some((a) => a.id === id) ? `${id} is the name of an agent itself` : held.open ? `A sign-in for ${id} is going on already` : held.kept || all.some((a) => a.name === id) ? `There is an account called ${id} already` : presets().some((p) => p.name === id) ? `A preset is called ${id} already` : null;
+  return AGENTS.some((a) => a.id === id) ? `${id} is the name of an agent itself` : held.open ? `A sign-in for ${id} is going on already` : held.kept || all.some((a) => a.name === id || (a.label && [id, id.replace(/^[a-z]+-/, '')].includes(slug(a.label)))) ? `There is an account called ${id} already` : presets().some((p) => p.name === id) ? `A preset is called ${id} already` : null;
 };
 /** A name for one more sign-in of an agent, so nobody has to think of one. */
 export function readyName(agent, brand, all = accounts()) {

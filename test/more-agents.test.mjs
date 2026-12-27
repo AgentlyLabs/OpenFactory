@@ -1,5 +1,6 @@
 // Grok Build, OpenCode and Antigravity CLI: what they report becomes the same steps, and what they say of a plan the same limits. Stand-ins speak for the
 // programs, in the words of their own documentation.
+import './tmp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
