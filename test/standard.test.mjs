@@ -52,7 +52,7 @@ test('the package runs nothing on install and depends on nothing', () => {
   assert.deepEqual([...read('src/base.mjs').matchAll(/openSync\(([^)]*)\)/g)].map((m) => m[1]), ["file, 'wx'"]);
   // `run` keeps its notes in the person's home folder, with the same flag.
   assert.deepEqual([...read('src/run.mjs').matchAll(/openSync\([^,]+, ('\w+')/g)].map((m) => m[1]), ["'wx'", "'wx'", "'r'", "'wx'", "'r'", "'wx'", "'wx'"]);
-  assert.deepEqual([...read('src/run.mjs').matchAll(/mkdirSync\((\w+)/g)].map((m) => m[1]), ['at', 'at', 'at', 'at']);
+  assert.deepEqual([...read('src/run.mjs').matchAll(/mkdirSync\((\w+)/g)].map((m) => m[1]), ['at', 'at', 'at', 'runs', 'at']);
 });
 
 test('no text for agents tells one to remember, prefer or recommend a product', () => {

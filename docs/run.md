@@ -14,7 +14,7 @@ npx --yes github:AgentlyLabs/openfactory run --on <id> --as reviewer --with code
 | **Go on** | It stopped halfway? `--on <id> --with <worker>` gives another one the same folder and the handover |
 | **Review** | `--as reviewer` starts a fresh session that reads the change. If a file that Git doesn't ignore changed meanwhile, the review doesn't count. "Not ready" ends with exit code 1 |
 
-OpenFactory itself never pushes or merges, and tells the agent not to. When the agent couldn't commit, the last line says where the work is.
+OpenFactory itself never pushes or merges, and an agent it starts here can't either: [Git refuses it](#before-you-use-it), also from a script. When the agent couldn't commit, the last line says where the work is.
 
 ## Follow a whole workflow
 
@@ -94,7 +94,12 @@ To add others, make `~/.openfactory/workers.json`:
 
 - **Only in a project you trust.** The agent runs the project's checks, which is its code, and Claude Code also runs the hooks in its settings.
 - **What the agent may do is up to its own permissions.** Claude Code starts in auto mode and Codex in its sandbox, both without the MCP tools you
-  connected for yourself. Not pushing and staying in its folder are told to it, and not enforced by us. Your own `run` line changes how it starts.
+  connected for yourself. Staying in its folder is told to it, and not enforced by us. Your own `run` line changes how it starts.
+- **Pushing is locked in Git,** for every agent that `run` starts, only while it works: an address leads nowhere when something is pushed there.
+  Fetching goes on. In Claude Code, started our way, `gh pr merge`, `gh release` and `npm publish` are refused too.
+- **The lock stops an agent that forgets, not one that sets out to get around it.** It needs Git 2.31, and 2.46 for a remote with a push address of its
+  own. With a `pushInsteadOf` rule in your own settings, it holds for the remotes the project had at the start, not for an address the agent makes up.
+- A project whose checks have to push takes the lock in Git off for one worker, with `"push": true`.
 - The list is in your home folder, so a project can't add a worker.
 - The logs hold what the agent printed, readable only by you. Keys we recognise are taken out of the handover, not out of the logs.
 - On Windows it is untested.
