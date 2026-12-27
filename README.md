@@ -1,30 +1,69 @@
 <p align="center">
-  <img src="assets/screen.webp" width="100%" alt="A small block worker stands at a conveyor belt above the name OpenFactory. Then the screen: connect your AI, say what you want, a chat that works while the next message waits, how much of each plan is used, and a factory with work that waits for a decision.">
+  <a href="https://openfactory.agently.dev/film.mp4"><img src="assets/film.webp" width="100%" alt="A small pink worker types openfactory in a terminal. Then five terminals stand side by side: Codex, Grok, Claude Code, OpenCode and Antigravity. They fold into one, and that one shows every chat."></a>
 </p>
 
 <h1 align="center">OpenFactory</h1>
 
 <h3 align="center">Made by <a href="https://agently.dev/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=openfactory">Agently</a></h3>
 
-<p align="center"><b>The open standard for AI factories.</b><br>Connect the AI plans you already pay for, say what you want, and run it all from one screen.</p>
+<h2 align="center">All your AI plans in one terminal</h2>
 
-<p align="center"><b><a href="https://openfactory.agently.dev">Website, with a live demo</a></b> · <a href="#start-here">Start here</a> · <a href="#one-screen-for-all-of-it">The screen</a></p>
+<p align="center">Connect Claude Code, Codex, Grok and more, with as many accounts as your plans allow.<br>Choose who does what, see every limit, and turn your agents into a factory.</p>
+
+<p align="center"><b><a href="https://openfactory.agently.dev/film.mp4">Watch the film</a></b> · <b><a href="https://openfactory.agently.dev">Try the live demo</a></b> · <a href="#connect-your-ai">Connect your AI</a> · <a href="#start-here">Set up a factory</a></p>
 
 <p align="center">
   <a href="https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml"><img src="https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
-  <a href="https://github.com/AgentlyLabs/openfactory/tags"><img src="https://img.shields.io/github/v/tag/AgentlyLabs/openfactory?label=version" alt="version"></a>
+  <a href="https://www.npmjs.com/package/@agentlylabs/openfactory"><img src="https://img.shields.io/npm/v/@agentlylabs/openfactory?label=version" alt="version"></a>
   <img src="https://img.shields.io/badge/dependencies-0-1A7A42" alt="No dependencies">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6550B5" alt="MIT"></a>
 </p>
 
-**An AI factory is a place where AI agents do the work and people make the decisions.** It needs clear roles, a way for work to move, checks that
-can fail, and limits on what agents decide alone. OpenFactory gives you these building blocks, as plain files you own.
+```bash
+npm install -g @agentlylabs/openfactory   # once
+openfactory                               # from then on, anywhere
+```
 
-**And one screen to run it from.** Your own AI plans do the work: connect them, choose who builds and who reviews, chat with any of them, and see what
-ships in all your factories.
+It finds the AI tools you have and connects them. Already signed in? Then your first message is two key presses away.
 
-**The software factory is the first one, and the one we're doubling down on.** One message sets it up in your project: agents build, check, review and
-ship, with any model and any coding agent.
+> **No terminal? Use [Agently Rooms](#the-same-idea-as-an-app-agently-rooms).** The same idea for your whole team, with nothing to host. **[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)**
+
+## Connect your AI
+
+**You already pay for Claude, ChatGPT or Grok. Now they work side by side.**
+
+<img src="assets/screen-accounts.png" width="100%" alt="The Accounts page with sample data: two Claude accounts, two ChatGPT accounts, Grok and Antigravity. Each card shows how much of the five hours and of the week is used, and when it starts again. A yellow note says that one Claude account is close to its limit.">
+
+- **Several accounts of the same kind.** Work and private, or two plans, each with its own sign-in. Check what your plans allow first.
+- **Every limit at a glance.** What is used in five hours and in the week, when it starts again, and a warning before one runs out.
+- **Your sign-ins stay yours.** Each tool signs in by itself. OpenFactory never reads a password or a key, and needs no account of its own.
+
+| | Several accounts | Chat | What is used | Builds and reviews |
+|---|---|---|---|---|
+| **Claude Code** | ✓ | ✓ | ✓ | ✓ |
+| **Codex** | ✓ | ✓ | ✓ | ✓ |
+| **Grok Build** | ✓ | ✓ | ✓ | With [a few lines of yours](docs/run.md#your-workers) |
+| **Antigravity CLI** | | ✓ | ✓ | With [a few lines of yours](docs/run.md#your-workers) |
+| **Gemini CLI** | ✓ | In its own app | | With [a few lines of yours](docs/run.md#your-workers) |
+| **OpenCode** | | ✓ | | With [a few lines of yours](docs/run.md#your-workers) |
+
+We use the first two ourselves. The others follow their own docs, and we have not signed in with them yet.
+
+## Pick who does what
+
+**One chat, any account, any model.** Change it between two messages.
+
+<img src="assets/screen-model.png" width="100%" alt="A chat with sample data: Claude fixed a colour in a file and shows the change. Below it a list to choose the model for the next message: opus, sonnet, haiku or fable.">
+
+- **A plan runs out? Go on with another.** OpenFactory offers the account with the most room. It gets what was said and done, so you don't explain it again.
+- **Save your favourites.** A preset is an account and a model under one name, like `plan` or `quick`.
+- **Don't wait.** Write the next message while the agent still works.
+
+## See where it goes
+
+<img src="assets/screen-usage.png" width="100%" alt="The Usage page with sample accounts: how much of each plan is used in five hours and in the week and when it starts again, and below that the new tokens of the last seven days for each account">
+
+Tokens by day, account, project and model, and how the work ended. It is counted on your computer and stays there.
 
 > ### Don't want to host it yourself? Use Agently Rooms
 >
@@ -36,7 +75,14 @@ ship, with any model and any coding agent.
 >
 > **[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** · [Download for Mac](https://agently.dev/download?utm_source=github&utm_medium=readme&utm_campaign=openfactory) · [How the two compare](#the-same-idea-as-an-app-agently-rooms)
 
-## Start here
+## Turn your agents into a factory
+
+**OpenFactory is the open standard for AI factories.** A factory is a place where AI agents do the work and people make the decisions. It needs clear
+roles, a way for work to move, checks that can fail, and limits on what agents decide alone. You get these building blocks as plain files you own.
+
+**The software factory is the first one, and the one we're doubling down on:** agents build, check, review and ship, with any model and any coding agent.
+
+### Start here
 
 Open your project in your coding agent and paste this:
 
@@ -52,19 +98,7 @@ You decide the risky things: money, access, deleting, production. A project that
 
 ## One screen for all of it
 
-```bash
-npm install -g @agentlylabs/openfactory   # once
-openfactory                               # from then on, in any project
-```
-
-The screen says when a newer version is out, and `u` installs it. From the terminal: `openfactory update`. A copy from pnpm, yarn or bun is updated with that program. On 1.14.0 or older, run the install line again.
-
-Without installing: `npx @agentlylabs/openfactory`.
-
-**The first start finds the AI tools you have and connects them.** Then you say what you want, and one of your accounts does it. No project and no
-factory needed.
-
-<img src="assets/screen-home.png" width="100%" alt="The first page with sample data: a box that asks what you want to do, with a wish typed into it, the folder and the account that will do it, two presets below, a few examples and the last chats">
+<img src="assets/screen.webp" width="100%" alt="A small block worker stands at a conveyor belt above the name OpenFactory. Then the screen: connect your AI, say what you want, a chat that works while the next message waits, how much of each plan is used, and a factory with work that waits for a decision.">
 
 | | Key | |
 |---|---|---|
@@ -77,21 +111,7 @@ factory needed.
 
 `ctrl k` finds or does anything, `?` shows the keys, and `,` opens the settings.
 
-<img src="assets/screen-usage.png" width="100%" alt="The Usage page with sample accounts: how much of each plan is used in five hours and in the week and when it starts again, and below that the new tokens of the last seven days for each account">
-
-**You choose who does the work.** Each agent signs in by itself, and OpenFactory never reads a password or a key. Check what your plans allow before you
-use several accounts of one kind.
-
-| | Several accounts | Chat | What is used | Builds and reviews |
-|---|---|---|---|---|
-| **Claude Code** | ✓ | ✓ | ✓ | ✓ |
-| **Codex** | ✓ | ✓ | ✓ | ✓ |
-| **Grok Build** | ✓ | ✓ | ✓ | With [a few lines of yours](docs/run.md#your-workers) |
-| **Antigravity CLI** | | ✓ | ✓ | With [a few lines of yours](docs/run.md#your-workers) |
-| **Gemini CLI** | ✓ | In its own app | | With [a few lines of yours](docs/run.md#your-workers) |
-| **OpenCode** | | ✓ | | With [a few lines of yours](docs/run.md#your-workers) |
-
-We use the first two ourselves. The others follow their own docs, and we have not signed in with them yet.
+The screen says when a newer version is out, and `u` installs it. From the terminal: `openfactory update`. A copy from pnpm, yarn or bun is updated with that program. On 1.14.0 or older, run the install line again. Without installing: `npx @agentlylabs/openfactory`.
 
 <img src="assets/screen-task.png" width="100%" alt="A sample task: built by Claude, tried, sent back by the review of Codex, built again, reviewed again, and now waiting for the person at the merge">
 
