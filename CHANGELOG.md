@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Backspace deletes again.** In 1.17.0 it typed a space, everywhere you write on the screen.
+
 ## 1.17.0
 
 - **New: start by saying what you want.** `openfactory` opens on a box. Write, press `Enter`, and one of your accounts does it in the folder you are in. The account and

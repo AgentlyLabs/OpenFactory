@@ -589,3 +589,12 @@ test('a long text is broken into rows once for each width', () => {
   const t = byRow({ text: long, caret: 250_000 }, 1, 90);
   assert.equal(byRow(t, -1, 90).caret, 250_000);
 });
+
+test('Backspace takes the last letter away, on the first page and in a chat', posix, () => open({ claude: 'in' }, { fresh: false }, async (s) => {
+  await s.until(/✻ Claude/);
+  await s.type('hello'); await s.key('\x7f'); await s.key('\x7f'); await s.type('p me');
+  await s.until(/❯ help me/);
+  await s.key(ENTER); await s.until(/Done\./);
+  await s.type('more'); await s.key('\x7f'); await s.type('ning');
+  await s.until(/❯ morning/);
+}));

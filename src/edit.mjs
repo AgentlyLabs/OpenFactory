@@ -9,7 +9,7 @@ const printed = (char) => !!char && !/[\x00-\x1f\x7f-\x9f]/.test(char);
 export function edit({ text = '', caret = text.length }, char, k, most = Infinity) {
   const at = Math.max(0, Math.min(caret, text.length));
   const [front, back] = [text.slice(0, at), text.slice(at)];
-  if (printed(char) && !/^(ctrl|meta)-/.test(k ?? '')) return put({ text, caret: at }, char, most); // first, for a pasted text is thousands of these
+  if (printed(char) && k !== 'backspace' && !/^(ctrl|meta)-/.test(k ?? '')) return put({ text, caret: at }, char, most); // first, for a pasted text is thousands of these
   const before = [...segments.segment(front.slice(-64))].at(-1)?.segment.length ?? 0; // one sign can be several long
   const after = [...segments.segment(back.slice(0, 64))][0]?.segment.length ?? 0;
   const word = /\S+\s*$/.exec(front)?.[0].length ?? at;
