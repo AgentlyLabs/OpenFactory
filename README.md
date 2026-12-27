@@ -6,9 +6,9 @@
 
 <h3 align="center">Made by <a href="https://agently.dev/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=openfactory">Agently</a></h3>
 
-<h2 align="center">Manage all your AI subs. Build your AI factory.</h2>
+<h2 align="center">The open standard for AI factories</h2>
 
-<p align="center">Connect Claude Code, Codex, Grok and more in one terminal. One AI builds, another reviews, and you make the decisions.<br><b>The open standard for AI factories.</b></p>
+<p align="center"><b>Running on the AI plans you already pay for.</b><br>Connect Claude Code, Codex, Grok and more in one terminal. One AI builds, another reviews, and you make the decisions.</p>
 
 <p align="center"><b><a href="https://openfactory.agently.dev/film.mp4">Watch the film</a></b> · <b><a href="https://openfactory.agently.dev">Try the live demo</a></b> · <a href="#connect-your-ai">Connect your AI</a> · <a href="#start-here">Set up a factory</a></p>
 
