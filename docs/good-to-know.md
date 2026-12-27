@@ -106,7 +106,7 @@ the next one, `ctrl o` lists the models, and `/folder` and a path choose another
 | Key | What it does |
 |---|---|
 | `←` `→` | **Move.** Left goes out to the menu, right goes in. `↑` `↓` choose |
-| `a` | **Accounts.** Every sign-in: the plan, how much is used, when it starts again. `n` adds one more, Enter opens one to sign in again or take it away |
+| `a` | **Accounts.** Every sign-in in one list: the plan, how much is used, when it starts again. Ones that are on this computer already are offered below, and Enter adds them. `n` adds one more, Enter opens one to sign in again or take it away |
 | `s` | **Usage.** How much of every plan is used, and where the tokens went: by day, account, model and project. `d` switches between 7 and 30 days |
 | `c` | **Chats.** All of them, the newest first |
 | `w`, or `ctrl t` in a box or a chat | **Who is doing what.** Every agent in your chats and factories: who needs you, who has gone quiet, who works and who finished in the last day, each with what it did last. Enter opens it, `g` hands a chat over, `x` twice stops a chat or a task. [What works where](#when-an-agent-goes-quiet) |
@@ -153,7 +153,8 @@ In a project without a factory, the Setup page starts with "Set up a factory her
 - An account you add starts without the keys in your shell, because a key would win over its sign-in.
 - You choose who does the work. An account with 95% used is not suggested first, and nothing moves to another one by itself. From there on a chat asks before each message, and `1` or `2` moves it to one with more room.
 - Check what your plans allow before you use several accounts of one kind.
-- To take one away, open it and choose that. Its own agent signs it out first, and the folder stays. The sign-ins you had before OpenFactory can't be taken away here.
+- Sign-ins of Claude Code and Codex are found in folders beside the usual one, like `~/.claude-work` or `~/.claude-accounts/work`. OpenFactory looks only for the names of their files, and asks the agent whether somebody is signed in. How long a sign-in holds is up to each company.
+- To take one away, open it and choose that. Its own agent signs it out first, and the folder stays. One that was found stays signed in: other tools may use it. The sign-ins you had before OpenFactory can't be taken away here.
 
 ## When an agent goes quiet
 

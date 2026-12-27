@@ -39,9 +39,9 @@ It finds the AI tools you have and connects them. Already signed in? Then your f
 
 **You already pay for Claude, ChatGPT or Grok. Now they work side by side.**
 
-<img src="assets/screen-accounts.png" width="100%" alt="The Accounts page with sample data: two Claude accounts, two ChatGPT accounts, Grok and Antigravity. Each card shows how much of the five hours and of the week is used, and when it starts again. A yellow note says that one Claude account is close to its limit.">
+<img src="assets/screen-accounts.png" width="100%" alt="The Accounts page with sample data: three Claude accounts, ChatGPT and Grok in one list, each with its plan and how much of the five hours and of the week is used. Below it, more about the chosen account.">
 
-- **Several accounts of the same kind.** Work and private, or two plans, each with its own sign-in. Check what your plans allow first.
+- **Several accounts of the same kind.** Work and private, or two plans, each with its own sign-in. Ones you have on this computer already are found, and one Enter adds them. Check what your plans allow first.
 - **Every limit at a glance.** What is used in five hours and in the week, when it starts again, and a warning before one runs out.
 - **Your sign-ins stay yours.** Each tool signs in by itself. OpenFactory never reads a password or a key, and needs no account of its own.
 
@@ -276,12 +276,12 @@ almost four times as long and wasn't right more often. Codex skipped the review.
 **OpenFactory is the open standard for AI factories. Its tool sets up the first one, a software factory, and tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.19.0 setup`. It adds the building blocks that are
+1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.20.0 setup`. It adds the building blocks that are
    missing, as new files: how agents work here, what they must ask first, a page for each
    workflow, and a CI job that runs the tests. It never changes, replaces or
    deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
-2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.19.0/steps/setup.md).
+2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.20.0/steps/setup.md).
 3. **Make it fit, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
    nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Asked only to look?
    Leave out the word `setup`, and nothing is written. Asked for a plan first? Add `--plan`, show it and wait.
@@ -290,7 +290,7 @@ If a person gave you this link to set up their project, this is all it takes:
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, and the command finds out which one it is. Without Node 18 or newer, read
-[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.19.0/STANDARD.md) and the steps, and test each row by reading.
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.20.0/STANDARD.md) and the steps, and test each row by reading.
 <!-- /agent-block -->
 
 </details>

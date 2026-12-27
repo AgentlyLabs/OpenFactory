@@ -33,7 +33,7 @@ How Codex does what [the standard](../STANDARD.md) asks. Checked against https:/
   "run": { "builder": ["exec", "--ignore-user-config", "--sandbox", "workspace-write", "{task}"], "reviewer": ["exec", "--ignore-user-config", "--sandbox", "read-only", "{task}"],
     "events": ["--json"],
     "resume": { "builder": ["exec", "--ignore-user-config", "--sandbox", "workspace-write", "resume", "{session}", "{task}"], "reviewer": ["exec", "--ignore-user-config", "--sandbox", "read-only", "resume", "{session}", "{task}"] } },
-  "account": { "home": "CODEX_HOME", "usual": ".codex", "signIn": ["login"], "signOut": ["logout"], "keys": ["CODEX_API_KEY", "CODEX_ACCESS_TOKEN"], "state": ["login", "status"], "log": "sessions", "server": ["app-server"] },
+  "account": { "home": "CODEX_HOME", "usual": ".codex", "signs": "auth.json", "signIn": ["login"], "signOut": ["logout"], "keys": ["CODEX_API_KEY", "CODEX_ACCESS_TOKEN"], "state": ["login", "status"], "log": "sessions", "server": ["app-server"] },
   "chat": { "model": "--model", "models": [], "list": ["debug", "models"], "words": true,
     "ask": { "first": ["exec", "--sandbox", "workspace-write", "--skip-git-repo-check"], "next": ["exec", "--sandbox", "workspace-write", "resume", "{session}", "--skip-git-repo-check"], "last": ["--json", "-"] } },
   "places": ["/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"],

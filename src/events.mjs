@@ -38,6 +38,8 @@ function wanted({ tool_name: tool, tool_input: i = {} }) {
 const PARSE = {
   'claude-code'(d, a, folder) {
     if (d.session_id) a.session = d.session_id;
+    const model = d.type === 'system' ? d.model : d.type === 'assistant' && !d.parent_tool_use_id ? d.message?.model : null; // a helper it starts can have another one
+    if (typeof model === 'string' && !model.startsWith('<')) a.ran = model;
     if (d.type === 'stream_event' && d.event?.delta?.type === 'text_delta') a.live += d.event.delta.text;
     if (d.type === 'assistant') for (const c of d.message?.content ?? []) {
       if (c.type === 'text') { a.items.push({ kind: 'text', text: tidy(c.text) }); a.live = ''; }
@@ -95,5 +97,5 @@ export function answerOf(agent, text, folder = '') {
   for (const l of text.split('\n')) { const d = l && json(l); if (d && typeof d === 'object') try { PARSE[agent]?.(d, a, folder); } catch { /* a line in a form we don't know */ } }
   // Whatever an agent sent, only words go on to the screen.
   const items = a.items.map((i) => ({ ...i, ...Object.fromEntries(['what', 'file'].filter((k) => k in i).map((k) => [k, words(i[k])])) }));
-  return { ...a, items, final: tidy(a.final ?? items.findLast((i) => i.kind === 'text')?.text), session: typeof a.session === 'string' ? a.session : null, live: tidy(a.live) };
+  return { ...a, items, ran: typeof a.ran === 'string' ? clean(a.ran).slice(0, 80) : null, final: tidy(a.final ?? items.findLast((i) => i.kind === 'text')?.text), session: typeof a.session === 'string' ? a.session : null, live: tidy(a.live) };
 }

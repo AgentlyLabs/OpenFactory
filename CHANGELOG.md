@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20.0
+
+- **Accounts you are signed in to already are found.** Folders like `~/.claude-work` or `~/.claude-accounts/work` that hold a sign-in of Claude Code or Codex are offered, and one Enter adds them.
+  Nobody signs in again. The agent itself is asked whether the sign-in still holds, and no key is read.
+- **A new page for your accounts.** All of them in one list by AI: who it is, the plan, how full the five hours and the week are. Under it stands more about the chosen one, also until when its
+  sign-in holds, where the agent says so.
+- **The line under a chat says more:** the exact model that answers, also when you chose none, each limit of the plan, and that the left arrow opens the menu. Claude's limits are there with its first answer.
+
 ## 1.19.0
 
 - **A chat has the whole window.** The menu on the left stays folded until you want it: `ctrl b` or `/menu`. Under the field one line says who answers, on which model and how much of
