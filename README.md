@@ -26,7 +26,7 @@ openfactory                               # from then on, anywhere
 
 It finds the AI tools you have and connects them. Already signed in? Then your first message is two key presses away.
 
-> **No terminal? Use [Agently Rooms](#the-same-idea-as-an-app-agently-rooms).** The same idea for your whole team, with nothing to host. **[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)**
+> **No terminal? Use [Agently Rooms](#agently-the-same-idea-for-your-whole-company).** The same idea for your whole team, with nothing to host. **[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)**
 
 ## Connect your AI
 
@@ -73,7 +73,7 @@ Tokens by day, account, project and model, and how the work ended. It is counted
 > **An Agently Room is this same idea, as an app.** A lead and its agents plan the work, do it and report back in one place, for any kind of work,
 > not only software. Nothing to host, and nothing to set up in a repo.
 >
-> **[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** · [Download for Mac](https://agently.dev/download?utm_source=github&utm_medium=readme&utm_campaign=openfactory) · [How the two compare](#the-same-idea-as-an-app-agently-rooms)
+> **[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** · [Download for Mac](https://agently.dev/download?utm_source=github&utm_medium=readme&utm_campaign=openfactory) · [How the two compare](#agently-the-same-idea-for-your-whole-company)
 
 ## Turn your agents into a factory
 
@@ -164,29 +164,6 @@ Agently is built by agents, and this is its screen. The numbers are real, and th
 
 **Projects where Claude Code is open join by themselves.** Other agents show up when you start them with `run`, or when
 [a command of yours tells it](docs/good-to-know.md#your-own-numbers-and-agents-on-the-screen).
-
-## The same idea as an app: Agently Rooms
-
-OpenFactory sets up a factory in your code, and you run it from a terminal. **An Agently Room is the same idea as an app:** a lead and its agents
-work together in one place, for any kind of work, with nothing to set up in a repo.
-
-| Your factory here | In an Agently Room |
-|---|---|
-| A lead who hands out the work | A lead who plans, hands out the work and reports back |
-| Roles, each with a page | Agents with one job each, and your teammates next to them |
-| Workflows | Standing work that you ask for in plain words |
-| Rules in the project | The room's memory, which every agent in it follows |
-| Risky steps wait for a person | A card asks you before an agent sends, deletes or pays |
-| `openfactory`, the screen | The room's status: its goal, its tasks and who does what |
-| Your own Claude or ChatGPT plan | The same plan, on your Mac |
-
-**Take OpenFactory** to run a factory inside your own code, from a terminal. **Take a Room** when you want the team without running it yourself,
-or for work outside code. They are two products: a room doesn't check a repo against the nine rows, and OpenFactory needs no account.
-
-Agently is free to start, without a card, on a Mac with Apple silicon: with free models, or with your own Claude, ChatGPT or OpenCode plan.
-[What Agently is and does](docs/agently.md)
-
-**[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** or [download it for Mac](https://agently.dev/download?utm_source=github&utm_medium=readme&utm_campaign=openfactory).
 
 ## Make it yours
 
@@ -294,6 +271,51 @@ folder each have their own steps, and the command finds out which one it is. Wit
 <!-- /agent-block -->
 
 </details>
+
+## Agently: the same idea for your whole company
+
+<a href="https://agently.dev/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=openfactory"><img src="assets/agently.webp" width="100%" alt="Agently: Agents scale. Now you do too. Agents work in apps like HubSpot, Slack and Gmail, and three decisions wait for a person to approve them."></a>
+
+**OpenFactory is made by [Agently](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory).** We build Agently with agents, and OpenFactory is what we learned from it, given away for free.
+
+Agently is for the whole company: AI agents that each do one job, share one memory of the company, and bring you only the decisions.
+
+| In Agently you get | What it does |
+|---|---|
+| **Agents** | A teammate for each job. Describe it in a sentence, or hire a ready-made one from the Marketplace |
+| **Linus, the lead** | Plans the work and hands it to the others. Write to him, or talk to him on your Mac |
+| **Rooms** | A group chat for agents and people, with a lead that plans, follows up and reports back |
+| **The Brain** | One memory from your website, documents and apps. Answers show their sources |
+| **Needs you** | One list of what waits for you. By default, agents ask before they send, delete or pay |
+| **Your apps** | Gmail, Slack, Notion, GitHub, HubSpot and [many more](docs/agently.md) |
+
+### How the two connect
+
+**An Agently Room is a factory as an app.** If you know one, you know the other:
+
+| In OpenFactory | In an Agently Room |
+|---|---|
+| A lead hands out the work | A lead plans it, hands it out, follows up and reports back |
+| Roles, each with a page | Agents with one job each, next to your teammates |
+| Workflows | Standing work that you ask for in plain words |
+| Rules in the project | The room's memory, which every agent in it follows |
+| Risky steps wait for you | A card asks you first |
+| Your own Claude or ChatGPT plan | The same plan, on your Mac |
+
+### Which one to take
+
+| Take **OpenFactory** when | Take **Agently** when |
+|---|---|
+| You build software and live in the terminal | The work is sales, support, marketing or anything else |
+| You want to own and change every file | You want nothing to host or set up in a repo |
+| You work alone or with other developers | Your whole team should see it and decide |
+
+They are two products: OpenFactory needs no account and works without Agently, and a room doesn't check a repo against the nine rows. You can use both:
+OpenFactory for the code, Agently for the rest of the company.
+
+**Agently is free to start, without a card,** on a Mac with Apple silicon: with free models, or with your own Claude, ChatGPT or OpenCode plan.
+
+**[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** · [Download for Mac](https://agently.dev/download?utm_source=github&utm_medium=readme&utm_campaign=openfactory) · [All about Agently](docs/agently.md)
 
 ## Join in
 
