@@ -6,7 +6,7 @@
 
 <h3 align="center">Made by <a href="https://agently.dev/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=openfactory">Agently</a></h3>
 
-<h2 align="center">Turn your AI plans into a factory.</h2>
+<h2 align="center">Manage all your AI subs. Build your AI factory.</h2>
 
 <p align="center">Connect Claude Code, Codex, Grok and more in one terminal. One AI builds, another reviews, and you make the decisions.<br><b>The open standard for AI factories.</b></p>
 
