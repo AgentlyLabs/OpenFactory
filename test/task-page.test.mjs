@@ -239,7 +239,7 @@ const role = (more) => `---\nname: R\ndoes: works\n${more}---\n`;
 const PAGE = '---\nname: Page\ndoes: a\nstarts: b\ndone: c\n---\n## Write\n- By: writer\n## Read\n- By: editor\n- Next: write, when it is wrong\n- Next: publish, when it is fine\n## Publish\n- By: lead\n';
 const FILES = { 'factory/factory.json': '{"openfactory":1,"name":"news"}', 'factory/roles/lead.md': role(''), 'factory/roles/writer.md': role('edits: yes\n'), 'factory/roles/editor.md': role('reviews: yes\n'), 'factory/workflows/page.md': PAGE };
 const FAKE = `const fs=require('fs');const a=process.argv.slice(2);const told=a[a.indexOf('-p')+1];const old=a.includes('--resume')?a[a.indexOf('--resume')+1]:null;
-const say=(o)=>console.log(JSON.stringify({session_id:old??'s-'+(a.includes('--disallowedTools')?'read':'write'),...o}));
+const say=(o)=>console.log(JSON.stringify({session_id:old??'s-'+(a.some((x)=>x.startsWith('Edit,Write'))?'read':'write'),...o}));
 const end=(t,more)=>{say({type:'result',result:t,...more})};const did=(id,name,input)=>{say({type:'assistant',message:{content:[{type:'tool_use',id,name,input}]}});say({type:'user',message:{content:[{type:'tool_result',tool_use_id:id}]}})};
 if(!a.includes('stream-json')){console.log('no events');process.exit(0)}
 if(told.includes('BREAK')){end('No room left',{is_error:true});process.exit(1)}
@@ -248,7 +248,7 @@ else if(old&&told.includes('OTHER')){console.log(JSON.stringify({type:'result',s
 else if(old&&told.includes('Why?'))end('Because it is short.\\nOnly an answer');
 else if(old&&told.includes('LIE')){fs.appendFileSync('b.txt','lie');end('Nothing.\\nOnly an answer')}
 else if(old){fs.appendFileSync('a.txt','more\\n');end('Longer now.\\nNext: read')}
-else if(a.includes('--disallowedTools')){end('Fine.'+(told.includes('make it longer')?' As asked.':'')+'\\nNext: publish')}
+else if(a.some((x)=>x.startsWith('Edit,Write'))){end('Fine.'+(told.includes('make it longer')?' As asked.':'')+'\\nNext: publish')}
 else{did('1','Write',{file_path:process.cwd()+'/a.txt',content:'two'});fs.writeFileSync('a.txt','two\\n');end('Wrote it.\\nNext: read')}`;
 function rig() {
   const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'of-page-')));

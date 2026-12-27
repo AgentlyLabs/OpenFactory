@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.21.0
+
+- **An agent you give a task can't push.** Until now it was only told not to. Now Git refuses it for as long as the agent works, also from a script. Fetching goes on. [Where its limits are](docs/run.md#before-you-use-it).
+  In Claude Code, `gh pr merge`, `gh release` and `npm publish` are refused too. A project whose checks have to push takes the lock in Git off for one worker with `"push": true`.
+- **Commits keep your name.** An agent is told to commit with the name and address Git has in your project, and never to set another one.
+- **The same task can start twice in one second.** The second one failed before. Each has a name of its own now.
+
 ## 1.20.0
 
 - **Accounts you are signed in to already are found.** Folders like `~/.claude-work` or `~/.claude-accounts/work` that hold a sign-in of Claude Code or Codex are offered, and one Enter adds them.

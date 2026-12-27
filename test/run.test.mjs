@@ -34,6 +34,28 @@ test('a task is built apart from the project, and the next worker gets the hando
   assert.match(r.run().stdout, /Workers: one, two\nTasks:\n {2}\d+-make-it-two\n {4}builder one: done · reviewer two: ready/);
 });
 
+test('the same words twice in one second are two tasks', () => {
+  const r = rig({ one: BUILD });
+  const js = `import(${JSON.stringify(pathToFileURL(path.join(path.dirname(CLI), 'run.mjs')).href)}).then((m) => { const now = new Date(); for (let i = 0; i < 3; i++) console.log(m.start(process.cwd(), 'make it two', { now }).branch); })`;
+  const p = spawnSync(process.execPath, ['--input-type=module', '-e', js], { cwd: r.dir, encoding: 'utf8', env: { ...process.env, OPENFACTORY_HOME: r.home } });
+  assert.match(p.stdout, /^(openfactory-\d+-make-it-two)\n\1-2\n\1-3\n$/, p.stderr);
+});
+
+test('an agent cannot push, by name, by address or from a script, and still fetches', () => {
+  const js = `const {spawnSync:s}=require('child_process');const fs=require('fs');fs.writeFileSync('p.sh','git push origin HEAD:main');const o=process.env.ORIGIN;for(const a of [['push','origin','HEAD:main'],['push','own','HEAD:main'],['push',o,'HEAD:main'],['fetch','origin']]){const r=s('git',a,{encoding:'utf8'});console.log(a[0]+' '+(r.status===0?'went through':'refused'))}console.log('script '+(s('sh',['p.sh']).status===0?'went through':'refused'))`;
+  const go = (more, set = () => []) => {
+    const origin = fs.mkdtempSync(path.join(os.tmpdir(), 'of-origin-'));
+    spawnSync('git', ['init', '-q', '--bare', origin]);
+    const r = rig({ one: { js, more: { env: { ORIGIN: origin }, ...more } } });
+    for (const a of [['remote', 'add', 'origin', origin], ['remote', 'add', 'own', origin], ['push', '-q', 'origin', 'HEAD:main'], ...set(origin)]) spawnSync('git', ['-C', r.dir, ...a]);
+    return r.run('push it', '--with', 'one').stdout;
+  };
+  assert.match(go({}), /push refused\npush refused\npush refused\nfetch went through\nscript refused/);
+  // With a rule of the person's own, and a remote that has an address only for pushing.
+  assert.match(go({}, (origin) => [['config', `url.${origin}.pushInsteadOf`, origin.slice(0, -2)], ['config', 'remote.own.pushurl', origin]]), /push refused\npush refused\npush refused\nfetch went through\nscript refused/);
+  assert.match(go({ push: true }), /push went through\npush went through\npush went through\nfetch went through/);
+});
+
 test('a worker that stops halfway leaves its work, and another goes on from it', () => {
   const r = rig({ one: "require('fs').writeFileSync('new.txt','half');console.log('Open: the rest');console.error('limit reached');process.exit(3)", two: "console.log(require('fs').readFileSync('new.txt','utf8')+' then whole: '+process.argv[1].includes('stopped before it was done'))" });
   const first = r.run('x', '--with', 'one');
