@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.17.1
 
-- **A shorter message to paste:** "Set up OpenFactory in this project", with the link. The longer one works as before.
 - **Backspace deletes again.** In 1.17.0 it typed a space, everywhere you write on the screen.
+- **A shorter message to paste:** "Set up OpenFactory in this project", with the link. The longer one works as before.
 
 ## 1.17.0
 
