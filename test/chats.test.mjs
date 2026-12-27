@@ -5,8 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { answerOf, chatOf, chats, newChatIn, removeChat, send } from '../src/chats.mjs';
 import { plain, size } from '../src/draw.mjs';
-import { fill, newChat } from '../src/form.mjs';
+import { fill, newChat, withModels } from '../src/form.mjs';
 import { press } from '../src/open.mjs';
+import { prose } from '../src/prose.mjs';
+import { folded } from '../src/talk.mjs';
 import { frame } from '../src/screen.mjs';
 import { discard } from '../src/run.mjs';
 
@@ -96,8 +98,11 @@ test('chats, accounts and factories stand beside every page, and a chat fits eve
     assert.ok(out.every((l) => size(l) <= width), `${view} at ${width}`);
   }
   const out = frame({ ...state, draft: '' }, { width: 132, height: 38 }).map(plain).join('\n');
-  for (const part of [/CHATS/, /FACTORIES/, /ACCOUNTS/, /by Agently/, /the last words/, /almost/, /91% used/, /ctrl x stop it/]) assert.match(out, part);
-  assert.doesNotMatch(frame({ ...state, draft: '', up: 40 }, { width: 132, height: 38 }).map(plain).join('\n'), /the last words/);
+  for (const part of [/by Agently/, /the last words/, /almost/, /91% used/, /ctrl x stop/]) assert.match(out, part);
+  assert.doesNotMatch(out, /CHATS|FACTORIES|ACCOUNTS/); // a chat has the whole window until a person opens the menu
+  const beside = frame({ ...state, draft: '', menu: true }, { width: 132, height: 38 }).map(plain).join('\n');
+  for (const part of [/CHATS/, /FACTORIES/, /ACCOUNTS/, /the last words/]) assert.match(beside, part);
+  assert.doesNotMatch(frame({ ...state, draft: '', up: 40 }, { width: 132, height: 20 }).map(plain).join('\n'), /the last words/);
 });
 
 test('left leads out to the sidebar and right leads in, and the page follows', () => {
@@ -168,11 +173,17 @@ test('a chat changes its model at any message, keeps it, and goes back to the ac
 
 test('the models of an agent are read from what it prints, and a typed name counts too', async () => {
   const { modelsIn } = await import('../src/accounts.mjs');
-  const { found, picker } = await import('../src/talk.mjs');
+  const { found, meant, picker } = await import('../src/talk.mjs');
   assert.deepEqual(modelsIn('You are logged in with grok.com.\n\nDefault model: grok-4.6\n\nAvailable models:\n  * grok-4.6 (default)\n  - grok-4.7\n'), ['grok-4.6', 'grok-4.7']);
   assert.deepEqual(modelsIn('gemini-4-low       Gemini (Low)\nopencode/big-pickle\n'), ['gemini-4-low', 'opencode/big-pickle']);
   assert.deepEqual(modelsIn('{"models":[{"slug":"gpt-6-luna","visibility":"list"},{"slug":"gpt-reserve","visibility":"hide"}]}'), ['gpt-6-luna']);
   assert.deepEqual([found({ all: ['a-1', 'b-1'], words: '' }), found({ all: ['a-1', 'b-1'], words: 'B' }), found({ all: ['a-1'], words: 'a-1' }), found({ words: 'mine' })], [['', 'a-1', 'b-1'], ['b-1', 'B'], ['a-1'], ['mine']]);
+  // Claude Code answers in one of several lines. The exact name counts, once, also behind a short one.
+  const said = JSON.stringify({ type: 'control_response', response: { subtype: 'success', response: { models: [{ value: 'default', resolvedModel: 'claude-opus-5-6' }, { value: 'opus', resolvedModel: 'claude-opus-5-6' }, { value: 'claude-opus-5-5', resolvedModel: 'claude-opus-5-5' }, { value: 'odd' }] } } });
+  assert.deepEqual(modelsIn(`{"type":"system"}\n${said}\n`), ['claude-opus-5-6', 'claude-opus-5-5']);
+  const all = ['claude-opus-5-6', 'claude-opus-5-5', 'claude-opus-5', 'opus'];
+  assert.deepEqual(found({ all, words: 'Opus 5.5' }).slice(0, 1), ['claude-opus-5-5']);
+  assert.deepEqual(['opus 5.6', 'opus-5.5', 'Opus 5', 'opus', 'claude', 'other-9'].map((w) => meant(all, w)), ['claude-opus-5-6', 'claude-opus-5-5', 'claude-opus-5', 'opus', undefined, undefined]);
   for (const w of [58, 100]) for (const at of [0, 9, 30]) assert.ok(picker({ all: Array.from({ length: 30 }, (_, i) => `model-${i}`), words: '', at }, w).every((l) => size(l) <= w));
 });
 
@@ -271,4 +282,70 @@ test('an answer that broke off at once says why, later too', { skip: process.pla
   assert.equal(chats()[0].turns[0].error, 'No conversation found');
   const s = { factories: [], at: 0, tab: 0, status: {}, accounts: [], chats: [], note: 'It is not installed', form: newChat({ names: ['a'], chats: { a: { words: true } } }) };
   assert.match(frame(s, { width: 100, height: 30 }).map(plain).join('\n'), /It is not installed/);
+});
+
+test('an answer is drawn as text, and what is no mark stays as it was written', () => {
+  const show = (t, w = 60) => prose(t, w).map(plain);
+  assert.deepEqual(show('## Done\n- **one** `x`\n2. two\n> said'), ['Done', '• one x', '2. two', '▎ said']);
+  assert.deepEqual(show('snake_case_name 2 * 3 * 4 a**b `open **half'), ['snake_case_name 2 * 3 * 4 a**b `open **half']);
+  const code = show('```js\nif (a) {\n    **b**\n```\nafter');
+  assert.deepEqual(code.map((l) => l.trimEnd()), [' if (a) {', '     **b**', 'after']);
+  assert.match(show('```\nstill coming')[0], /still coming/); // the end is not written yet
+  for (const w of [10, 24, 60]) for (const t of ['長い '.repeat(30), 'x'.repeat(200), `- ${'word '.repeat(30)}`, `\`\`\`\n${'y'.repeat(90)}\n\`\`\``, `> ${'q '.repeat(60)}`]) assert.ok(prose(t, w).every((l) => size(l) <= w), `${t.slice(0, 8)} at ${w}`);
+  assert.equal(show(`\`\`\`\n${'y'.repeat(90)}\n\`\`\``, 24).join('').replace(/ /g, ''), 'y'.repeat(90)); // code is never cut
+});
+
+test('many steps fold to one line that still counts what failed, and open again', () => {
+  const step = (what, state = 'done') => ({ kind: 'did', what, state });
+  const items = [step('a'), step('b', 'failed'), step('c'), { kind: 'text', text: 'So.' }, step('d'), step('e'), step('f'), step('g', 'running')];
+  const text = folded(items, 80, 0).map(plain).join('\n');
+  assert.match(text, /3 steps, 1 failed · c[^]*So\.[^]*3 steps\n[^]*g/);
+  assert.doesNotMatch(text, /\be\b/);
+  assert.match(folded(items, 80, 0, true).map(plain).join('\n'), /a[^]*b[^]*c[^]*d[^]*e[^]*f[^]*g/);
+});
+
+test('models that arrive while a form is open join it, and what was typed and chosen stays', () => {
+  let f = newChat({ names: ['a', 'b'], chats: { a: { model: '--model', models: ['opus'], words: true }, b: { model: '-m', models: [], words: true } } });
+  for (const c of 'Hi') f = fill(f, c, c);
+  f = fill(fill(f, '', 'tab'), '', 'right'); // opus is chosen
+  const more = withModels(f, { a: ['opus-5-6', 'opus-5-5', 'opus'], b: ['gpt-6'] });
+  assert.equal(more.fields[more.on].id, 'model');
+  assert.deepEqual(fill(more, '', 'return').args, ['a', 'opus', 'Hi']);
+  assert.deepEqual(fill(fill(more, '', 'left'), '', 'return').args, ['a', 'opus-5-5', 'Hi']);
+  const button = withModels({ ...f, on: f.fields.length }, { a: ['opus-5-6'] });
+  assert.equal(button.on, button.fields.length);
+});
+
+test('no answer can keep the screen busy or close it, and no word of it is lost', () => {
+  const began = Date.now();
+  for (const t of ['['.repeat(50000), `\`\`\`${' '.repeat(50000)}!`, `# a${' '.repeat(50000)}x`, '**a'.repeat(20000), '- '.repeat(30000), `|${' |'.repeat(30000)}x`, '*a '.repeat(1300), '[a](http://x'.repeat(330)]) prose(t, 80);
+  assert.ok(Date.now() - began < 3000, `${Date.now() - began} ms`);
+  const long = 'a\n'.repeat(150000);
+  assert.ok(folded([{ kind: 'text', text: long }], 80, 0).length > 150000);
+  const show = (t, w = 60) => prose(t, w).map(plain);
+  for (const t of ['**/node_modules/**', 'count(*), sum(*)', '*.js,*.ts', '2**8']) assert.deepEqual(show(t), [t]);
+  assert.deepEqual(show('# Use `**kwargs` here'), ['Use **kwargs here']);
+  for (const open of ['```c#', '```js title="a.js"', '~~~']) assert.deepEqual(show(`${open}\nx\n${open.slice(0, 3)}\nWhich **one**?`).map((l) => l.trim()), ['x', 'Which one?']);
+  assert.deepEqual(show('| Way | What |\n|---|---|\n| A | keeps |\n| B | drops |'), ['Way   What', 'A     keeps', 'B     drops']);
+  const narrow = show(`| Way | What |\n|---|---|\n| A | ${'very '.repeat(20)}and DELETES the database |`, 40);
+  assert.match(narrow.join(' '), /What: very[^]*DELETES the database/);
+  assert.ok(narrow.every((l) => size(l) <= 40));
+});
+
+test('what still runs is never shown as finished', () => {
+  const step = (what, state) => ({ kind: 'did', what, state });
+  const text = folded([step('a', 'running'), step('b', 'done'), step('c', 'done'), step('d', 'done'), { kind: 'text', text: 'So.' }], 80, 0).map(plain);
+  assert.match(text.join('\n'), /✓ 3 steps\n[^✓]*a\n[^]*So\./);
+});
+
+test('a low window keeps the row that is written in, and says only what works there', () => {
+  const waits = [1, 2, 3].map((n) => ({ id: `${n}`, n, text: `wait ${n}`, account: 'work' }));
+  const chat = { id: 'c1', title: 'T', folder: '/p', account: 'work', running: true, at: new Date().toISOString(), waits, turns: [{ n: 1, text: 'Hi', account: 'work', agent: 'claude-code', items: [], live: 'l\n'.repeat(60), error: null, running: true, sign: Date.now() }] };
+  const state = { factories: [], at: 0, status: {}, view: 'chat', chat: 'c1', chats: [chat], accounts: [{ name: 'work', agent: 'claude-code', title: 'Claude Code', state: 'in', limits: [] }], up: 0 };
+  const show = (more, width, height) => frame({ ...state, ...more }, { width, height }).map(plain).join('\n');
+  const low = show({ draft: `${'word '.repeat(60)}END`, caret: 303 }, 60, 14);
+  assert.match(low, /END/);
+  assert.doesNotMatch(show({ draft: '/s', caret: 2 }, 60, 14), /use it/);
+  assert.match(show({ draft: '', up: 5 }, 100, 24), /↓ 5 more +ctrl x stop/);
+  assert.match(show({ draft: '', sure: true }, 100, 24), /ctrl d again deletes/);
 });

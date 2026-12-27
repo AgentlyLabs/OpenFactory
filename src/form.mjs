@@ -16,7 +16,7 @@ const pickOf = (names, room) => names.map((n) => ({ value: n, label: n, does: ro
 export const newAccountForm = (kinds, ready = {}) => ({ kind: 'account', title: 'Another account', send: 'Sign in', quick: true, on: 0, blocked: !kinds.length, ready, fields: [choice('agent', 'Which AI', kinds), { ...text('name', 'Its name here', 'Like work, or claude-2.'), value: ready[kinds[0]?.value] ?? '' }],
   says: kinds.length ? ['Its own sign-in opens right here. OpenFactory never sees your password.', 'Check that your plan allows several accounts.'] : ['Nothing is here yet that can hold a second account. Press esc, and choose an AI to install.'] });
 /** One of the settings that is typed or chosen. */
-export const setForm = (key, { accounts, now, models = [] }) => ({ kind: 'set', key, quick: true, on: 0, send: 'Keep it', ...{
+export const setForm = (key, { accounts, now, models = [], of }) => ({ kind: 'set', key, of, quick: true, on: 0, send: 'Keep it', ...{
   account: { title: 'Which account do new chats start with?', fields: [choice('value', 'Account', [{ value: null, label: 'The first one with room' }, ...accounts], accounts.findIndex((a) => a.value === now) + 1)], says: [] },
   model: { title: 'On which model?', fields: [{ ...text('value', 'Its exact name', 'Empty means: as that account is set.'), value: now ?? '' }], says: models.length ? [`Some it knows: ${models.slice(0, 6).join(', ')}`] : [] },
   folder: { title: 'Where do chats work when you are outside a project?', fields: [{ ...text('value', 'Folder', 'Empty means: where you are, after a second Enter.'), value: now ?? '' }], says: [] },
@@ -28,6 +28,17 @@ export const presetForm = ({ accounts, preset, models = {} }) => ({ kind: 'prese
 // Only what that agent can be told as it opens.
 const chatFields = (chats, who, folder) => { const c = chats[valueOf({ fields: [who] }, 'account')] ?? {}; return [...(c.words || c.ask ? [text('words', 'What do you want to do?', 'Enter starts it. Leave it empty to open the app of the agent itself.')] : []), who, ...(c.model ? [...(c.models?.length ? [choice('model', 'Which model', [{ value: null, label: 'As that account is set' }, ...c.models.map((m) => ({ value: m, label: m }))])] : []),
   text('named', c.models?.length ? 'Or another model, by its exact name' : 'Which model, by its exact name', 'You can leave this empty.')] : []), ...(folder === undefined ? [] : [{ ...text('folder', 'In which folder', 'The folder of a project.'), value: folder }])]; };
+const some = (all) => (all?.length ? [`Some it knows: ${all.slice(0, 6).join(', ')}`] : []);
+/** The form with the models the accounts listed by now. What was typed and chosen stays. */
+export function withModels(form, lists) {
+  if (form.kind === 'set') return form.key === 'model' && lists[form.of] ? { ...form, says: some(lists[form.of]) } : form;
+  if (form.kind === 'preset') { const next = { ...form, models: { ...form.models, ...lists } }; return form.blocked ? next : { ...next, says: some(next.models[valueOf(form, 'account')]) }; }
+  if (form.kind !== 'chat') return form;
+  const chats = Object.fromEntries(Object.entries(form.chats).map(([n, c]) => [n, lists[n] ? { ...c, models: lists[n] } : c]));
+  const was = Object.fromEntries(form.fields.map((f) => [f.id, f])); const on = form.fields[form.on]?.id;
+  const fields = chatFields(chats, was.account, form.folder).map((f) => { const old = was[f.id]; return !old ? f : f.options ? { ...f, at: Math.max(0, f.options.findIndex((o) => o.value === old.options[old.at]?.value)) } : { ...f, value: old.value, ...(old.caret === undefined ? {} : { caret: old.caret }) }; });
+  return { ...form, chats, fields, on: on === undefined ? fields.length : Math.max(0, fields.findIndex((f) => f.id === on)) };
+}
 /** A chat with one agent: the account, the model and the first words. */
 export function newChat({ names, room = {}, chats, account, folder, words: begun, ours }) {
   const first = Math.max(0, account ? names.indexOf(account) : names.findIndex((n) => fits(room[n])));
@@ -116,7 +127,7 @@ export function commandOf(form) {
 const typedIn = (form) => Object.fromEntries(form.fields.filter((f) => f.type === 'text').map((f) => [f.id, f.value]));
 const at = (fields) => ({ fields, on: fields.findIndex((f) => f.id === 'account') });
 // Another account has other models. What was typed stays, also past one that has no field for it.
-const turned = (form) => (form.kind === 'chat' && form.fields[form.on].id === 'account' ? { ...form, typed: { ...form.typed, ...typedIn(form) }, ...at(chatFields(form.chats, form.fields[form.on], form.folder).map((f) => (f.options ? f : { ...f, value: typedIn(form)[f.id] ?? form.typed?.[f.id] ?? f.value }))) } : form.kind === 'new' ? saidAloud(form) : form.kind === 'account' && Object.values(form.ready).includes(form.fields[1].value) ? { ...form, fields: [form.fields[0], { ...form.fields[1], value: form.ready[valueOf(form, 'agent')] ?? '', caret: undefined }] } : form);
+const turned = (form) => (form.kind === 'chat' && form.fields[form.on].id === 'account' ? { ...form, typed: { ...form.typed, ...typedIn(form) }, ...at(chatFields(form.chats, form.fields[form.on], form.folder).map((f) => (f.options ? f : { ...f, value: typedIn(form)[f.id] ?? form.typed?.[f.id] ?? f.value }))) } : form.kind === 'preset' ? withModels(form, {}) : form.kind === 'new' ? saidAloud(form) : form.kind === 'account' && Object.values(form.ready).includes(form.fields[1].value) ? { ...form, fields: [form.fields[0], { ...form.fields[1], value: form.ready[valueOf(form, 'agent')] ?? '', caret: undefined }] } : form);
 
 /** A form after a key. `quick` is a key that came too fast for a hand: pasted text, whose line breaks never send anything. Null closes the form. */
 export function fill(form, char, key, { quick = false } = {}) {

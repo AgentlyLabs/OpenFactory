@@ -7,12 +7,12 @@ import { suggest } from './commands.mjs';
 import { CONNECT_WIDTH, connectLines, connectPage, installPage, missingLine, missingRows, nextStep } from './connect.mjs';
 import { countOf, doing, doingLines, doingPage } from './doing.mjs';
 import { finder } from './find.mjs';
-import { helpPage, hints, homeLines, homePage, fits, settingLines, settingsPage, wishOf } from './home.mjs';
+import { slashes, helpPage, hints, homeLines, homePage, fits, settingLines, settingsPage, wishOf } from './home.mjs';
 import { foot } from './keymap.mjs';
 import { begin, faults, isOpen, linesOf, through } from './lines.mjs';
 import { DAYS, table, trendLine, typical, verdict } from './pace.mjs';
 import { quietFor, quietWords } from './pulse.mjs';
-import { asksFirst, brandOf, handing, item, picker, wantsOf, called, field, heat, mark, named, percent, talk, waiting, rowsAround } from './talk.mjs';
+import { answers, asksFirst, brandOf, handing, item, picker, wantsOf, called, field, heat, mark, named, percent, talk, waiting, rowsAround } from './talk.mjs';
 import { taskLine, took } from './tasks.mjs';
 import { many, sumOf } from './usage.mjs';
 import { otherPeriod, usagePage, weekOf } from './usage-page.mjs';
@@ -26,6 +26,10 @@ const sideOf = (width) => (width >= 100 ? SIDE : 0);
 export const roomOf = (width, alone = false) => width - (alone ? 0 : sideOf(width)) - 4;
 /** How many lines of a page show at once. */
 export const inside = (height) => height - FIXED;
+const inChatOf = (s) => s.view === 'chat' && !s.form && !s.find && !s.help;
+const READ = 104; // a line longer than this is hard to read
+/** The place a chat has: all of the window, or what the menu leaves when a person opened it. */
+export const chatRoom = (s, { width, height }) => { const side = s.menu || s.side ? sideOf(width) : 0; const room = width - side - 4; return { side, room, text: Math.min(room, READ), high: height - 4 }; };
 
 export function since(from, now) {
   const m = from === null ? NaN : Math.max(0, Math.round((now - Date.parse(from)) / 60_000));
@@ -329,7 +333,7 @@ export function readToEnd(state, all, dims) {
 }
 
 /** The lines of a page, before any are scrolled away. */
-export function page({ find, changed, live, diff, factories, at, tab = 0, status, now, tick = 0, turned, line = 0, open = null, helpers, note, sure, sent, form, canAdd, view, chat, newer, chats = [], accounts, work, home, help, meet, missing = [], wish, writing, side, presets, set, models, here: here0, wide, hit = 0, home0, own, days, awake }, width, height = 50) {
+export function page({ find, changed, live, diff, factories, at, tab = 0, status, now, tick = 0, turned, line = 0, open = null, helpers, note, sure, sent, form, canAdd, view, chat, newer, chats = [], accounts, work, home, help, meet, missing = [], wish, writing, side, presets, set, models, here: here0, wide, hit = 0, home0, own, days, awake, menu, steps }, width, height = 50) {
   const grow = turned === undefined ? 1 : 1 - (1 - Math.min(1, (tick - turned + 1) / 7)) ** 3; // what is measured rises when a page opens
   const room = roomOf(width, meet);
   const f = view ? undefined : factories[at - 1];
@@ -337,7 +341,7 @@ export function page({ find, changed, live, diff, factories, at, tab = 0, status
   if (find) return finder({ find, chats, factories, status, accounts, presets, newer }, room, inside(height));
   if (form?.kind === 'chat') return [...noted(note, room), ...newChatPage(form, { accounts, folder: factories[at - 1]?.folder ?? home }, room)];
   if (form) return [...noted(note, room), ...asked(form, room)];
-  if (view === 'chat') { const c = chats.find((x) => x.id === chat); return c ? [...talk(c, room, tick), ...(note ? ['', ...noted(note, room)] : [])] : card('', [dim('This chat is gone')], room); }
+  if (view === 'chat') { const { text } = chatRoom({ menu, side }, { width, height }); const c = chats.find((x) => x.id === chat); return c ? [...talk(c, text, tick, steps), ...(note ? ['', ...noted(note, room)] : [])] : card('', [dim('This chat is gone')], room); }
   if (view === 'chats') return [...noted(note, room), ...chatsPage(chats, room, now, tick, line)];
   const known = { now, beside: hasSide(width), accounts, chats, factories, status, presets, set, wish, writing, side, missing, here: here0, wide, awake };
   if (view === 'home') {
@@ -451,21 +455,59 @@ export const talkingTo = ({ chats = [], chat, accounts = [], next, model, alone,
   // It can be allowed only while all of it stands on the screen, and only for the account that asked.
   const able = !!account && canAllow(account.agent);
   const asks = able && !(next && !front) && !c?.running ? wantsOf(c).filter((x) => x.rule) : [];
-  const may = asks.length && !up && !note && (room === undefined || room >= 56) && (high === undefined || asksFirst(c, room).length <= high - 6) ? asks : [];
-  // What ctrl b, ctrl o and ctrl s start from: the message they would change.
+  const may = asks.length && !up && !note && (room === undefined || room >= 56) && (high === undefined || asksFirst(c, room).length <= high - 6 - (waits.length ? Math.min(waits.length, 4) + 3 : 0)) ? asks : [];
+  // What shift tab, ctrl o and ctrl s start from: the message they would change.
   const turns = front ? { of: front.of, model: front.model, alone: front.alone, canAlone: front.canAlone } : { of: account, model: use, alone: by, canAlone: able };
   return { quiet: min ? { min, last: t.last } : null, handing, stay: !!waits.length && (!!handing || stays(c)), may, canAlone: able, alone: by, turns, front, apart: !!front && !same, move, full: full ? { account: goal, used: worst(goal) } : null, moved: !!account && account.name !== c?.account && !!(next || same), resets: stops ? soonest(stops, now) : '', draft, caret, running: !!c?.running, works: !!c?.running || !!t?.lingers, account, model: use, waits: cards, held, used: account && worst(account) >= 0 ? worst(account) : null };
 };
 
-const boxOf = (to, room, height) => [...waiting(to, room), ...field(inside(height) < 11 && to.draft ? { ...to, move: [], may: [], moved: false, quiet: null } : to, room)];
+const boxOf = (to, room, height) => [...waiting(to, room), ...field(height < 19 && to.draft ? { ...to, move: [], may: [], moved: false, quiet: null } : to, room)];
 /** Whether the commands that fit have room above the field of a chat. What a person can't see, Enter doesn't take. */
-export const canHint = (state, { width, height }) => { const room = roomOf(width); return inside(height) - 4 - boxOf(talkingTo({ ...state, room, high: inside(height) }), room, height).length >= 2; };
+export const canHint = (state, dims) => { const { room, high } = chatRoom(state, dims); return high - 2 - boxOf(talkingTo({ ...state, room, high }), room, dims.height).length >= 2; };
 
 const UNSENT = ['What you wrote is not sent yet.', 'Same key again: leave'];
+/** A chat: what was said, the field, and one line under it. Everything else is a slash away. */
+function chatFrame(state, { width, height }) {
+  const { factories = [], at = 0, status = {}, now = Date.now(), tick = 0, accounts = [] } = state;
+  const { side, room, text, high } = chatRoom(state, { width, height });
+  const c = state.chats?.find((x) => x.id === state.chat);
+  const to = talkingTo({ ...state, now, room: text, high });
+  const free = high - 2;
+  // In a low window what waits gives way first, never the row that is written in.
+  const box = boxOf(state.hand ? { ...to, quiet: null } : to, room, height).slice(-(high - 1));
+  const words = !state.side && !state.hand && !state.models && free - box.length >= 2 ? suggest(state.draft ?? '', 'chat', { accounts, presets: state.presets }) : null;
+  const over = (make) => { const own = free - box.length >= 5; return [...make(own ? free - box.length : free), ...(own ? box : [])]; };
+  const say = state.hand ? over((most) => handing({ ...state.hand, running: to.works }, accounts, room, most)) : state.models ? over((most) => picker({ ...state.models, tick, now: to.turns.model }, room, most - 4))
+    : [...box, ...(words ? slashes(words, Math.min(state.hit ?? 0, words.length - 1), room, Math.min(8, free - box.length)) : [])];
+  const all = page({ ...state, factories, at, status, now, tick }, width, height);
+  const most = high - say.length;
+  const top = Math.max(0, all.length - most - (state.up ?? 0));
+  const shown = all.slice(top, top + most).map((l) => l.replaceAll(HERE, ''));
+  const below = all.length - top - most;
+  const agents = doing({ ...state, now, factories, status });
+  const n = countOf(agents.filter((e) => e.id !== `chat:${state.chat}`));
+  const main = [...shown, ...Array(Math.max(0, most - shown.length)).fill(''), ...say];
+  const list = side ? sidebar(state, { factories, at, status, tick, now: state.now, all: agents }, high) : [];
+  const say1 = (keys) => keys.map(([k, w]) => `${ink(k, 'text')} ${dim(w)}`).join('   ');
+  const l = (act, w) => foot('list', act, w); const m = (act, w) => foot('side', act, w);
+  const keys = state.leaving ? [UNSENT] : state.sure ? [['ctrl d', 'again deletes this chat for good'], ['esc', 'keep it']] : state.side ? [m('up'), m('in'), foot('page', 'remove', 'delete'), ['ctrl b', 'fold'], foot('page', 'quit')]
+    : state.hand ? [l('up'), l('take', state.hand.sure ? 'stop it and hand over' : 'hand over'), l('leave')] : state.models ? [l('up'), l('take'), l('leave')] : words ? [l('up'), l('take'), ['tab', 'write it'], ['esc', 'close']] : state.stopping ? [['wait', 'a hand over is still under way']] : null;
+  const under = keys ? ends(` ${say1(keys)}`, words && !state.side ? dim(`${Math.min(state.hit ?? 0, words.length - 1) + 1} of ${words.length}`) : '', room) : ` ${answers({ ...to, stop: to.works, more: below > 0 && state.up ? ink(`↓ ${below} more`, 'pink') : '' }, room - 1)}`;
+  const news = [n.quiet ? ink(`● ${n.quiet} quiet`, 'warn') : '', n.needs ? ink(`● ${n.needs} for you`, 'warn') : '', state.newer ? ink(`↑ ${state.newer.version}`, 'pink') : ''].filter(Boolean).join('   ');
+  return [
+    ends(`  ${ink('■', 'pink')} ${bold(cut(c?.title ?? 'Chat', Math.max(12, width - 50)))}  ${dim(cut(short(c?.folder ?? ''), 30))}`, `${news || (width >= 90 ? `${dim('OpenFactory by')} ${ink('Agently', 'pink')}` : '')}  `, width),
+    '',
+    ...Array.from({ length: high }, (_, i) => `  ${side ? pad(list[i] ?? '', side) : ''}${main[i] ?? ''}`),
+    `  ${side ? ' '.repeat(side) : ''}${under}`,
+    '',
+  ].map((x) => ground(x.replaceAll(HERE, ''), width));
+}
+
 /** The whole screen, one string for each line, never wider or higher than the terminal. */
 export function frame(state, { width, height }) {
   const { factories, at = 0, tab = 0, from = 0, status = {}, now = Date.now(), tick = 0, line = 0, open = null } = state;
   if (!roomy({ width, height })) return [ground(state.leaving ? UNSENT.join(' ') : 'Make this window larger: 60 by 14 at least.', width)];
+  if (inChatOf(state)) return chatFrame(state, { width, height });
   const side = state.meet ? 0 : sideOf(width);
   const room = roomOf(width, state.meet);
   const f = state.view ? undefined : factories[at - 1];

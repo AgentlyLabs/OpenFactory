@@ -113,11 +113,13 @@ the next one, `ctrl o` lists the models, and `/folder` and a path choose another
 | `t` | **New chat.** Say what you want, choose the account, with `tab` the model and the folder, press Enter. It goes on when you close the screen |
 | `?` | **Help.** All keys of where you are. In a box, `/help` shows them |
 | `,` | **Settings.** The account, model and folder new chats start with, your presets, the opening, the look for a new version, when an agent counts as quiet, and when the terminal calls you |
-| `ctrl o`, `ctrl s`, `ctrl x` | **In a chat:** another model, another account, stop the answer. Letters are words there. `/model`, `/account`, `/use`, `/new` and `/help` do the same by name. Any other text with a `/` goes to the agent as it is |
+| `/` in a chat | **Everything by name.** Another model or account, hand over, stop, all steps, your usage, your other chats. A few letters narrow the list. Any other text with a `/` goes to the agent as it is |
+| `ctrl o`, `ctrl s`, `ctrl x` | **In a chat:** another model, another account, stop the answer. Letters are words there |
+| `ctrl b` in a chat | **Menu.** Shows or folds the chats, accounts and factories on the left |
 | `ctrl g` in a chat | **Hand over.** Another account goes on, the one with the most room first. [More](#when-an-agent-goes-quiet) |
-| `Enter` while it answers | **Write ahead.** The message waits with the account, the model and the permission that stand beside it, and is sent when the answer ends well. After an error, a stop, a request for permission, or a question mark anywhere near the end of the answer it stays. `Enter` then sends the first one, exactly as its card says. With nothing else written, `ctrl s`, `ctrl o` and `ctrl b` change that message. One that could not be sent stays first and says why. `↑` takes back the last |
+| `Enter` while it answers | **Write ahead.** The message waits with the account, the model and the permission that stand beside it, and is sent when the answer ends well. After an error, a stop, a request for permission, or a question mark anywhere near the end of the answer it stays. `Enter` then sends the first one, exactly as its card says. With nothing else written, `ctrl s`, `ctrl o` and `shift tab` change that message. One that could not be sent stays first and says why. `↑` takes back the last |
 | `↑` in an empty box | **Your messages before.** `PgUp` and `PgDn`, or `ctrl r` and `ctrl f`, scroll |
-| `y`, `ctrl b` | **In a chat with Claude Code:** allow exactly what it asks for, in this chat only. Or let it work by itself, and take that back with the same key |
+| `y`, `shift tab` | **In a chat with Claude Code:** allow exactly what it asks for, in this chat only. Or let it work by itself, and take that back with the same key |
 | `ctrl k` | **Find.** A few letters of any chat, factory, task or account, or of what you want to do, like "new chat with" or "settings". What waits for you stands first |
 | `x` twice | **Take away.** Deletes the chosen chat for good (`ctrl d` twice inside one), or takes the chosen factory off the screen. The project stays |
 | `n` on the page of all factories (`f`) | **New factory.** In any folder. One that is not there yet is made |

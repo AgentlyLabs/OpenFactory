@@ -80,7 +80,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 7,150 lines of plain JavaScript, with no build step.
+Under 7,400 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -114,6 +114,7 @@ Under 7,150 lines of plain JavaScript, with no build step.
 | [`src/pulse.mjs`](../src/pulse.mjs) | When an agent last gave a sign, what it did last, when it counts as quiet, and how the terminal calls you |
 | [`src/doing.mjs`](../src/doing.mjs) | "Who is doing what": every agent in one list |
 | [`src/talk.mjs`](../src/talk.mjs) | How a chat looks |
+| [`src/prose.mjs`](../src/prose.mjs) | An answer as text: headings, lists and code instead of their marks |
 | [`src/accounts.mjs`](../src/accounts.mjs) | Your accounts: what each has left, and one more sign-in |
 | [`src/usage.mjs`](../src/usage.mjs) | What each account used, by day, by model and by project |
 | [`src/analytics.mjs`](../src/analytics.mjs) | When a limit is used up at this pace, and how the work of each account ended |

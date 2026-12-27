@@ -115,16 +115,16 @@ test('what is written ahead waits, can be taken back, and is sent once when the 
   await s.type('third'); await s.key(ENTER);
   assert.match(s.text(), /Waiting, sent when it is done[^]*second[^]*third/);
   await s.key(UP);
-  await s.until(/❯ third/);
+  await s.until(/─\s+❯ third/);
   await s.key('\x15');
-  await s.until(/▎ second[^]*Done\.[^]*❯ Say something/);
+  await s.until(/❯ second[^]*Done\.[^]*❯ Say something/);
   await new Promise((r) => setTimeout(r, 800));
   assert.deepEqual(calls().map((c) => c.told), ['a slow one', 'second']);
   // In an empty box up brings back what they said, and a wheel, which sends several at once, does not.
   await s.key(UP); await s.key(UP);
-  assert.match(s.text(), /❯ a slow one/);
+  assert.match(s.text(), /─\s+❯ a slow one/);
   await s.key(DOWN);
-  assert.match(s.text(), /❯ second/);
+  assert.match(s.text(), /─\s+❯ second/);
   await s.key('\x15');
   await s.key(UP.repeat(5));
   assert.match(s.text(), /❯ Say something/);
@@ -141,7 +141,7 @@ test('with nobody signed in, Enter leads to the sign-in, and the words are still
   await s.key(ENTER);
   await s.until(/❯ Say hello/);
   await s.key(ENTER);
-  await s.until(/▎ Say hello[^]*Done\./);
+  await s.until(/❯ Say hello[^]*Done\./);
 }));
 
 test('a message whose screen was closed before the answer came is not sent by the next one, and says why', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls, start }) => {
@@ -157,7 +157,7 @@ test('a message whose screen was closed before the answer came is not sent by th
   await again.until(/Not sent, because OpenFactory was closed[^]*later/);
   assert.equal(calls().length, 1);
   await again.key(ENTER);
-  await again.until(/▎ later[^]*Done\./);
+  await again.until(/❯ later[^]*Done\./);
 }));
 
 test('nothing that waits is sent after a question, an error or a stop', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls }) => {
@@ -180,7 +180,7 @@ test('commands change who answers, and other words with a slash go to the agent 
   await s.type('hello'); await s.key(ENTER);
   await s.until(/Done\./);
   await s.type('/');
-  assert.match(s.text(), /\/model[^]*\/account[^]*\/use[^]*\/new[^]*\/help/);
+  assert.match(s.text(), /\/model[^]*\/account[^]*\/use[^]*\/handover[^]*1 of \d\d/);
   await s.type('use plan'); await s.key(ENTER);
   await s.until(/✻ Claude · big/);
   await s.type('/usr/bin is what?'); await s.key(ENTER);
@@ -193,8 +193,9 @@ test('commands change who answers, and other words with a slash go to the agent 
 
 test('a command is only one when it is complete, and the list offers what fits', () => {
   assert.deepEqual([commandIn('/model opus', 'chat'), commandIn('/new', 'chat'), commandIn('/use', 'chat')].map((c) => [c.name, c.arg, !!c.lacks]), [['model', 'opus', false], ['new', '', false], ['use', '', true]]);
-  for (const t of ['/usr/bin', '/models', 'say /new', '/new and more', '/help me with this', '/review']) assert.equal(commandIn(t, 'chat'), null, t);
-  assert.deepEqual(suggest('/acc', 'chat', { accounts: [], presets: [] }).map((x) => x.text.trim()), ['/account']);
+  for (const t of ['/usr/bin', '/models', 'say /new', '/new and more', '/help me with this', '/review', '/model is broken', '/model 2 is slow']) assert.equal(commandIn(t, 'chat'), null, t);
+  assert.deepEqual(commandIn('/model opus 5.5', 'box'), { name: 'model', arg: 'opus 5.5' });
+  assert.deepEqual(suggest('/acc', 'chat', { accounts: [], presets: [] }).map((x) => x.text.trim()), ['/account', '/accounts']);
   assert.deepEqual(suggest('/use p', 'chat', { accounts: [], presets: [{ name: 'plan', account: 'a' }, { name: 'quick', account: 'b' }] }).map((x) => x.text), ['/use plan']);
   assert.equal(suggest('/usr', 'chat', { accounts: [], presets: [] }), null);
 });
@@ -277,13 +278,13 @@ test('a waiting message goes with what stood beside it, never with what the one 
   await s.until(/✻ Claude/);
   await s.type('first slow'); await s.key(ENTER);
   await s.until(/It answers/);
-  await s.key('\x02'); // by itself
+  await s.key('\x1b[Z'); // by itself
   await s.type('/model opus'); await s.key(ENTER);
   await s.type('two'); await s.key(ENTER);
   await s.until(/two +✻ Claude · opus · works by itself/);
   await s.type('three'); await s.key(ENTER);
   await s.until(/three +✻ Claude · asks first/);
-  await s.until(/▎ three[^]*Done\./);
+  await s.until(/❯ three[^]*Done\./);
   assert.deepEqual(calls().map((c) => [c.told, modelOf(c), alone(c)]), [['first slow', '', false], ['two', 'opus', true], ['three', '', false]]);
 }));
 
@@ -296,9 +297,9 @@ test('of several held messages Enter sends the first, to the account that was ch
   await s.until(/one +⬡ ChatGPT[^]*two +✻ Claude/);
   assert.deepEqual(chats()[0].waits.map((w) => w.account), ['codex', 'claude-code']); // it stands with the message, not only on this screen
   await s.key(ENTER);
-  await s.until(/▎ one[^]*Not sent, because it asked[^]*two +✻ Claude[^]*enter sends it/); // it was told the question, and asks it too
+  await s.until(/❯ one +\n[^]*Not sent, because it asked[^]*two +✻ Claude[^]*enter sends it/); // it was told the question, and asks it too
   await s.key(ENTER);
-  await s.until(/▎ two/);
+  await s.until(/❯ two +\n/);
   assert.deepEqual(calls().map((c) => [c.me, c.told.split('\n').at(-1)]), [['claude', 'ask me slow'], ['codex', 'one'], ['claude', 'two']]);
 }));
 
@@ -403,16 +404,16 @@ test('after a permission question each message goes with what was stored for it'
   await s.type('/model opus'); await s.key(ENTER);
   await s.type('need slow'); await s.key(ENTER);
   await s.until(/It answers/);
-  await s.key('\x02'); await s.type('/model haiku'); await s.key(ENTER);
+  await s.key('\x1b[Z'); await s.type('/model haiku'); await s.key(ENTER);
   await s.type('next'); await s.key(ENTER);
   await s.until(/It asks you first[^]*next +✻ Claude · haiku · works by itself[^]*y allow this/);
-  await s.key('\x02');
+  await s.key('\x1b[Z');
   await s.until(/next +✻ Claude · haiku · asks first/); // a choice made now is one for that message
-  await s.key('\x02');
+  await s.key('\x1b[Z');
   await s.until(/next +✻ Claude · haiku · works by itself/);
-  await s.key('\x02'); await new Promise((r) => setTimeout(r, 800));
+  await s.key('\x1b[Z'); await new Promise((r) => setTimeout(r, 800));
   await s.key('y');
-  await s.until(/▎ next[^]*Done\./);
+  await s.until(/❯ next[^]*Done\./);
   assert.deepEqual(calls().map((c) => [c.told.split('\n').at(-1), modelOf(c), alone(c)]), [['need slow', 'opus', false], ['Go on.', 'opus', false], ['next', 'haiku', false]]);
 }));
 

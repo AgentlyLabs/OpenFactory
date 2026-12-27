@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.19.0
+
+- **A chat has the whole window.** The menu on the left stays folded until you want it: `ctrl b` or `/menu`. Under the field one line says who answers, on which model and how much of
+  the plan is used.
+- **Everything behind `/`.** In a chat it now lists every command: another model or account, hand over, let it work by itself, stop, all steps, your usage, chats, accounts and factories.
+  A few letters narrow the list.
+- **Exact models, for every agent.** The list now has versions, like claude-opus-5-6 and claude-opus-5-5, next to the names that always mean the newest. Claude Code, Codex, Grok, OpenCode and
+  Antigravity are asked themselves, so a new model is there without an update of OpenFactory. `/model opus 5.5` works as well.
+- **Answers are drawn as text.** Headings, bold words, lists, tables and code look like what they are. Nothing of an answer is cut off.
+- **What an agent did folds to one line**, like "4 steps". What failed is counted, and what still runs stays in sight. `/steps` opens it.
+- `shift tab` lets Claude Code work by itself, as in its own app. That was `ctrl b` before.
+
 ## 1.18.0
 
 - **New: who is doing what** (`w`, or `ctrl t` where you type). Every agent of your chats and factories in one list: who needs you, who has gone quiet, who works and who

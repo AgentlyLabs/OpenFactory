@@ -29,7 +29,7 @@ const open = new Set();
 let left = false;
 export function startAsking() { left = false; }
 export function endAsking() { left = true; for (const c of open) c.kill(); }
-const tell = (file, args, env, ms = 60_000) => new Promise((resolve) => { if (left) { resolve({ ok: false, out: '' }); return; } const child = execFile(file, args, { cwd: place(), env, timeout: ms, killSignal: 'SIGKILL', maxBuffer: 1 << 22, windowsHide: true }, (e, out) => { open.delete(child); resolve({ ok: !e, late: !!e?.killed, out: out ?? '' }); }); open.add(child); child.stdin?.end(); });
+const tell = (file, args, env, ms = 60_000, words) => new Promise((resolve) => { if (left) { resolve({ ok: false, out: '' }); return; } const child = execFile(file, args, { cwd: place(), env, timeout: ms, killSignal: 'SIGKILL', maxBuffer: 1 << 22, windowsHide: true }, (e, out) => { open.delete(child); resolve({ ok: !e, late: !!e?.killed, out: out ?? '' }); }); open.add(child); child.stdin?.on('error', () => {}); child.stdin?.end(words); });
 
 const PLANS = { max_20x: 'Max 20x', max_5x: 'Max 5x' };
 const word = (t) => (typeof t === 'string' && t ? PLANS[t] ?? t[0].toUpperCase() + t.slice(1) : null);
@@ -148,15 +148,19 @@ export async function takeOff(a) {
 /** The names in what an agent prints as its models: a line for each, or a list as JSON. */
 export function modelsIn(out) {
   const list = json(out)?.models;
+  // Claude Code answers in one of several lines, with the exact name behind each short one.
+  const said = out.split('\n').filter((l) => l.includes('"models"')).map((l) => json(l)?.response?.response?.models).find(Array.isArray);
+  if (said) return [...new Set(said.map((m) => m.resolvedModel ?? m.value).filter((m) => typeof m === 'string' && /\d/.test(m)).map(clean))];
   if (Array.isArray(list)) return list.filter((m) => m.slug && m.visibility !== 'hide').map((m) => clean(m.slug));
   return [...new Set(out.split('\n').flatMap((l) => /^\s*(?:[-*•✓]\s+)?([a-z][\w.:/@#-]*[-/][\w.:/@#-]+)(?:\s|$)/i.exec(clean(l))?.[1] ?? []))];
 }
-/** The models an account can chat with. Those we know come first, then what the agent itself lists. */
+/** The models an account can chat with: the exact ones the agent itself lists, then the names we know. `sure` says that it answered. */
 export async function modelsOf(a) {
   const chat = agentOf(a.agent)?.chat;
   const file = chat?.list && where(a.command);
-  const said = file ? await tell(file, chat.list, envOf(a)) : null;
-  return [...new Set([...(chat?.models ?? []), ...(said?.ok ? modelsIn(said.out) : [])])];
+  const said = file ? await tell(file, chat.list, envOf(a), 60_000, chat.say && `${chat.say}\n`) : null;
+  const own = said?.ok ? modelsIn(said.out) : [];
+  return { sure: !chat?.list || own.length > 0, all: [...new Set([...own, ...(chat?.models ?? [])])] };
 }
 
 /** What an account says about itself. No tokens are spent, and its name and address stay out of it. Whether it is signed in is known long before

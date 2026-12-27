@@ -93,11 +93,11 @@ test('one list holds every agent once, and one that says nothing before its end 
       assert.equal(out.length, height);
       for (const l of out) assert.ok(size(l) <= width);
       const text = out.map(plain).join('\n');
-      assert.match(text, /● 2 quiet +● 2 for you/);
+      assert.match(text, more.view === 'chat' ? /● 1 quiet +● 2 for you/ : /● 2 quiet +● 2 for you/); // the chat on the screen is not counted beside itself
       if (more.view === 'chat') assert.match(text, /No activity for 8 min\. Last: npm test/);
       if (more.view === 'doing' && height > 20) assert.match(text, /Needs you, 2[^]*Which one\?[^]*Gone quiet, 2[^]*No activity for 8 min\. Last: npm test/);
       if (more.view === 'home' && height > 20) assert.match(text, /Who is doing what[^]*needs you/);
-      if (width === 132) assert.match(text, /Chat q +quiet/);
+      if (width === 132 && more.view !== 'chat') assert.match(text, /Chat q +quiet/);
     } }
   } finally { setDepth(0); }
   fs.rmSync(dir, { recursive: true });
@@ -197,7 +197,7 @@ test('Esc hands nothing over, x twice in the list stops, and what was written go
   await s.until(/Done\./);
   assert.match(calls()[1].told, /The person says now:\n\nonly the tests$/);
   assert.equal(bells(s), 0);
-  assert.doesNotMatch(s.text(), /❯ only the tests/);
+  assert.doesNotMatch(s.text(), /─\s+❯ only the tests/);
 }));
 
 test('the terminal calls for a question on another page, for an end only when that is wanted, and never when it is off', posix, () => open({ claude: 'in' }, { fresh: false }, async (s) => {
@@ -384,23 +384,23 @@ test('one handover goes on at a time, from the list and from a chat', posix, () 
   await s.type('first'); await s.key(ENTER); await s.until(/Done\./);
   await s.key('\x14'); await s.until(/Finished lately, 1/); await s.key('t'); await s.until(/What do you want to do/);
   await s.type('hang helper'); await s.key(ENTER); await s.until(/npm test/);
+  // Something it started stays for as long as this test looks. It is there before the stop begins, which may be over quickly.
+  const left = spawn('/bin/sh', ['-c', 'sleep 60 & exit 0'], { detached: true, stdio: 'ignore', cwd: top }); await new Promise((r) => left.on('exit', r));
   await s.key('\x07'); await s.until(/It still runs/); await s.key(ENTER); await s.until(/Enter again stops/); await new Promise((r) => setTimeout(r, 300)); await s.key(ENTER);
   await s.until(/wait a hand over is still under way/);
-  // Something it started stays for as long as this test looks.
-  const left = spawn('/bin/sh', ['-c', 'sleep 60 & exit 0'], { detached: true, stdio: 'ignore', cwd: top }); await new Promise((r) => left.on('exit', r));
   // Put in place whole: the product never replaces this file, so it may look at any moment.
   const its = path.join(process.env.OPENFACTORY_HOME, 'chats', chats().find((c) => c.title === 'hang helper').id, '1.pid'); write(`${its}.new`, String(left.pid)); fs.renameSync(`${its}.new`, its);
   await s.key('\x14'); await s.until(/Finished lately, 1/); await s.key('\x1b[B'); await s.until(/▸.*first/);
   await s.key('g');
   assert.match(s.text(), /Every agent, in your chats[^]*wait a hand over is still under way/);
-  await s.key(ENTER); await s.until(/▎ first/); await s.key('\x07');
+  await s.key(ENTER); await s.until(/❯ first +\n/); await s.key('\x07');
   assert.doesNotMatch(s.text(), /Who goes on with this/);
   assert.match(s.text(), /still under way/);
   process.kill(-left.pid, 'SIGKILL');
   for (let i = 0; i < 160 && calls().length < 3; i += 1) await new Promise((r) => setTimeout(r, 50));
   assert.deepEqual(calls().map((c) => c.me), ['claude', 'claude', 'codex']);
   assert.match(calls()[2].told, /hang helper/);
-  await s.until(/ctrl g hand over/); assert.doesNotMatch(s.text(), /still under way/);
+  await s.until(/^(?![^]*still under way)/);
 }));
 
 test('a waiting message never goes out in the middle of a handover', posix, () => open({ claude: 'in', codex: 'in' }, { fresh: false }, async (s, { calls }) => {
@@ -410,7 +410,7 @@ test('a waiting message never goes out in the middle of a handover', posix, () =
   await s.key('\x07'); await s.until(/It still runs/); await s.key(ENTER); await s.until(/Enter again stops/); await new Promise((r) => setTimeout(r, 300)); await s.key(ENTER);
   await s.until(/It finished by itself meanwhile, so nothing was handed over/);
   // Then it goes as it would have without all this.
-  await s.until(/▎ for later[^]*Done\./);
+  await s.until(/❯ for later[^]*Done\./);
   assert.deepEqual(calls().map((c) => c.me), ['claude', 'claude']);
 }));
 
@@ -491,5 +491,5 @@ test('an error leaves the count once its chat was on the screen', posix, () => o
   await s.type('slow break'); await s.key(ENTER); await s.until(/at work/);
   await s.key('\x14'); await s.until(/Needs you, 1[^]*It broke off: It broke/); await s.until(/● 1 for you/);
   await s.key(ENTER); await s.until(/! It broke/);
-  await s.until(/○ 0 for you/);
+  await s.until(/^(?![^]*for you)/);
 }));

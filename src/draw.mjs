@@ -14,6 +14,7 @@ const rgb = (c) => (typeof c === 'string' ? RGB[c] : c);
 export const ink = (s, c) => (depth && s ? `${code(rgb(c), 38)}${s}\x1b[39m` : s);
 export const on = (s, c) => (depth ? `${code(rgb(c), 48)}${s}\x1b[49m` : s);
 export const bold = (s) => (depth ? `\x1b[1m${s}\x1b[22m` : s);
+export const slant = (s) => (depth ? `\x1b[3m${s}\x1b[23m` : s);
 export const dim = (s) => ink(s, 'dim');
 export const mix = (a, b, t) => rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * Math.max(0, Math.min(1, t))));
 

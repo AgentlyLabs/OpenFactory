@@ -44,6 +44,8 @@ function box(s, now, width, low) {
     return [...(low ? [] : ['']), ...text.map((l, i) => `${i ? ' ' : ink('❯', 'pink')} ${l}`), ...(low ? [] : ['']), ends(`${dim('in')} ${end(short(now.folder), Math.max(8, w - size(who) - 6))}`, who, w)];
   } });
 }
+/** What can be typed after a slash in a chat, under the field: no frame, like in the agents' own apps. */
+export const slashes = (list, at, width, high) => { const from = Math.max(0, Math.min(list.length - high, at - high + 2)); return list.slice(from, from + high).map((x, i) => { const here = from + i === at; return ` ${pad(here ? bold(ink(x.label, 'pink')) : ink(x.label, 'text'), 15)}${(here ? (t) => t : dim)(cut(x.say, width - 18))}`; }); };
 /** What can be typed after a slash, under the box where it is typed. */
 export const hints = (list, at, width, high = 6) => { const from = Math.max(0, Math.min(list.length - high, at - high + 2)); return beside(width, { title: '', tone: 'pink', lines: (w) => list.slice(from, from + high).map((x, i) => pick(from + i === at, `${pad(ink(x.label, 'pink'), 14)}${dim(cut(x.say, w - 16))}`)) }); };
 

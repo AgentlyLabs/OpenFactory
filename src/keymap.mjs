@@ -18,7 +18,7 @@ export const KEYS = {
   },
   chat: {
     send: k(['return'], 'enter', 'send', 'Send, or let it wait'), line: k(['enter', 'meta-return'], 'alt enter', 'new line', 'A new line'), account: k(['ctrl-s'], 'ctrl s', 'account', 'The next account'), model: k(['ctrl-o'], 'ctrl o', 'model', 'Choose the model'), preset: k(['ctrl-p'], 'ctrl p', 'preset', 'The next preset'),
-    stop: k(['ctrl-x'], 'ctrl x', 'stop it', 'Stop the answer'), hand: k(['ctrl-g'], 'ctrl g', 'hand over', 'Another account goes on'), doing: k(['ctrl-t'], 'ctrl t', 'who does what', 'Who is doing what'), alone: k(['ctrl-b'], 'ctrl b', 'by itself', 'Work by itself, or ask'), yes: k(['y'], 'y', 'allow', 'Allow what it asks for'), delete: k(['ctrl-d'], 'ctrl d', 'delete', 'Twice: delete the chat'),
+    stop: k(['ctrl-x'], 'ctrl x', 'stop it', 'Stop the answer'), hand: k(['ctrl-g'], 'ctrl g', 'hand over', 'Another account goes on'), doing: k(['ctrl-t'], 'ctrl t', 'who does what', 'Who is doing what'), fold: k(['ctrl-b'], 'ctrl b', 'menu', 'Show or fold the menu'), alone: k(['shift-tab'], 'shift tab', 'by itself', 'Work by itself, or ask'), yes: k(['y'], 'y', 'allow', 'Allow what it asks for'), delete: k(['ctrl-d'], 'ctrl d', 'delete', 'Twice: delete the chat'),
     earlier: k(['up'], '↑', 'earlier', 'Your messages before'), later: k(['down'], '↓', 'later'), up: k(['pageup', 'shift-up', 'ctrl-r'], 'ctrl r f', 'scroll', 'Scroll, like page keys'), down: k(['pagedown', 'shift-down', 'ctrl-f'], 'ctrl f', 'scroll'),
     leave: k(['escape'], 'esc', 'back', 'Back to all chats'), menu: k(['left'], '←', 'menu', 'Menu, if box is empty'), find: k(['ctrl-k'], 'ctrl k', 'find', 'Find anything'), ...TEXT, quit: k(['ctrl-c'], 'ctrl c', 'quit', 'Leave'),
   },
