@@ -6,9 +6,9 @@
 
 <h3 align="center">Made by <a href="https://agently.dev/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=openfactory">Agently</a></h3>
 
-<h2 align="center">All your AI plans. Your own AI factory.</h2>
+<h2 align="center">All your AI plans. One terminal.</h2>
 
-<p align="center">Connect the AI you already pay for in one terminal. Then let your agents build, check and ship, while you make the decisions.<br><b>The open standard for AI factories.</b></p>
+<p align="center">Connect the AI you already pay for in one terminal. Then turn it into <b>your own AI factory</b>: agents build, check and ship, and you make the decisions.<br><b>The open standard for AI factories.</b></p>
 
 <p align="center"><b><a href="https://openfactory.agently.dev/film.mp4">Watch the film</a></b> · <b><a href="https://openfactory.agently.dev">Try the live demo</a></b> · <a href="#connect-your-ai">Connect your AI</a> · <a href="#start-here">Set up a factory</a></p>
 
@@ -56,22 +56,6 @@ It finds the AI tools you have and connects them. Already signed in? Then your f
 
 We use the first two ourselves. The others follow their own docs, and we have not signed in with them yet.
 
-## Pick who does what
-
-**One chat, any account, any model.** Change it between two messages.
-
-<img src="assets/screen-model.png" width="100%" alt="A chat with sample data: Claude fixed a colour in a file and shows the change. Below it a list to choose the model for the next message: opus, sonnet, haiku or fable.">
-
-- **A plan runs out? Go on with another.** OpenFactory offers the account with the most room. It gets what was said and done, so you don't explain it again.
-- **Save your favourites.** A preset is an account and a model under one name, like `plan` or `quick`.
-- **Don't wait.** Write the next message while the agent still works.
-
-## See where it goes
-
-<img src="assets/screen-usage.png" width="100%" alt="The Usage page with sample accounts: how much of each plan is used in five hours and in the week and when it starts again, and below that the new tokens of the last seven days for each account">
-
-Tokens by day, account, project and model, and how the work ended. It is counted on your computer and stays there.
-
 ## Turn your agents into a factory
 
 **OpenFactory is the open standard for AI factories.** A factory is a place where AI agents do the work and people make the decisions. It needs clear
@@ -96,37 +80,6 @@ Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfac
 3. **You say what to build.** Your agent builds it, checks it, has a second agent review it, and merges by itself once both are clean.
 
 You decide the risky things: money, access, deleting, production. A project that already has instructions keeps them, and your agent repairs what is wrong.
-
-> ### Don't want to host it yourself? Use Agently Rooms
->
-> **[Agently](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** is the company behind OpenFactory. It gives your team AI agents that each do one job, share one memory of your
-> company, and bring you only the decisions.
->
-> **An Agently Room is this same idea, as an app.** A lead and its agents plan the work, do it and report back in one place, for any kind of work,
-> not only software. Nothing to host, and nothing to set up in a repo.
->
-> **[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** · [Download for Mac](https://agently.dev/download?utm_source=github&utm_medium=readme&utm_campaign=openfactory) · [How the two compare](#agently-the-same-idea-for-your-whole-company)
-
-## One screen for all of it
-
-<img src="assets/screen.webp" width="100%" alt="A small block worker stands at a conveyor belt above the name OpenFactory. Then the screen: connect your AI, say what you want, a chat that works while the next message waits, how much of each plan is used, and a factory with work that waits for a decision.">
-
-| | Key | |
-|---|---|---|
-| **1. Connect** | `a` | The AI plans you already have, as many accounts as your plans allow |
-| **2. Say it** | `t` | Pick the account and the model, or a preset of both. Write the next message while it still works. When a plan runs out, it offers the one with the most room |
-| **3. Watch your use** | `s` | How much of each plan is used and when it starts again, tokens by day, project and model, and how the work ended |
-| **4. Set up a factory** | `n` in `f` | In any folder. Your own agent fits it to the project, in a chat on the screen |
-| **5. Give work, and decide** | `n`, `Enter` | It is built, tried and reviewed by itself, in a copy of its own. You answer questions and send work on or back |
-| **6. Track** | `f` | All your factories: what ships, how fast, what needs a look |
-
-`ctrl k` finds or does anything, `?` shows the keys, and `,` opens the settings.
-
-The screen says when a newer version is out, and `u` installs it. From the terminal: `openfactory update`. A copy from pnpm, yarn or bun is updated with that program. On 1.14.0 or older, run the install line again. Without installing: `npx @agentlylabs/openfactory`.
-
-<img src="assets/screen-task.png" width="100%" alt="A sample task: built by Claude, tried, sent back by the review of Codex, built again, reviewed again, and now waiting for the person at the merge">
-
-**Nothing is merged without you.** Here a second agent found a fault and sent the work back. Now it waits for a person. [Every key](docs/good-to-know.md#everything-from-one-screen)
 
 ## What an AI factory is
 
@@ -166,6 +119,53 @@ npx github:AgentlyLabs/openfactory run "Let people export their notes" --workflo
 
 A fresh agent does each step. One can build while another reviews, like Claude Code and Codex. A review that finds something sends the work back, a question
 waits for your answer, and it stops before the merge: that is for you or your lead. [How](docs/run.md#follow-a-whole-workflow)
+
+## Pick who does what
+
+**One chat, any account, any model.** Change it between two messages.
+
+<img src="assets/screen-model.png" width="100%" alt="A chat with sample data: Claude fixed a colour in a file and shows the change. Below it a list to choose the model for the next message: opus, sonnet, haiku or fable.">
+
+- **A plan runs out? Go on with another.** OpenFactory offers the account with the most room. It gets what was said and done, so you don't explain it again.
+- **Save your favourites.** A preset is an account and a model under one name, like `plan` or `quick`.
+- **Don't wait.** Write the next message while the agent still works.
+
+## See where it goes
+
+<img src="assets/screen-usage.png" width="100%" alt="The Usage page with sample accounts: how much of each plan is used in five hours and in the week and when it starts again, and below that the new tokens of the last seven days for each account">
+
+Tokens by day, account, project and model, and how the work ended. It is counted on your computer and stays there.
+
+> ### Don't want to host it yourself? Use Agently Rooms
+>
+> **[Agently](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** is the company behind OpenFactory. It gives your team AI agents that each do one job, share one memory of your
+> company, and bring you only the decisions.
+>
+> **An Agently Room is this same idea, as an app.** A lead and its agents plan the work, do it and report back in one place, for any kind of work,
+> not only software. Nothing to host, and nothing to set up in a repo.
+>
+> **[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** · [Download for Mac](https://agently.dev/download?utm_source=github&utm_medium=readme&utm_campaign=openfactory) · [How the two compare](#agently-the-same-idea-for-your-whole-company)
+
+## One screen for all of it
+
+<img src="assets/screen.webp" width="100%" alt="A small block worker stands at a conveyor belt above the name OpenFactory. Then the screen: connect your AI, say what you want, a chat that works while the next message waits, how much of each plan is used, and a factory with work that waits for a decision.">
+
+| | Key | |
+|---|---|---|
+| **1. Connect** | `a` | The AI plans you already have, as many accounts as your plans allow |
+| **2. Say it** | `t` | Pick the account and the model, or a preset of both. Write the next message while it still works. When a plan runs out, it offers the one with the most room |
+| **3. Watch your use** | `s` | How much of each plan is used and when it starts again, tokens by day, project and model, and how the work ended |
+| **4. Set up a factory** | `n` in `f` | In any folder. Your own agent fits it to the project, in a chat on the screen |
+| **5. Give work, and decide** | `n`, `Enter` | It is built, tried and reviewed by itself, in a copy of its own. You answer questions and send work on or back |
+| **6. Track** | `f` | All your factories: what ships, how fast, what needs a look |
+
+`ctrl k` finds or does anything, `?` shows the keys, and `,` opens the settings.
+
+The screen says when a newer version is out, and `u` installs it. From the terminal: `openfactory update`. A copy from pnpm, yarn or bun is updated with that program. On 1.14.0 or older, run the install line again. Without installing: `npx @agentlylabs/openfactory`.
+
+<img src="assets/screen-task.png" width="100%" alt="A sample task: built by Claude, tried, sent back by the review of Codex, built again, reviewed again, and now waiting for the person at the merge">
+
+**Nothing is merged without you.** Here a second agent found a fault and sent the work back. Now it waits for a person. [Every key](docs/good-to-know.md#everything-from-one-screen)
 
 ## Our own factory, live
 
