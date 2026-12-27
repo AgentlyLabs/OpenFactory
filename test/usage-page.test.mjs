@@ -115,6 +115,8 @@ test('the menu says the new tokens of the week, and never a number nobody counte
   assert.equal(weekOf(accounts, now), '3.0M new tokens this week');
   assert.equal(weekOf([accounts[1]], now), '500K tokens this week');
   assert.deepEqual([weekOf([], now), weekOf([{ agent: 'claude-code' }], now)], ['nothing counted yet', 'counting …']);
+  assert.equal(weekOf([accounts[1], { agent: 'claude-code' }], now), 'counting …', 'no sum while one account is missing');
+  assert.equal(weekOf([{ ...accounts[0], used: { ...accounts[0].used, partial: true } }, accounts[1]], now), 'counting …', 'nor while older records are read');
 });
 
 test('an account or model with few cases gets no verdict', () => {

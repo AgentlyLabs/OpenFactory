@@ -109,10 +109,12 @@ the next one, `ctrl o` lists the models, and `/folder` and a path choose another
 | `a` | **Accounts.** Every sign-in: the plan, how much is used, when it starts again. `n` adds one more, Enter opens one to sign in again or take it away |
 | `s` | **Usage.** How much of every plan is used, and where the tokens went: by day, account, model and project. `d` switches between 7 and 30 days |
 | `c` | **Chats.** All of them, the newest first |
+| `w`, or `ctrl t` in a box or a chat | **Who is doing what.** Every agent in your chats and factories: who needs you, who has gone quiet, who works and who finished in the last day, each with what it did last. Enter opens it, `g` hands a chat over, `x` twice stops a chat or a task. [What works where](#when-an-agent-goes-quiet) |
 | `t` | **New chat.** Say what you want, choose the account, with `tab` the model and the folder, press Enter. It goes on when you close the screen |
 | `?` | **Help.** All keys of where you are. In a box, `/help` shows them |
-| `,` | **Settings.** The account, model and folder new chats start with, your presets, the opening, and the look for a new version |
+| `,` | **Settings.** The account, model and folder new chats start with, your presets, the opening, the look for a new version, when an agent counts as quiet, and when the terminal calls you |
 | `ctrl o`, `ctrl s`, `ctrl x` | **In a chat:** another model, another account, stop the answer. Letters are words there. `/model`, `/account`, `/use`, `/new` and `/help` do the same by name. Any other text with a `/` goes to the agent as it is |
+| `ctrl g` in a chat | **Hand over.** Another account goes on, the one with the most room first. [More](#when-an-agent-goes-quiet) |
 | `Enter` while it answers | **Write ahead.** The message waits with the account, the model and the permission that stand beside it, and is sent when the answer ends well. After an error, a stop, a request for permission, or a question mark anywhere near the end of the answer it stays. `Enter` then sends the first one, exactly as its card says. With nothing else written, `ctrl s`, `ctrl o` and `ctrl b` change that message. One that could not be sent stays first and says why. `↑` takes back the last |
 | `↑` in an empty box | **Your messages before.** `PgUp` and `PgDn`, or `ctrl r` and `ctrl f`, scroll |
 | `y`, `ctrl b` | **In a chat with Claude Code:** allow exactly what it asks for, in this chat only. Or let it work by itself, and take that back with the same key |
@@ -150,6 +152,28 @@ In a project without a factory, the Setup page starts with "Set up a factory her
 - You choose who does the work. An account with 95% used is not suggested first, and nothing moves to another one by itself. From there on a chat asks before each message, and `1` or `2` moves it to one with more room.
 - Check what your plans allow before you use several accounts of one kind.
 - To take one away, open it and choose that. Its own agent signs it out first, and the folder stays. The sign-ins you had before OpenFactory can't be taken away here.
+
+## When an agent goes quiet
+
+An agent that writes nothing for 5 minutes gets a yellow line: "No activity for 6 min. Last: npm test". It says no more than that, because a long test run is quiet too.
+**OpenFactory never stops or restarts one by itself.** You can look, stop it, or hand a chat over.
+
+- **What counts as a sign:** anything the agent writes into its report. The time this computer slept doesn't count. While OpenFactory was closed only a Mac says when it slept; on Linux and Windows a sleep counts
+  only as such while OpenFactory is open. Under Settings (`,`) you choose 3, 5, 10 or 20 minutes, or never.
+- **Not every agent can be judged.** A worker that says what it did only at its end is never called quiet. Neither is Claude Code in another tab, because its
+  file says only whether it works, and since when.
+- **Hand over a chat** with `ctrl g` in it, or `g` in the list. You see each account with the model and the permission it would go on with, and the words it gets, and exactly that is sent. What
+  you had written in the field goes along in place of those words. If the answer still runs, a second `Enter` stops it first, and the next account starts once all it had started is gone, or after 15 seconds,
+  and then the chat says that something may still run. The same holds for any message after a stop or an error. One hand over goes on at a time.
+  If it ends well by itself before that, nothing is handed over, and your words are in the field again.
+- **What the next account is told:** everything you said, and as much of the answers and steps as fits, the newest first. Where something was left out, it says so.
+- **On Windows** an agent can only be stopped when Windows says that the process is that agent. When it can't tell, the agent goes on, and you close it in the Task Manager.
+- **Messages that wait** stay in the chat after a hand over. No answer of the new account sends them. `Enter` in an empty field does.
+- **A task** can't be handed over with one key: `g` in the list does nothing on it. Open it and stop it with `s`. Then `g` has the same agent or another one go on in the same copy.
+- **Claude Code in another tab** can be neither stopped nor handed over from here. `Enter` leads to its factory.
+- **For you**, at the top, counts a chat that asks you something until you answer it, and one that broke off until you have seen it. A chat from before version 1.18 counts for a day.
+- **The terminal calls you** when an agent of a chat or a task needs you or goes quiet and its page is not on the screen: with its bell, and with a notification in iTerm2, Ghostty, WezTerm and kitty. It
+  does so once for each event, also with two screens open. Under Settings it can also call when one has finished, or never. Inside tmux only the bell comes through. Agents in other tabs never call. The notification holds the title of the chat or task.
 
 ## What you used
 

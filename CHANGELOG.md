@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **New: who is doing what** (`w`, or `ctrl t` where you type). Every agent of your chats and factories in one list: who needs you, who has gone quiet, who works and who
+  finished lately, each with what it did last and how long ago. The first page shows the beginning of it.
+- **New: gone quiet.** After 5 minutes without a sign a yellow line says so, in the chat, on the task, in the menu and at the top. You can look, stop it or hand it over. Nothing is
+  ever stopped by itself. Settings has 3, 5, 10 or 20 minutes, or never.
+- **New: hand over with one key** (`ctrl g` in a chat, `g` in the list). Another account goes on, the one with the most room first. It is told everything you said and the newest of what was
+  done, also by an answer that was cut off half way. Messages that wait in the chat stay there until you send them. A task is stopped first, as before.
+- **New: the terminal calls you** when an agent needs you or goes quiet while you look at something else. Settings can turn it off, or add the ones that finish.
+- "For you" at the top now also counts chats that ask you something, until you answer, and those that broke off, until you have seen it.
+- Each card says what an agent may do in words that are true for it: "asks first" stands only where it can ask you on this screen.
+- An answer no longer counts as cut off when the clock of the computer is moved, or when it ends at the moment the screen looks. On Windows, stopping ends a process only
+  when it is surely that agent, and says so when it can't be told.
+- After a stop or an error the next message waits until all that answer had started is gone, 15 seconds at most. Then it goes out, and the chat says that something may still run.
+- A command or title of several lines no longer breaks a page.
+- Under Usage the menu says "counting …" until every account is in, instead of a small number that jumps.
 - **A shorter message to paste:** "Set up OpenFactory in this project", with the link. The longer one works as before.
 - **Backspace deletes again.** In 1.17.0 it typed a space, everywhere you write on the screen.
 

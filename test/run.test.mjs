@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { CLI, project } from './helpers.mjs';
 
 // The workers here are small Node programs in place of agents.
@@ -208,7 +209,7 @@ test('a worker that lives on without us keeps others out, and an old process num
   const pid = Number(r.kept('1.pid'));
   try { assert.match(r.run('--on', r.id(), '--with', 'two').stderr, new RegExp(`still at work on this task, as process ${pid}`)); } finally { process.kill(-pid, 'SIGKILL'); }
   // The computer restarted since, and the number belongs to someone else.
-  fs.writeFileSync(at('1.start'), JSON.stringify({ ...JSON.parse(r.kept('1.start')), pid: process.pid, booted: 1 }));
+  fs.writeFileSync(at('1.start'), JSON.stringify({ ...JSON.parse(r.kept('1.start')), pid: process.pid, own: 1 }));
   assert.equal(r.run('--on', r.id(), '--with', 'two').status, 0);
 });
 
@@ -216,4 +217,15 @@ test('the branch named at the end is the one that holds the work, and an argumen
   const r = rig({ one: { js: "require('child_process').execSync('git checkout -q -b feat/x && git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m x');console.log('Done')", more: { env: { NOTE: 'Be brief.\n\tUse tests.' } } }, two: READ });
   r.run('x', '--with', 'one');
   assert.match(r.run('--on', r.id(), '--as', 'reviewer', '--with', 'two').stdout, /The branch: feat\/x\n/);
+});
+
+test('when a runner began is asked once, for a sleep of the computer moves its own clock and not the other one', () => {
+  const r = rig({ one: BUILD });
+  // The computer sleeps for 1000 seconds as soon as the runner has begun.
+  const slept = path.join(r.home, 'slept.mjs');
+  fs.writeFileSync(slept, "import os from 'node:os'; const { uptime } = os; let n = 0; os.uptime = () => uptime() + (n++ ? 1000 : 0);\n");
+  const p = spawnSync(process.execPath, ['--import', pathToFileURL(slept).href, CLI, 'run', 'x', '--with', 'one'], { cwd: r.dir, encoding: 'utf8', env: { ...process.env, OPENFACTORY_HOME: r.home } });
+  assert.equal(p.status, 0, p.stderr);
+  const { up, own } = JSON.parse(r.kept('1.start'));
+  assert.ok(up - own >= 1000, `${up - own}`);
 });

@@ -19,6 +19,7 @@ test('text is edited the same way everywhere, one whole sign at a time', () => {
   assert.deepEqual(type({ text: 'one two' }, 'meta-left', 'x'), { text: 'one xtwo', caret: 5 });
   assert.deepEqual(type({ text: 'one two' }, 'ctrl-w', 'backspace'), { text: 'one', caret: 3 });
   assert.equal(type({ text: 'hi 👩‍💻' }, 'backspace').text, 'hi ');
+  assert.equal(edit({ text: 'ab' }, ' ', 'backspace').text, 'a'); // a terminal sends a sign along with this key, which is no letter
   assert.equal(edit({ text: 'a' }, '', 'escape'), null);
   assert.equal(edit({ text: 'a' }, '\x0b', 'ctrl-k'), null);
   assert.deepEqual([{ name: 'k', ctrl: true }, { name: 'b', meta: true }, { name: 'up' }, {}, { name: 'escape', meta: true }].map(nameOf), ['ctrl-k', 'meta-b', 'up', undefined, 'escape']);

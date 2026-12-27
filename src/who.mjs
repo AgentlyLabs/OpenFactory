@@ -7,7 +7,12 @@ const chatOfAgent = (id) => AGENTS.find((a) => a.id === id)?.chat;
 const NAME = /^[a-z0-9][a-z0-9-]{0,30}$/;
 
 /** What the person set once for everything. */
-const KNOWN = { account: 'string', model: 'string', folder: 'string', opening: 'boolean', update: 'boolean', met: 'boolean' };
+const KNOWN = { account: 'string', model: 'string', folder: 'string', opening: 'boolean', update: 'boolean', met: 'boolean', quiet: 'number', nudge: 'string' };
+/** Settings with a few choices: after how many minutes without a sign an agent counts as quiet, and what the terminal calls the person for. */
+export const CHOICES = { quiet: [3, 5, 10, 20, 0], nudge: ['off', 'needs', 'all'] };
+const USUAL = { quiet: 5, nudge: 'needs' };
+export const chosenOf = (set, key) => (CHOICES[key].includes(set?.[key]) ? set[key] : USUAL[key]);
+export const turnedOn = (set, key) => CHOICES[key][(CHOICES[key].indexOf(chosenOf(set, key)) + 1) % CHOICES[key].length];
 export function settings() {
   const all = Object.assign({}, ...kept('settings'));
   return Object.fromEntries(Object.entries(all).filter(([k, v]) => typeof v === KNOWN[k] && v !== ''));
@@ -53,6 +58,11 @@ export const withPresets = (workers) => [...workers, ...presets().flatMap((p) =>
   return [{ ...w, name: p.name, of: w.name, model: p.model, run: { ...on(ways), ...(events ? { events } : {}), ...(resume ? { resume: on(resume) } : {}) } }];
 })];
 
+/** What an agent may do in here, in the words every card uses. Only one that can be told what it may do can ask on this screen. */
+export function mayWords(id, alone) {
+  const how = chatOfAgent(id)?.ask;
+  return !how ? '' : how.allow ? alone ? 'works by itself' : 'asks first' : how.first.includes('--sandbox') ? "in its sandbox, can't ask" : "by its own rules, can't ask";
+}
 /** What holds for the next message of a chat: the model and the rights last used with this account, until the person says otherwise. An empty
  *  model is the account's own choice again. */
 export function goesOn(chat, account, { model, allow = [], alone } = {}) {

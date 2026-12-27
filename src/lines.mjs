@@ -48,10 +48,12 @@ const number = (n) => {
     ...(n.state === 'ok' ? [['What to do', ['Nothing.']]] : [])],
   ...(n.state === 'over' ? { verb: 'Look into it', task: `One of our numbers is past its limit: "${short(n.title, 300)}" is ${value}, and the limit is ${limit}. It matters because ${ended(short(n.why))} Find out what drives it. Show me the causes with numbers, the largest first, and the smallest fix for each. Change nothing before I say yes.` } : {}) };
 };
-const need = (x) => ({ id: `need:${x.who}|${x.what}`, of: x, title: x.what, state: 'warn', since: x.since, parts: [
+/** The name of a line that is no task. */
+export const idOf = (kind, x) => `${kind}:${x.who}|${x.what}`;
+const need = (x) => ({ id: idOf('need', x), of: x, title: x.what, state: 'warn', since: x.since, parts: [
   ...(x.who ? [['Who asks', [x.who]]] : []), ...(x.why ? [['Behind it', [x.why]]] : []), ...(x.link ? [['Where to answer', [x.link]]] : [])],
 ...(x.closed ? {} : { verb: 'Talk it through', task: `This waits for me: "${short(x.what)}".${x.who ? ` ${short(x.who, 100)} asks.` : ''}${x.why ? ` Behind it: ${ended(short(x.why))}` : ''} Find out what exactly I have to decide, or whether it still needs me at all. Then explain it in plain words, with the choices and your advice. Do nothing before I answer.` }) });
-const work = (x) => ({ id: `work:${x.who}|${x.what}`, of: x, title: x.what, state: 'good', since: x.since, parts: [['Who works on it', [x.who || 'an agent']], ['What to do', ['Nothing. To talk to it, go to the window it runs in.']]] });
+const work = (x) => ({ id: idOf('work', x), of: x, title: x.what, state: 'good', since: x.since, parts: [['Who works on it', [x.who || 'an agent']], ['What to do', ['Nothing. To talk to it, go to the window it runs in.']]] });
 const goal = (g) => ({ id: `goal:${g.title}`, of: g, title: g.title, state: g.look.length || g.ask.length ? 'warn' : 'good', parts: [...(g.owner ? [['Who leads it', [g.owner]]] : []), ...(g.ask.length ? [['For you', g.ask]] : []), ...(g.look.length ? [['Needs a look', g.look]] : []), ...(g.alone.length ? [['Lands alone', g.alone]] : [])] });
 
 const role = (s, r) => ({ id: `role:${r.id}`, of: r, title: r.name, live: true, acts: [{ key: 'g', say: s.ai?.[r.id] ? 'Choose another AI for it' : 'Choose which AI works for it', form: { kind: 'role', role: r.id, name: r.name } }], parts: [

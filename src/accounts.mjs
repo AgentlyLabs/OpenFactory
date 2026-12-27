@@ -9,7 +9,7 @@ import { cleanEnv, factories } from './factories.mjs';
 import { clean } from './keys.mjs';
 import { projectOf } from './live.mjs';
 import { within } from './read.mjs';
-import { added, alive, apart, discard, find, home, keepNew, nameHeld, own, same, signInOf, tail, whereIs, workers } from './run.mjs';
+import { added, apart, discard, find, home, keepNew, lives, nameHeld, own, signInOf, tail, whereIs, workers } from './run.mjs';
 import { presets } from './who.mjs';
 import os from 'node:os';
 
@@ -245,7 +245,7 @@ export const leaveAccount = (a) => { once(path.join(place(), a.name), `left-${a.
 export function unsettled() {
   return fs.readdirSync(place()).flatMap((name) => {
     const { open, by, n } = nameHeld(name);
-    if (!open || (by && alive(by.pid) && same(by.pid, by.at, 60_000))) return [];
+    if (!open || (by && lives(by.pid, { began: by.at }))) return [];
     const agent = agentOf(by?.agent);
     if (agent?.account?.home) return [{ ...rowOf(signInOf(agent, name), true), begun: n }];
     leaveAccount({ name, begun: n }); // it broke off before it said whose sign-in it is, so there is none
