@@ -6,9 +6,9 @@
 
 <h3 align="center">Made by <a href="https://agently.dev/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=openfactory">Agently</a></h3>
 
-<h2 align="center">All your AI plans in one terminal</h2>
+<h2 align="center">All your AI plans. Your own AI factory.</h2>
 
-<p align="center">Connect Claude Code, Codex, Grok and more, with as many accounts as your plans allow.<br>Choose who does what, see every limit, and turn your agents into a factory.</p>
+<p align="center">Connect the AI you already pay for in one terminal. Then let your agents build, check and ship, while you make the decisions.<br><b>The open standard for AI factories.</b></p>
 
 <p align="center"><b><a href="https://openfactory.agently.dev/film.mp4">Watch the film</a></b> · <b><a href="https://openfactory.agently.dev">Try the live demo</a></b> · <a href="#connect-your-ai">Connect your AI</a> · <a href="#start-here">Set up a factory</a></p>
 
@@ -18,6 +18,13 @@
   <img src="https://img.shields.io/badge/dependencies-0-1A7A42" alt="No dependencies">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6550B5" alt="MIT"></a>
 </p>
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="#connect-your-ai"><img src="assets/accounts.webp" width="100%" alt="Two Claude accounts side by side, each with how much of the five hours and of the week is used"></a><br><b>All your AI plans, one terminal</b><br>Claude Code, Codex, Grok and more, with as many accounts as your plans allow. See every limit, and choose who answers.<br><b><a href="#connect-your-ai">Connect your AI</a></b></td>
+<td width="50%" valign="top"><a href="#turn-your-agents-into-a-factory"><img src="assets/factory.webp" width="100%" alt="Four block characters on one conveyor belt: Find, Build, Check and Ship"></a><br><b>Your own AI factory</b><br>One agent builds, your tests check, another agent reviews. Roles, workflows and limits are plain files you own.<br><b><a href="#turn-your-agents-into-a-factory">Set up a factory</a></b></td>
+</tr>
+</table>
 
 ```bash
 npm install -g @agentlylabs/openfactory   # once
@@ -65,22 +72,16 @@ We use the first two ourselves. The others follow their own docs, and we have no
 
 Tokens by day, account, project and model, and how the work ended. It is counted on your computer and stays there.
 
-> ### Don't want to host it yourself? Use Agently Rooms
->
-> **[Agently](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** is the company behind OpenFactory. It gives your team AI agents that each do one job, share one memory of your
-> company, and bring you only the decisions.
->
-> **An Agently Room is this same idea, as an app.** A lead and its agents plan the work, do it and report back in one place, for any kind of work,
-> not only software. Nothing to host, and nothing to set up in a repo.
->
-> **[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** · [Download for Mac](https://agently.dev/download?utm_source=github&utm_medium=readme&utm_campaign=openfactory) · [How the two compare](#agently-the-same-idea-for-your-whole-company)
-
 ## Turn your agents into a factory
 
 **OpenFactory is the open standard for AI factories.** A factory is a place where AI agents do the work and people make the decisions. It needs clear
 roles, a way for work to move, checks that can fail, and limits on what agents decide alone. You get these building blocks as plain files you own.
 
 **The software factory is the first one, and the one we're doubling down on:** agents build, check, review and ship, with any model and any coding agent.
+
+- **Builds with one AI, reviews with another.** Like Claude Code and Codex. What the review finds goes back to be fixed.
+- **Six building blocks, all yours.** [Roles, workflows, checks, limits, a standard and numbers](#what-an-ai-factory-is). Change a page, and it works that way.
+- **You keep the risky calls.** Money, access, deleting and production wait for you.
 
 ### Start here
 
@@ -95,6 +96,16 @@ Set up this project for coding agents. Run `npx --yes github:AgentlyLabs/openfac
 3. **You say what to build.** Your agent builds it, checks it, has a second agent review it, and merges by itself once both are clean.
 
 You decide the risky things: money, access, deleting, production. A project that already has instructions keeps them, and your agent repairs what is wrong.
+
+> ### Don't want to host it yourself? Use Agently Rooms
+>
+> **[Agently](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** is the company behind OpenFactory. It gives your team AI agents that each do one job, share one memory of your
+> company, and bring you only the decisions.
+>
+> **An Agently Room is this same idea, as an app.** A lead and its agents plan the work, do it and report back in one place, for any kind of work,
+> not only software. Nothing to host, and nothing to set up in a repo.
+>
+> **[Try Agently for free](https://agently.dev/?utm_source=github&utm_medium=readme&utm_campaign=openfactory)** · [Download for Mac](https://agently.dev/download?utm_source=github&utm_medium=readme&utm_campaign=openfactory) · [How the two compare](#agently-the-same-idea-for-your-whole-company)
 
 ## One screen for all of it
 
