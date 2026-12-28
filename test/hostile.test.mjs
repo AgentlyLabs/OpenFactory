@@ -103,6 +103,14 @@ test('a fresh copy needs tests in CI, not a linter or an install', () => {
   assert.ok(!ids(audit(project({ 'requirements.txt': 'requests==2.32.0\n' }))).includes('not-locked'));
 });
 
+test('comments in a CI file neither move nor hide the line that runs the tests', () => {
+  const yml = 'jobs:\n\n  # The tests\n  t:\n    steps:\n      - run: npm test\n      # The end\n';
+  for (const body of [yml, yml.replaceAll('\n', '\r\n')]) {
+    const seen = row(audit(project({ ...complete, '.github/workflows/ci.yml': body })), 'fresh-copy').evidence;
+    assert.deepEqual(seen, [{ what: 'tests in CI', file: '.github/workflows/ci.yml', line: 6 }]);
+  }
+});
+
 test("git that can't read the folder is not called a folder without git", posix, () => {
   const dir = project({ 'AGENTS.md': '# x' });
   // Without the machine's own git settings: a CI runner trusts every folder.
