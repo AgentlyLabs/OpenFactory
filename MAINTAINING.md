@@ -6,10 +6,12 @@ For maintainers, and for anyone who builds on the standard and wants to know how
 Agently maintains it. A person decides every merge, release and change to the standard. Agents do much of the work and never decide these.
 
 ## What GitHub holds for us
-- `main` changes only through a pull request, as one commit, with the four tests green on top of the newest `main` and a maintainer's yes. An
-  admin can merge without that yes, never without a pull request or with a red test.
+- Changes land on `development`: a pull request, a maintainer's yes, and the merge queue, which runs the four tests on the result. An admin can
+  merge without that yes, never past the queue.
+- `main` is what people run without naming a version. It only moves forward to a commit of `development` whose four tests are green.
 - A version tag never moves and is never deleted.
-- The jobs can only read, apart from the issue the weekly one opens. No secret is kept on GitHub. Every action is pinned to an exact commit, and
+- The jobs can only read, apart from the issue the weekly one opens and the package [a version tag](.github/workflows/release.yml) prepares on
+  npm. No secret is kept on GitHub. Every action is pinned to an exact commit, and
   Dependabot proposes newer ones.
 - Before you start the tests of someone new, read the whole change: the tests run what is in it.
 
@@ -40,4 +42,5 @@ shows it, then the fix, then a release.
 3. When the steps changed: a whole setup with each agent the README's table marks "Yes", in a new session.
 4. The changelog says what changes for a user. The exact version in the block for agents, the steps and the CI
    template moves with it.
-5. A maintainer says yes, then: the pull request goes into `main`, the tag on that commit, and npm. A version with a harmful fault is marked as deprecated with the reason, never removed.
+5. A maintainer says yes, then: `main` moves to that commit of `development`, and the tag goes on it. The tag prepares the package on npm,
+   and it is public once a maintainer approves it there. A version with a harmful fault is marked as deprecated with the reason, never removed.

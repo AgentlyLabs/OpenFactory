@@ -1,8 +1,9 @@
 name: test
 on:
   push:
-    branches: [main]
+    branches: [main, development]
   pull_request:
+  merge_group:
 # It runs code from people we don't know, so it can only read, and it holds no secret.
 permissions:
   contents: read
@@ -10,7 +11,7 @@ concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # The rule on main names these four jobs. A new name or version changes it there too.
+  # The rules on development and main name these four jobs. A new name or version changes them there too.
   test:
     strategy:
       fail-fast: false
@@ -28,6 +29,13 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
       - run: npm run check
+      - name: What people install starts
+        shell: bash
+        run: |
+          file=$(npm pack --silent --pack-destination "$RUNNER_TEMP")
+          mkdir "$RUNNER_TEMP/try" && cd "$RUNNER_TEMP/try" && npm init -y > /dev/null
+          npm install --silent --ignore-scripts "../$file"
+          npx --no-install openfactory --version
   # GitHub often has no Mac free and cancels the job, so the merge doesn't wait for it: a maintainer runs the tests on a Mac.
   mac:
     if: github.event_name == 'pull_request'
