@@ -10,7 +10,7 @@ import { extras, keep, plan, planDepartment, put, tooWide } from './base.mjs';
 import { git, program, readInside } from './read.mjs';
 import { cleanEnv, endAll, hide, remember, statusOf, withLive } from './factories.mjs';
 import { history } from './history.mjs';
-import { clean } from './keys.mjs';
+import { clean, cleanLines as lines } from './keys.mjs';
 import { depthOf, show } from './open.mjs';
 import { frame, leftOf, SAID, soonest } from './screen.mjs';
 import { accounts, askAccount, usable } from './accounts.mjs';
@@ -216,7 +216,6 @@ function watched(dir, file, asJson) {
 async function runTask(argv) {
   // Set by a Git hook that called us, these would send every Git command of the worker to the person's own folder.
   for (const k of Object.keys(process.env)) if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|PREFIX|OBJECT_DIRECTORY|NAMESPACE)$/.test(k)) delete process.env[k];
-  const lines = (text) => text.split('\n').map(clean).join('\n');
   const value = (flag) => { const i = argv.indexOf(flag); return i < 0 ? undefined : argv.splice(i, 2)[1] ?? ''; };
   const [who, as, id, name, reader, answer, next, say, to] = ['--with', '--as', '--on', '--workflow', '--review-with', '--answer', '--next', '--say', '--to'].map(value);
   const role = as ?? 'builder';

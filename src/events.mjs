@@ -1,11 +1,13 @@
 // What an agent reports while it works, line by line, in one form for all of them: its words, what it did, what it changed, and how it ended. A chat
 // and a step of a task both read it here.
 import path from 'node:path';
-import { clean, seen } from './keys.mjs';
+import { clean, cleanLines, seen } from './keys.mjs';
 
 const json = (t) => { try { return JSON.parse(t); } catch { return null; } };
 const words = (x) => clean(typeof x === 'string' ? x : Array.isArray(x) ? x.join(' ') : x === undefined || x === null ? '' : JSON.stringify(x));
 export const tidy = (t) => String(t ?? '').split('\n').map(clean).join('\n').trim();
+// What it says can hold code, so there the tabs stay.
+const answer = (t) => cleanLines(String(t ?? '')).trim();
 const short = (file, folder) => { const r = path.relative(folder, String(file ?? '')); return clean(r && !r.startsWith('..') ? r : String(file ?? '')); };
 
 // What a tool did, in a few words of ours. The agent's own words come first where it gives some.
@@ -15,7 +17,7 @@ const doing = (name, i, folder) => (['Edit', 'Write'].includes(name) ? changed(i
 
 const ENDED = { completed: 'done', failed: 'failed' };
 // Words that came in pieces are one text once a step or the end follows them.
-const settle = (a) => { if (a.live.trim()) a.items.push({ kind: 'text', text: tidy(a.live) }); a.live = ''; };
+const settle = (a) => { if (a.live.trim()) a.items.push({ kind: 'text', text: answer(a.live) }); a.live = ''; };
 // The other agents name their tools and what goes into them each in their own way.
 const SAME = { edit: 'Edit', search_replace: 'Edit', replace_file_content: 'Edit', write: 'Write', write_to_file: 'Write', read: 'Read', read_file: 'Read', view_file: 'Read', grep: 'Grep', grep_search: 'Grep', glob: 'Glob' };
 const FIELD = { file_path: ['file_path', 'filePath', 'path', 'TargetFile', 'AbsolutePath'], old_string: ['old_string', 'oldString', 'TargetContent'], new_string: ['new_string', 'newString', 'ReplacementContent'], content: ['content', 'contents', 'CodeContent'], pattern: ['pattern', 'Query'], command: ['command', 'CommandLine'], description: ['description'] };
@@ -42,7 +44,7 @@ const PARSE = {
     if (typeof model === 'string' && !model.startsWith('<')) a.ran = model;
     if (d.type === 'stream_event' && d.event?.delta?.type === 'text_delta') a.live += d.event.delta.text;
     if (d.type === 'assistant') for (const c of d.message?.content ?? []) {
-      if (c.type === 'text') { a.items.push({ kind: 'text', text: tidy(c.text) }); a.live = ''; }
+      if (c.type === 'text') { a.items.push({ kind: 'text', text: answer(c.text) }); a.live = ''; }
       if (c.type === 'tool_use') a.items.push({ ...doing(c.name, c.input ?? {}, folder), id: c.id, state: 'running' });
     }
     if (d.type === 'user') for (const c of Array.isArray(d.message?.content) ? d.message.content : []) { const at = c.type === 'tool_result' && a.items.find((x) => x.id === c.tool_use_id); if (at) at.state = c.is_error ? 'failed' : 'done'; }
@@ -53,7 +55,7 @@ const PARSE = {
     if (d.type === 'thread.started') a.session = d.thread_id;
     const i = d.item;
     if (i && /^item\./.test(d.type)) {
-      const now = i.type === 'agent_message' ? { kind: 'text', text: tidy(i.text) } : i.type === 'command_execution' ? { kind: 'did', what: clean(i.command) } : i.type === 'file_change' ? { kind: 'did', what: `Changed ${(i.changes ?? []).map((c) => clean(c.path)).join(', ')}` } : i.type === 'web_search' ? { kind: 'did', what: `Searched the web for ${clean(i.query)}` } : null;
+      const now = i.type === 'agent_message' ? { kind: 'text', text: answer(i.text) } : i.type === 'command_execution' ? { kind: 'did', what: clean(i.command) } : i.type === 'file_change' ? { kind: 'did', what: `Changed ${(i.changes ?? []).map((c) => clean(c.path)).join(', ')}` } : i.type === 'web_search' ? { kind: 'did', what: `Searched the web for ${clean(i.query)}` } : null;
       if (now) { const at = a.items.findIndex((x) => x.id === i.id); const whole = { ...now, id: i.id, state: d.type !== 'item.completed' ? 'running' : i.status === 'failed' ? 'failed' : 'done' }; if (at < 0) a.items.push(whole); else a.items[at] = whole; }
     }
     if (d.type === 'turn.completed') a.done = true;
@@ -72,7 +74,7 @@ const PARSE = {
   opencode(d, a, folder) {
     if (d.sessionID) a.session = d.sessionID;
     const p = d.part ?? {};
-    if (d.type === 'text') a.items.push({ kind: 'text', text: tidy(p.text) });
+    if (d.type === 'text') a.items.push({ kind: 'text', text: answer(p.text) });
     if (d.type === 'tool_use') a.items.push({ ...used(p.tool, p.state?.input ?? {}, folder), id: p.callID ?? p.id, state: p.state?.status === 'error' ? 'failed' : 'done' });
     if (d.type === 'step_finish' && p.reason !== 'tool-calls') a.done = true;
     if (d.type === 'error') a.error = tidy(d.error?.data?.message ?? d.error?.message ?? d.message ?? d.error?.name) || 'It ended with an error';
@@ -97,5 +99,5 @@ export function answerOf(agent, text, folder = '') {
   for (const l of text.split('\n')) { const d = l && json(l); if (d && typeof d === 'object') try { PARSE[agent]?.(d, a, folder); } catch { /* a line in a form we don't know */ } }
   // Whatever an agent sent, only words go on to the screen.
   const items = a.items.map((i) => ({ ...i, ...Object.fromEntries(['what', 'file'].filter((k) => k in i).map((k) => [k, words(i[k])])) }));
-  return { ...a, items, ran: typeof a.ran === 'string' ? clean(a.ran).slice(0, 80) : null, final: tidy(a.final ?? items.findLast((i) => i.kind === 'text')?.text), session: typeof a.session === 'string' ? a.session : null, live: tidy(a.live) };
+  return { ...a, items, ran: typeof a.ran === 'string' ? clean(a.ran).slice(0, 80) : null, final: answer(a.final ?? items.findLast((i) => i.kind === 'text')?.text), session: typeof a.session === 'string' ? a.session : null, live: answer(a.live) };
 }

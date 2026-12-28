@@ -120,7 +120,7 @@ export function stopChat(chat, by = stopRun) {
   return ours;
 }
 // A question mark anywhere near the end holds what waits, in a link and in code too: held once too often is better than taken for the answer.
-const asks = (text) => /[?？؟]/.test(text.slice(-1500));
+const asks = (text) => /[?？؟]/.test(text.replace(/\t+/g, ' ').slice(-1500));
 /** Whether what waits first was there before the chat was handed over. It was written for another moment, so no answer after that sends it. */
 export const stays = (chat) => chat.waits?.[0]?.n <= Math.max(0, ...chat.turns.map((t) => t.kept ?? 0));
 /** Why a waiting message is not sent by itself, or null when the answer before it ended well. */

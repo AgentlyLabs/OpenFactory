@@ -32,7 +32,7 @@ function filled(line, width, first = '', look) {
   return rows.map((r, i) => `${i ? indent : first}${drawn(r, look)}`);
 }
 /** A line of code keeps its spaces, and goes on in the next row when it is too long, so it can be read and copied whole. */
-const codeRows = (line, width) => broken(line.replaceAll('\t', '  '), width);
+const codeRows = (line, width) => broken(line, width);
 const isRow = (l) => { const t = l.trim(); return t.length > 2 && t.length <= LONG && t.startsWith('|') && t.endsWith('|'); };
 /** A table stands in columns where it fits. Where it does not, every cell is still there in full, one under the other. */
 function table(lines, width) {
@@ -49,7 +49,7 @@ export function prose(text, width) {
   const add = (list) => { for (const l of list) out.push(l); };
   const shut = () => { const w = width - 2; for (const l of code.lines) for (const r of codeRows(l, w - 2)) out.push(on(pad(` ${ink(r, CODE)}`, w), 'raised')); code = null; };
   const settle = () => { if (rows.length) add(rows.length > 1 ? table(rows, width) : filled(rows[0], width)); rows = []; };
-  for (const line of text.split('\n')) {
+  for (const line of text.replaceAll('\t', '  ').split('\n')) {
     const bare = line.trim();
     const [sign] = /^(?:`{3,}|~{3,})/.exec(bare) ?? [];
     if (code) { if (sign && sign === bare && sign[0] === code.sign[0] && sign.length >= code.sign.length) shut(); else code.lines.push(line.startsWith(code.indent) ? line.slice(code.indent.length) : line); continue; }

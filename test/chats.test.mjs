@@ -231,6 +231,7 @@ test('an error that is tried again ends nothing, and counts only when nothing fo
   assert.deepEqual([answerOf('codex', again).error, answerOf('codex', again).hint], [null, 'Reconnecting 1/5']);
   assert.equal(answerOf('codex', `${again}\n{"type":"turn.completed"}`).error, null);
   assert.equal(answerOf('codex', '{"type":"turn.failed","error":{"message":"No more"}}').error, 'No more');
+  assert.equal(answerOf('codex', '{"type":"turn.failed","error":{"message":"panic\\n\\tmain.go:5"}}').error, 'panic\n main.go:5'); // drawn as plain words, so without tabs
 });
 
 test('a session is gone on with only when the agent itself began it, and a model is never an option', { skip: process.platform === 'win32' }, async () => {
@@ -295,6 +296,9 @@ test('an answer is drawn as text, and what is no mark stays as it was written', 
   const code = show('```js\nif (a) {\n    **b**\n```\nafter');
   assert.deepEqual(code.map((l) => l.trimEnd()), [' if (a) {', '     **b**', 'after']);
   assert.match(show('```\nstill coming')[0], /still coming/); // the end is not written yet
+  // Go and Makefiles come with tabs, and each one is still a step to the right.
+  const [go] = answerOf('claude-code', JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: '```go\nif ok {\n\tfor {\n\t\treturn\n\t}\n}\n```\n- one\n\t- two' }] } })).items;
+  assert.deepEqual(show(go.text).map((l) => l.trimEnd()), [' if ok {', '   for {', '     return', '   }', ' }', '• one', '  • two']);
   for (const w of [10, 24, 60]) for (const t of ['長い '.repeat(30), 'x'.repeat(200), `- ${'word '.repeat(30)}`, `\`\`\`\n${'y'.repeat(90)}\n\`\`\``, `> ${'q '.repeat(60)}`]) assert.ok(prose(t, w).every((l) => size(l) <= w), `${t.slice(0, 8)} at ${w}`);
   assert.equal(show(`\`\`\`\n${'y'.repeat(90)}\n\`\`\``, 24).join('').replace(/ /g, ''), 'y'.repeat(90)); // code is never cut
 });

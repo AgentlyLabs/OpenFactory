@@ -2,7 +2,7 @@
 // something. A step of anyone else, like merging or putting it live, is where it stops: that is for the person, or the agent that called us.
 import { HOMES, isFactory, readFactory } from './factory.mjs';
 import { git, readInside } from './read.mjs';
-import { load, note, place, said, standing, step } from './run.mjs';
+import { lastLine, load, note, place, said, standing, step } from './run.mjs';
 
 const TIMES = 3; // the same step for one task: more of it means the plan is wrong, and not the work
 // One role for a step. With several, the page doesn't say whether each of them does it or any one, so a person starts those.
@@ -96,7 +96,7 @@ export const reading = (flow, at, role) => at.reads || !flow.roles[role].edits;
 
 // The last line a worker wrote, as one of the ways this step has.
 const way = (at) => (text) => {
-  const line = text.split('\n').at(-1).replace(/[*_`#]/g, '').trim();
+  const line = lastLine(text);
   const ask = /^ask: *(\S.*)$/i.exec(line)?.[1];
   const next = /^next: *([\p{L}\p{N} -]+?)\.?$/iu.exec(line)?.[1].toLowerCase().replace(/ +/g, '-');
   return ask ? { ask } : at.next.some((n) => n.to === next) ? { next } : { why: 'did not say which step comes next' };
@@ -133,7 +133,7 @@ You are still the ${s.role}, in the same folder and with the same limits: never 
 If this needs no change${reads ? ' and your verdict stays' : ''}, answer in a few plain sentences and end with one last line, exactly "Only an answer". Otherwise do it. Your last message is then the handover for the next worker, who knows only that, and ends with one last line, exactly one of these:
 ${at ? `${at.next.map((n) => `Next: ${n.to}${n.when ? `   (${n.when})` : ''}`).join('\n')}\nAsk: <one question>` : reads ? 'Verdict: ready\nVerdict: not ready' : 'Done'}`;
   const judge = (words, { changed }) => {
-    const last = words.split('\n').at(-1).replace(/[*_`#]/g, '').trim();
+    const last = lastLine(words);
     // What changed files was more than an answer, whatever it says.
     if (ONLY.test(last)) return changed ? { next: at?.next[0].to } : { only: true };
     if (at) return way(at)(words);
