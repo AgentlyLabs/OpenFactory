@@ -63,7 +63,7 @@ test('work that never gets through stops after three times', () => {
 });
 
 test('a question stops the work, and the answer reaches the one who asked', () => {
-  const r = rig("console.log(told.includes('green tea')?'Wrote it\\nNext: read':'Open\\nAsk: Which tea?')", "console.log('Fine\\nNext: publish')");
+  const r = rig("console.log(told.includes('green tea')?'Wrote it\\nNext:\\tread':'Open\\nAsk:\\tWhich tea?')", "console.log('Fine\\nNext: publish')");
   const open = r.run('x', '--workflow', 'page');
   assert.equal(open.status, 1);
   assert.match(open.stdout, /needs an answer: Which tea\?[\s\S]*--answer/);

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { answerOf, canRead } from './events.mjs';
-import { clean } from './keys.mjs';
+import { clean, cleanLines as lines } from './keys.mjs';
 import { git, program } from './read.mjs';
 
 export const home = () => path.resolve(process.env.OPENFACTORY_HOME ?? path.join(os.homedir(), '.openfactory'));
@@ -20,7 +20,6 @@ export const find = (command, dir) => {
 export const whereIs = (agent, dir) => (program(agent.command, dir) ? agent.command : (agent.places ?? []).map((p) => p.replace(/^~/, os.homedir())).find((p) => path.isAbsolute(p) && find(p, dir)) ?? null);
 const NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const SECRET = /(^|_)(key|token|secret|password|passwd|headers)$/i;
-const lines = (text) => text.split('\n').map(clean).join('\n');
 const stop = (why) => { throw new Error(why); };
 const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
@@ -71,7 +70,7 @@ function listedWorkers(agents, dir) {
     if (!run) bad('needs an "agent" that can run without a person, or its own "command" and "run"');
     if (!strings(run.builder) || !strings(run.reviewer) || ![run.builder, run.reviewer].every((r) => r.includes('{task}'))) bad('needs "run" with a "builder" and a "reviewer" list, each with "{task}" in it');
     const env = w.env ?? {};
-    if (Object.entries(env).some(([k, v]) => SECRET.test(k) || typeof v !== 'string') || [...Object.values(env), ...run.builder, ...run.reviewer].some((v) => lines(v) !== v.replace(/\t/g, ' ') && lines(v) !== v)) bad('has a key in it. Sign in with the tool itself; no key belongs here');
+    if (Object.entries(env).some(([k, v]) => SECRET.test(k) || typeof v !== 'string') || [...Object.values(env), ...run.builder, ...run.reviewer].some((v) => lines(v) !== v)) bad('has a key in it. Sign in with the tool itself; no key belongs here');
     if (w.minutes !== undefined && !(w.minutes > 0)) bad('needs "minutes" above 0');
     if (w.push !== undefined && typeof w.push !== 'boolean') bad('needs "push" to be true or false');
     return { name: w.name, ...(agent ? { agent: agent.id } : {}), command: w.command ?? agent?.command ?? bad('needs a "command"'), run, ...speaks(agent, run), env, minutes: w.minutes ?? 60, ...(w.push ? { push: true } : {}) };
@@ -270,6 +269,8 @@ export function start(dir, task, { now = new Date(), ...more } = {}) {
 }
 
 const line = (text) => clean(text.split('\n')[0]).slice(0, 200);
+/** The last line a worker wrote, which says how it went, without marks and tabs. */
+export const lastLine = (text) => text.split('\n').at(-1).replace(/\t+/g, ' ').replace(/[*_`#]/g, '').trim();
 
 /** The steps that say where a task stands: a question somebody only answered, or could not, moves nothing. */
 export const standing = (steps) => steps.slice(0, steps.findLastIndex((s) => !(s.asked && !s.running && (s.only || (!s.ok && s.changed === false)))) + 1);
@@ -348,7 +349,7 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
   const other = !!session && !!heard?.done && heard.session !== session; // it knows nothing of what the one before it did
   const handover = end(at('md'), 12000);
   const judged = judge?.(handover, { changed: !same });
-  const verdict = !judge && role === 'reviewer' ? /^verdict: (ready|not ready)\.?$/i.exec(handover.split('\n').at(-1).replace(/[*_`#]/g, '').trim())?.[1].toLowerCase() : undefined;
+  const verdict = !judge && role === 'reviewer' ? /^verdict: (ready|not ready)\.?$/i.exec(lastLine(handover))?.[1].toLowerCase() : undefined;
   const why = r.why === 'time' ? `stopped after ${worker.minutes} minutes` : r.why === 'you' ? 'was stopped by you' : r.error ? r.error.message : r.code !== 0 ? `ended with code ${r.code ?? r.signal}${heard?.error ? `: ${line(heard.error)}` : ''}` : heard?.error ? `ended with an error: ${line(heard.error)}` : heard && !heard.done ? 'ended before it was done' : other ? 'answered in another session, so it does not remember this task'
     : mode === 'reviewer' && !same ? (before && after ? 'the reviewer changed files, so this review does not count' : 'Git could not compare the files, so this review does not count')
       : !handover ? 'said nothing at the end' : judge ? judged.why ?? '' : role === 'reviewer' && !verdict ? 'the review ended without a verdict' : '';

@@ -35,6 +35,17 @@ test('a task is built apart from the project, and the next worker gets the hando
   assert.match(r.run().stdout, /Workers: one, two\nTasks:\n {2}\d+-make-it-two\n {4}builder one: done · reviewer two: ready/);
 });
 
+test('code in a handover keeps its tabs, for the next worker and in what is printed, and a key behind a tab stays hidden', () => {
+  const code = 'test:\n\tgo test ./...\n\nif ok {\n\tfor {\n\t\treturn\n\t}\n}';
+  const r = rig({ one: `console.log(${JSON.stringify(`Open:\n${code}\nTOKEN=\t`)}+'9f8e7d6c'.repeat(3)+'\\nDone')`, two: "console.log(process.argv[1]);console.log('Verdict:\\tready')" });
+  const built = r.run('x', '--with', 'one');
+  assert.ok(built.stdout.includes(code), built.stdout + built.stderr);
+  const read = r.run('--on', r.id(), '--as', 'reviewer', '--with', 'two');
+  assert.ok(read.stdout.includes(code), read.stdout + read.stderr);
+  assert.equal(read.status, 0); // a tab in the last line hides no verdict
+  for (const out of [built.stdout, read.stdout]) { assert.match(out, /TOKEN=\t\[hidden\]/); assert.doesNotMatch(out, /9f8e/); }
+});
+
 test('the same words twice in one second are two tasks', () => {
   const r = rig({ one: BUILD });
   const js = `import(${JSON.stringify(pathToFileURL(path.join(path.dirname(CLI), 'run.mjs')).href)}).then((m) => { const now = new Date(); for (let i = 0; i < 3; i++) console.log(m.start(process.cwd(), 'make it two', { now }).branch); })`;
