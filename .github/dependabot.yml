@@ -1,0 +1,12 @@
+# The package has no dependencies. Only the actions of our own jobs are kept up to date, and each update waits a week.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
