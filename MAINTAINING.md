@@ -6,8 +6,8 @@ For maintainers, and for anyone who builds on the standard and wants to know how
 Agently maintains it. A person decides every merge, release and change to the standard. Agents do much of the work and never decide these.
 
 ## What GitHub holds for us
-- Changes land on `development`: a pull request, a maintainer's yes, and the merge queue, which runs the four tests on the result. An admin can
-  merge without that yes, never past the queue.
+- Changes land on `development`: a maintainer puts the pull request into the merge queue, which is the yes to it, and the queue runs the four
+  tests on the result. Nobody gets past the queue.
 - `main` is what people run without naming a version. Only an admin moves it, only forward, and only to a commit whose four tests are green. That
   it is one of `development` is on us; a tag on any other commit prepares nothing on npm.
 - A version tag never moves and is never deleted.
