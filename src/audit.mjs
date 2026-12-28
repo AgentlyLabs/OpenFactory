@@ -400,7 +400,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
 
   // --- CI: upkeep, a fresh copy, the second review ----------------------------------------------------------------------
   const workflows = find(/^\.github\/workflows\/.+\.ya?ml$|^(\.gitlab-ci\.yml|\.circleci\/config\.yml|azure-pipelines\.yml|Jenkinsfile|\.buildkite\/.+\.ya?ml|bitbucket-pipelines\.yml)$/);
-  const live = (f) => read(f).replace(/^\s*#.*$/gm, '');
+  const live = (f) => read(f).replace(/^[ \t]*#.*$/gm, ''); // not \s: it takes line breaks along, and the lines after it move
   const withAgent = workflows.filter((f) => agentsKnown.some((a) => a.ci?.test(live(f))));
   const SCHEDULED = /^\s*-?\s*schedules?:|CI_PIPELINE_SOURCE\s*==\s*["']schedule|^\s*-\s*schedules\s*$/m;
   const upkeep = withAgent.find((f) => SCHEDULED.test(live(f)));
