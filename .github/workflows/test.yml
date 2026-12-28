@@ -3,22 +3,42 @@ on:
   push:
     branches: [main]
   pull_request:
+# It runs code from people we don't know, so it can only read, and it holds no secret.
 permissions:
   contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # The rule on main names these four jobs. A new name or version changes it there too.
   test:
     strategy:
       fail-fast: false
       matrix:
-        # Every pull request and so every release runs on all three. GitHub often has no Mac free and cancels the job, which
-        # would turn the badge of main red without a failed test, so a push to main runs on the other two.
-        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        os: [ubuntu-latest, windows-latest]
         node: [18, 22]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: npm run check
+  # GitHub often has no Mac free and cancels the job, so the merge doesn't wait for it: a maintainer runs the tests on a Mac.
+  mac:
+    if: github.event_name == 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
       - run: npm test
       - run: npm run check

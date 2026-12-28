@@ -1,0 +1,16 @@
+name: Something doesn't work
+description: A command, the screen, a chat or a task does something wrong.
+body:
+  - type: textarea
+    attributes:
+      label: What you did, and what happened
+      description: The command and what it printed. Take out keys, names and anything private first.
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What you expected }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Versions, description: "From openfactory --version and node --version, and your system" }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Which agent, description: "Claude Code, Codex or another one, if it was part of it" }

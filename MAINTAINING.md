@@ -5,6 +5,14 @@ For maintainers, and for anyone who builds on the standard and wants to know how
 ## Who decides
 Agently maintains it. A person decides every merge, release and change to the standard. Agents do much of the work and never decide these.
 
+## What GitHub holds for us
+- `main` changes only through a pull request, as one commit, with the four tests green on top of the newest `main` and a maintainer's yes. An
+  admin can merge without that yes, never without a pull request or with a red test.
+- A version tag never moves and is never deleted.
+- The jobs can only read, apart from the issue the weekly one opens. No secret is kept on GitHub. Every action is pinned to an exact commit, and
+  Dependabot proposes newer ones.
+- Before you start the tests of someone new, read the whole change: the tests run what is in it.
+
 ## How the standard changes
 1. **It starts with a real case,** in an issue: a project where the standard was wrong, or missed what went wrong.
 2. **A row needs a test a script can run,** must hold for every agent, and says what must be true, never how.
@@ -27,9 +35,9 @@ It goes before everything else, because one costs more trust than ten true findi
 shows it, then the fix, then a release.
 
 ## A release
-1. The tests pass on Linux, macOS and Windows, with Node 18 and 22.
+1. The tests pass on Linux and Windows with Node 18 and 22, and on a Mac.
 2. The audit runs on a dozen real public projects, read only. Every ✗ that is new is checked by hand.
 3. When the steps changed: a whole setup with each agent the README's table marks "Yes", in a new session.
 4. The changelog says what changes for a user. The exact version in the block for agents, the steps and the CI
    template moves with it.
-5. A maintainer says yes, then: tag, npm, and `main`. A version with a harmful fault is marked as deprecated with the reason, never removed.
+5. A maintainer says yes, then: the pull request goes into `main`, the tag on that commit, and npm. A version with a harmful fault is marked as deprecated with the reason, never removed.
