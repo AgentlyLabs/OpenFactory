@@ -8,7 +8,8 @@ Agently maintains it. A person decides every merge, release and change to the st
 ## What GitHub holds for us
 - Changes land on `development`: a pull request, a maintainer's yes, and the merge queue, which runs the four tests on the result. An admin can
   merge without that yes, never past the queue.
-- `main` is what people run without naming a version. It only moves forward to a commit of `development` whose four tests are green.
+- `main` is what people run without naming a version. Only an admin moves it, only forward, and only to a commit whose four tests are green. That
+  it is one of `development` is on us; a tag on any other commit prepares nothing on npm.
 - A version tag never moves and is never deleted.
 - The jobs can only read, apart from the issue the weekly one opens and the package [a version tag](.github/workflows/release.yml) prepares on
   npm. No secret is kept on GitHub. Every action is pinned to an exact commit, and

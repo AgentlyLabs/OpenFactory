@@ -1,9 +1,9 @@
 name: test
 on:
   push:
-    branches: [main, development]
+    branches: [main]
   pull_request:
-  merge_group:
+  merge_group: # what goes into development: the queue tests the very commit that lands
 # It runs code from people we don't know, so it can only read, and it holds no secret.
 permissions:
   contents: read

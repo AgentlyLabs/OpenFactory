@@ -18,10 +18,11 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
-      - name: The tag is the version, on main
+      - name: The tag is the version, on main, and came through development
         run: |
           [ "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")" ]
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/development
       - run: npm test
   # Only this job can speak to npm, and it runs none of our code.
   npm:
