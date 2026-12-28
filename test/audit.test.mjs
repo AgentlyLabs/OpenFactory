@@ -82,9 +82,17 @@ test('commands that are fine: in a workspace package, from a dependency, or warn
   const quiet = (files) => assert.ok(!ids(audit(project(files))).includes('dead-command'));
   quiet({ 'package.json': pkg, 'apps/web/package.json': { scripts: { dev: 'vite' } }, 'AGENTS.md': '`pnpm --filter web dev`' });
   quiet({ 'package.json': { ...pkg, devDependencies: { vitest: '1' } }, 'AGENTS.md': '`pnpm vitest run`' });
+  // What a package calls its program is not its own name: tsc is in typescript, changeset in @changesets/cli.
+  for (const c of ['pnpm changeset', 'pnpm tsc --noEmit', 'yarn tsc', 'yarn run tsc', 'bun run tsc', 'pnpm recursive run build']) quiet({ 'package.json': pkg, 'AGENTS.md': `\`${c}\`` });
   quiet({ 'package.json': pkg, 'AGENTS.md': 'Never use `npm run nope`.' });
   quiet({ Makefile: 'include other.mk\ncheck:\n\techo\n', 'AGENTS.md': '`make ship`' });
   quiet({ justfile: 'fmt arg="x":\n  echo\n', 'AGENTS.md': '`just fmt`' });
+});
+
+test('a word that is only ever a script is still missed, and so is all that npm and pnpm run', () => {
+  const level = (c) => of(audit(project({ 'package.json': pkg, 'AGENTS.md': `\`${c}\`` })), 'dead-command').map((f) => f.level).join();
+  for (const c of ['npm run tsc', 'pnpm run tsc', 'yarn run lint', 'bun run lint:fix', 'yarn start']) assert.equal(level(c), 'problem', c);
+  for (const c of ['pnpm lint', 'yarn build:fast']) assert.equal(level(c), 'warn', c);
 });
 
 test('knows Makefile targets', () => {

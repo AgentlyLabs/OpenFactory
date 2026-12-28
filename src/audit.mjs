@@ -183,7 +183,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
         const known = targets[s.tool] ?? scripts;
         const key = `${s.tool} ${s.name}`;
         if (NEGATED.test(c.prose.split(c.code)[0].slice(-60)) && !c.fence) continue;
-        if (!known.has(s.name) && !seen.has(key)) {
+        if (!known.has(s.name) && !s.program && !seen.has(key)) {
           if (s.tool === 'make' && (patternRules || (!makefiles.length && find(/CMakeLists\.txt$|(^|\/)configure(\.ac)?$/).length))) continue;
           if (s.tool === 'just' && justElsewhere) continue;
           // An unlabelled block can be prose: "make sure the tests pass".
