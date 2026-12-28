@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.23.0
+
+- **Fewer false alarms about commands.** The audit no longer calls `bun run tsc` or `pnpm changeset` a missing script: a package can bring a program with another name than its own. After `pnpm`, `yarn` and `bun`, only a word that is always meant as a script is still missed, like `lint` or anything with a `:`. The check of the instructions can go from ✗ to pass. By @juno-kyojin.
+- **Code keeps its tabs.** A Makefile or a page of Go comes through whole in a handover, in an answer and when another account goes on with a chat. By @juno-kyojin.
+- **Comments in a CI file no longer move or hide the line that runs the tests.** By @juno-kyojin.
+- **A file name made to keep the audit busy no longer does.** One with a long run of `a_` in it could stop the audit for minutes.
+- **An account can be called `client-work` while another one is shown as `work`.** Only whose AI it is counts as the same name.
+- **The first agent always hears what was left to you.** It didn't when the first step names two roles and you sent the work on yourself.
+- **Without a version you get the newest release.** `npx github:AgentlyLabs/openfactory` reads `main`, which only holds released versions from now on. Changes land on `development` first, and [CONTRIBUTING.md](https://github.com/AgentlyLabs/openfactory/blob/main/CONTRIBUTING.md) says how yours goes in.
+
 ## 1.22.0
 
 - **Give your accounts the names you use.** Open an account and press `e`. The new name stands in the menu, on the first page, in "Who is doing what" and wherever you choose an account, and `/account` finds it. A task's own page keeps the name it was given to. Its sign-in, its chats and what it used stay as they are, and an empty name brings the old one back.

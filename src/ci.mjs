@@ -27,11 +27,11 @@ export function runsTests(command, scripts = {}, depth = 0) {
   if (/^(mvn|mvnw)$/.test(head) && /-D(skipTests|maven\.test\.skip)\b(?!=false)/.test(command)) return false;
   if (/^(\.\/|bin\/|scripts?\/)([\w.-]+\/)*(run[-_])?tests?$/.test(w[0] ?? '')) return true;
   if (/^gradlew?$/.test(head) && /\s(-x|--exclude-task)\s+:?([\w-]+:)*test\b/.test(command)) return false;
-  if (/^(run[-_])?tests?([-_]\w+)*\.(sh|py|m?js|ts)$/.test(head)) return true;
+  if (/^(run[-_])?tests?([-_][\w-]*)?\.(sh|py|m?js|ts)$/.test(head)) return true;
   if (/^(node|python[\d.]*|ruby|php|tsx|ts-node)$/.test(head)) {
     if (head === 'node' && rest.includes('--test')) return true;
     if (/(^|\/)(manage\.py|artisan)$/.test(words[0] ?? '')) return words[1] === 'test';
-    return /(^|\/)(run[-_])?tests?([-_]\w+)*\.(py|m?js|ts|rb|php)$/.test(words[0] ?? '');
+    return /(^|\/)(run[-_])?tests?([-_][\w-]*)?\.(py|m?js|ts|rb|php)$/.test(words[0] ?? '');
   }
   if (/^docker(-compose)?$/.test(head)) {
     const at = rest.findIndex((x) => x === 'run' || x === 'exec');
