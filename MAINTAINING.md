@@ -7,11 +7,11 @@ Agently maintains it. A person decides every merge, release and change to the st
 
 ## What GitHub holds for us
 - `main` changes only through a pull request, as one commit, with the four tests green on top of the newest `main` and a maintainer's yes. An
-  admin can merge without that yes, never without a pull request.
+  admin can merge without that yes, never without a pull request or with a red test.
 - A version tag never moves and is never deleted.
 - The jobs can only read, apart from the issue the weekly one opens. No secret is kept on GitHub. Every action is pinned to an exact commit, and
   Dependabot proposes newer ones.
-- Before you start the tests of someone new, read what the change does to `.github/`, `package.json` and `test/`: they run what it says.
+- Before you start the tests of someone new, read the whole change: the tests run what is in it.
 
 ## How the standard changes
 1. **It starts with a real case,** in an issue: a project where the standard was wrong, or missed what went wrong.
