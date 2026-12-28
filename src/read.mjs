@@ -138,7 +138,12 @@ export function codeIn(text) {
 
 export const NEGATED = /\b(never|don'?t|do not|not|no longer|instead of|avoid|must not|without|rather than|cannot|can'?t)\b/i;
 
-// Which script a command runs: { tool, name, sure } or null. `sure` is false where the word may be a binary.
+// Words that are always meant as a script, like any with a ":". Every other one can be a program of a package: tsc is in typescript, changeset in
+// @changesets/cli, and neither package.json nor the lockfile of pnpm says so.
+const ONLY_A_SCRIPT = /:|^(test|start|build|check|clean|coverage|deploy|dev|docs|e2e|fmt|format|generate|lint|preview|type-?check|watch)$/;
+
+// Which script a command runs: { tool, name, sure, program } or null. `sure` is false where the word may be a binary, and `program` is true where
+// nobody can tell it from one.
 export function scriptOf(cmd) {
   const part = cmd.trim().replace(/^(?:[A-Z_][A-Z0-9_]*=\S+\s+)+/, '');
   const w = part.split(/\s+/);
@@ -163,11 +168,12 @@ export function scriptOf(cmd) {
   if (!name || !/^[a-zA-Z@][\w:./@-]*$/.test(name)) return null;
   if (tool === 'bun' && /[./]/.test(name)) return null; // bun runs files too
   const shown = w.slice(0, i + 1).join(' '); // never the arguments: they can hold a key
-  if (ran) return { tool, name, sure: true, shown };
+  const program = !ONLY_A_SCRIPT.test(name);
+  if (ran) return { tool, name, sure: true, program: program && (tool === 'yarn' || tool === 'bun'), shown };
   if (tool === 'npm') return ['test', 'start', 'stop', 'restart', 't'].includes(name) ? { tool, name: name === 't' ? 'test' : name, sure: true, shown } : null;
   if (tool === 'bun') return null;
   if (PM_WORDS.has(name)) return null;
-  return { tool, name, sure: name === 'test' || name === 'start', shown };
+  return { tool, name, sure: name === 'test' || name === 'start', program, shown };
 }
 
 export const PATHLIKE = /^(?:\.\/)?(?:[\w.@()[\]+-]+\/)+[\w.@()[\]+-]+\.[A-Za-z][A-Za-z0-9]{0,9}$/;
