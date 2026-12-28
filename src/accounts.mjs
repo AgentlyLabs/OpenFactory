@@ -299,7 +299,7 @@ export function workOf(tasks, now = Date.now(), presets = []) {
 const slug = (words) => words.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const refused = (id, all = accounts()) => {
   const held = nameHeld(id);
-  return AGENTS.some((a) => a.id === id) ? `${id} is the name of an agent itself` : held.open ? `A sign-in for ${id} is going on already` : held.kept || all.some((a) => a.name === id || (a.label && [id, slug(called({ agent: a.agent, name: id })[1])].includes(slug(a.label)))) ? `There is an account called ${id} already` : presets().some((p) => p.name === id) ? `A preset is called ${id} already` : null;
+  return AGENTS.some((a) => a.id === id) ? `${id} is the name of an agent itself` : held.open ? `A sign-in for ${id} is going on already` : held.kept || all.some((a) => a.name === id || (slug(a.label ?? '') && [id, slug(called({ agent: a.agent, name: id })[1])].includes(slug(a.label)))) ? `There is an account called ${id} already` : presets().some((p) => p.name === id) ? `A preset is called ${id} already` : null;
 };
 /** A name for one more sign-in of an agent, so nobody has to think of one. */
 export function readyName(agent, brand, all = accounts()) {

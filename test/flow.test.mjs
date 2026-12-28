@@ -53,10 +53,12 @@ test('steps before the first agent are named, with what a person decides there, 
   assert.match(fs.readFileSync(path.join(r.home, 'runs', r.id(), '2.md'), 'utf8'), /^not heard/);
   assert.doesNotMatch(r.run('--on', r.id()).stderr, /Taken as done/);
   // Two roles at the first step make it a person's, who sends the work on. The first agent still hears what came before.
-  const two = rig('', "console.log((told.includes('costs money')?'heard':'not heard')+'\\nNext: publish')", { 'factory/workflows/page.md': page.replace('- By: writer', '- By: writer, editor') });
+  const two = rig('', "const h=told.includes('costs money')?'heard':'not heard';console.log(h+(told.includes('green tea')?'\\nNext: publish':'\\nAsk: Which tea?'))", { 'factory/workflows/page.md': page.replace('- By: writer', '- By: writer, editor') });
   two.run('a page', '--workflow', 'page');
   two.run('--on', two.id(), '--next', 'read');
-  assert.match(fs.readFileSync(path.join(two.home, 'runs', two.id(), '2.md'), 'utf8'), /^heard/);
+  two.run('--on', two.id(), '--answer', 'green tea');
+  const heard = fs.readdirSync(path.join(two.home, 'runs', two.id())).filter((f) => /^\d+\.md$/.test(f)).map((f) => fs.readFileSync(path.join(two.home, 'runs', two.id(), f), 'utf8'));
+  assert.deepEqual(heard.map((t) => t.split('\n')[0]), ['heard', 'heard']); // also after a question, before it was done
 });
 
 test('work that never gets through stops after three times', () => {
