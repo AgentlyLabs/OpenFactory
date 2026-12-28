@@ -6,7 +6,7 @@
   "license": "MIT",
   "author": "Agently (https://agently.dev)",
   "homepage": "https://github.com/AgentlyLabs/openfactory",
-  "repository": { "type": "git", "url": "git+https://github.com/AgentlyLabs/openfactory.git" },
+  "repository": { "type": "git", "url": "git+https://github.com/AgentlyLabs/OpenFactory.git" },
   "publishConfig": { "access": "public" },
   "bugs": "https://github.com/AgentlyLabs/openfactory/issues",
   "keywords": ["coding-agents", "agents-md", "claude-code", "codex", "software-factory", "audit"],
