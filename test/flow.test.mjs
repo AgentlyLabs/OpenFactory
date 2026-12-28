@@ -52,6 +52,11 @@ test('steps before the first agent are named, with what a person decides there, 
   assert.match(fs.readFileSync(path.join(r.home, 'runs', r.id(), 'work', 'heard.txt'), 'utf8'), /did what comes before this step: "Agree", where a person decides: the boss, when it costs money\. Where the task needs such a decision/);
   assert.match(fs.readFileSync(path.join(r.home, 'runs', r.id(), '2.md'), 'utf8'), /^not heard/);
   assert.doesNotMatch(r.run('--on', r.id()).stderr, /Taken as done/);
+  // Two roles at the first step make it a person's, who sends the work on. The first agent still hears what came before.
+  const two = rig('', "console.log((told.includes('costs money')?'heard':'not heard')+'\\nNext: publish')", { 'factory/workflows/page.md': page.replace('- By: writer', '- By: writer, editor') });
+  two.run('a page', '--workflow', 'page');
+  two.run('--on', two.id(), '--next', 'read');
+  assert.match(fs.readFileSync(path.join(two.home, 'runs', two.id(), '2.md'), 'utf8'), /^heard/);
 });
 
 test('work that never gets through stops after three times', () => {

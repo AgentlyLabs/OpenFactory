@@ -395,3 +395,10 @@ test('a link in Git to a file that Git ignores is not enough', { skip: process.p
   fs.symlinkSync('docs', path.join(dir, 'pages'));
   assert.deepEqual(audit(dir).rows.slice(9).map((r) => r.state), ['fail', 'pass']);
 });
+
+test('a file name made to keep the audit busy does not', () => {
+  const name = `test-${'a_'.repeat(40)}!`;
+  const before = Date.now();
+  for (const c of [name, `node ${name}`]) audit(project({ 'package.json': pkg, '.github/workflows/w.yml': `on: push\njobs:\n  t:\n    steps:\n      - run: ${c}\n` }));
+  assert.ok(Date.now() - before < 5000);
+});

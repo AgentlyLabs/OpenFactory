@@ -48,6 +48,8 @@ test('two accounts never look the same, a name fits its line, and an empty one b
   assert.equal(accountFor('work', [{ name: 'work', label: 'Old' }, { name: 'claude-code', label: 'work' }]).name, 'claude-code');
   assert.notEqual(readyName('codex', 'ChatGPT'), 'work');
   assert.throws(() => newAccount('codex', 'work'), /called work already/);
+  assert.throws(() => newAccount('codex', 'chatgpt-work'), /called chatgpt-work already/);
+  assert.doesNotThrow(() => newAccount('codex', 'client-work', { later: true })); // only whose AI it is comes off a name
   // One of an agent we do not know has no brand to stand before its name.
   callIt('mine', 'Builder', [{ name: 'mine', agent: null }]);
   callIt('claude-code', '');
