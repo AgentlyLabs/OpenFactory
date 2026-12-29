@@ -133,7 +133,7 @@ test('what is written ahead waits, can be taken back, and is sent once when the 
 }));
 
 test('with nobody signed in, Enter leads to the sign-in, and the words are still there after it', posix, () => open({ claude: 'out' }, { fresh: false }, async (s, { calls }) => {
-  await s.until(/What do you want to do/);
+  await s.until(/Claude +signed out/); // until it knows, a message is simply sent
   await s.type('Say hello'); await s.key(ENTER);
   await s.until(/Connect your AI[^]*What you wrote stays[^]*Found, not signed in/);
   assert.equal(calls().length, 0);
@@ -144,6 +144,19 @@ test('with nobody signed in, Enter leads to the sign-in, and the words are still
   await s.key(ENTER);
   await s.until(/❯ Say hello[^]*Done\./);
 }));
+
+test('an answer from before the sign-in counts neither during it nor after it', posix, async () => {
+  for (const how of ['slow no', 'slow no, slow sign-in']) await open({ claude: how }, { fresh: false }, async (s) => {
+    await s.until(/Claude +signed out/);
+    await s.type('Say hello'); await s.key(ENTER);
+    await s.until(/Connect your AI[^]*Found, not signed in/);
+    await s.key('?'); await s.key(ESC); await s.key('r'); // asks again, and the slow no is on its way
+    await s.key(ENTER);
+    await s.until(/Claude is ready[^]*Claude +✓ Ready[^]*▸ Continue/);
+    await new Promise((r) => setTimeout(r, 1300));
+    assert.match(s.text(), /Claude is ready[^]*Claude +✓ Ready[^]*▸ Continue/);
+  });
+});
 
 test('a message whose screen was closed before the answer came is not sent by the next one, and says why', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls, start }) => {
   await s.until(/✻ Claude/);
@@ -371,8 +384,7 @@ test('with words in the box the arrows stay in it, and leaving with words asks o
   await Promise.race([s.done, new Promise((_, no) => setTimeout(() => no(new Error('it did not leave')), 2000))]);
 }));
 
-test('one more account that was not signed in is not kept, and its name is free again', posix, () => open({ claude: 'cancel', codex: 'in' }, {}, async (s, { top, install }) => {
-  install('claude', 'in');
+test('one more account that was not signed in is not kept, and its name is free again', posix, () => open({ claude: 'in', codex: 'in' }, {}, async (s, { top, install }) => {
   await s.until(/Claude +✓ Ready[^]*a add another/);
   install('claude', 'cancel');
   await s.key('?'); await s.until(/Keys while you connect your AI[^]*One more account of the same AI/); await s.key(ESC);
@@ -382,6 +394,12 @@ test('one more account that was not signed in is not kept, and its name is free 
   assert.ok(!fs.existsSync(path.join(top, 'home/accounts/work/account.json')));
   assert.equal(readyName('claude-code', 'Claude'), 'work');
   assert.ok(fs.existsSync(path.join(top, 'home/accounts/work/left-1')));
+}));
+
+test('n on the page of the accounts opens the form for one more', posix, () => open({ claude: 'in' }, { fresh: false }, async (s) => {
+  await s.until(/✻ Claude/);
+  await s.key(ESC); await s.key('a'); await s.key('n');
+  await s.until(/Another account[^]*Which AI[^]*Its name here/);
 }));
 
 test('two more accounts at once get two names, and one whose screen ended meanwhile is found at the next start', posix, async () => {

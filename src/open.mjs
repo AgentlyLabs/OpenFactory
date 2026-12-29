@@ -295,12 +295,12 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       if (was && !state.chats.find((c) => c.id === state.chat)?.running) { asking = false; readAccounts(); } // what it used shows at once
     };
     // Terminals differ in what they show, but each has a bell. Of several screens one calls, once for each thing.
-    const kinds = new Map();
+    const stood = new Map(); // how each one stood when it was last looked at
     const tell = () => {
       const how = chosenOf(state.set, 'nudge');
       for (const e of doing({ ...state, now: Date.now() })) {
-        const before = kinds.get(e.id);
-        kinds.set(e.id, e.kind);
+        const before = stood.get(e.id);
+        stood.set(e.id, e.kind);
         if (!['work', 'quiet'].includes(before) || before === e.kind || e.kind === 'work' || e.stopped || how === 'off' || (e.kind === 'done' && how !== 'all')) continue;
         if (!state.form && !state.find && !state.help && (e.chat ? state.view === 'chat' && state.chat === e.chat : state.open?.id === e.id)) continue;
         const name = `${e.n}.told-${e.kind}${e.kind === 'quiet' ? `-${e.at}` : ''}`;
@@ -606,7 +606,8 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     let signing = null;
     const signIn = (a, isNew = false) => {
       const who = called(a).filter(Boolean).join(' ');
-      const look0 = () => { asking = false; readAccounts(); };
+      const past = () => newest.set(a.name, round + 1); // what it was asked before this sign-in
+      const look0 = () => { past(); asking = false; readAccounts(); };
       const came = safe((now0) => {
         if (left) return;
         // One more account is there once it is signed in. A sign-in that was left leaves nothing behind.
@@ -617,6 +618,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       });
       signing = a.name;
       try { openWith(a, { signIn: true }); } catch (e) { if (isNew) leaveAccount(a); throw e; }
+      past();
       lend({ ...openWith(a, { signIn: true }), folder: home(), tell: `${a.title} signs you in here, in its own way. Ctrl c brings you back to OpenFactory.`, after: () => { state = { ...state, note: `· Looking whether ${who} is signed in …`, on: isNew ? state.on : `account:${a.name}` }; if (isNew) askAccount(a).then(came, () => came(a)); else look0(); } });
     };
     // One whose screen ended before it knew what came of it is asked again now.
@@ -646,20 +648,23 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       return true;
     };
     let asking = false;
+    // A sign-in asks again at once. An answer that is older than the sign-in, or than one the same account gave since, no longer counts.
+    let round = 0; const newest = new Map();
     // Each account is asked how much is used. That takes seconds, so nothing waits for it.
     const readAccounts = () => {
       if (away || asking) return;
       let all;
       try { all = accounts(); } catch (e) { if (state.view) wrong(clean(e.message)); return; }
       asking = true;
+      const mine = round += 1;
       const old = new Map((state.accounts ?? []).map((a) => [a.name, a]));
       state = settle({ ...state, accounts: all.map((a) => (old.has(a.name) ? { ...a, ...old.get(a.name), can: a.can, label: a.label } : { ...a, used: countedBefore(a.name) ?? undefined })) });
       const has = missing();
       state = settle({ ...state, missing: has });
-      const put = safe((a) => { if (left) return; state = settle({ ...state, accounts: state.accounts.map((x) => (x.name === a.name ? { ...a, label: x.label, counted: x.counted, used: a.used ?? x.used } : x)) }); signed(a); });
+      const put = safe((a) => { if (left || mine < (newest.get(a.name) ?? 0)) return; newest.set(a.name, mine); state = settle({ ...state, accounts: state.accounts.map((x) => (x.name === a.name ? { ...a, label: x.label, counted: x.counted, used: a.used ?? x.used } : x)) }); signed(a); });
       askHeld().then(safe((held) => { if (!left) { state = settle({ ...state, held }); } }), () => {});
       readUsage();
-      Promise.all(all.map((a) => askAccount(a, Date.now(), put).then(put, () => put({ ...a, state: 'unknown' })))).then(() => { asking = false; });
+      Promise.all(all.map((a) => askAccount(a, Date.now(), put).then(put, () => put({ ...a, state: 'unknown' })))).then(() => { if (mine === round) asking = false; });
     };
     // What our own records say of each chat and task. A finished one is read once.
     const readOwn = () => { try { state = { ...state, own: ownWork({ chats: chats(), tasks: list() }) }; } catch { /* the page of the tasks says why */ } };

@@ -48,6 +48,18 @@ test('Antigravity: pieces of an answer, a command, and an end that failed', () =
   assert.equal(answerOf('antigravity', lines({ event: 'result', result: { status: 'ERROR', error: 'No quota' } })).error, 'No quota');
 });
 
+test('Antigravity: an answer the person stopped counts as stopped, although it reports an end itself', () => {
+  const id = newChatIn(top, 'stop me', new Date(Date.now() + 60_000));
+  const dir = path.join(process.env.OPENFACTORY_HOME, 'chats', id);
+  fs.writeFileSync(path.join(dir, '1.json'), JSON.stringify({ text: 'stop me', account: 'antigravity', agent: 'antigravity', began: new Date(Date.now() - 60_000).toISOString() }));
+  // What agy 1.6.4 wrote when it was stopped while it still waited for a tool server.
+  fs.writeFileSync(path.join(dir, '1.out'), lines({ event: 'init', conversation_id: 'c1', init: {} }, { event: 'result', result: { conversation_id: 'c1', status: 'ERROR', response: '', error: 'interrupted', num_turns: 0, finished_reason: 'interrupted' } }));
+  const last = () => { const t = chatOf(id).turns[0]; return [t.running, t.stopped, t.error, t.fault]; };
+  assert.deepEqual(last(), [false, false, 'interrupted', 'interrupted']);
+  fs.writeFileSync(path.join(dir, '1.stop'), '');
+  assert.deepEqual(last(), [false, true, 'You stopped it', 'interrupted']);
+});
+
 test('what is left becomes what is used, and other models keep their own limit', () => {
   const limits = fromGroups({ command: { data: { groups: [{ buckets: [{ window: '5h', remaining_fraction: 0.25, reset_time: '2026-12-26T20:00:00Z' }, { window: 'weekly', remaining_fraction: 1, reset_time: '1970-01-01T00:00:00Z' }] }, { name: 'Claude', buckets: [{ window: 'weekly', remaining_fraction: 0 }] }] } } });
   assert.deepEqual(limits, [{ title: 'Now, 5 hours', used: 75, resets: '2026-12-26T20:00:00.000Z', main: true }, { title: 'This week', used: 0, resets: null, main: true }, { title: 'This week, Claude', used: 100, resets: null, main: false }]);

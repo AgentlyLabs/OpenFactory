@@ -23,8 +23,8 @@ const me = path.basename(process.argv[1]); const top = path.dirname(path.dirname
 const how = JSON.parse(fs.readFileSync(path.join(top, 'how.json'), 'utf8'))[me];
 const mark = path.join(top, me + '.signed'); const isIn = ['in', 'late'].includes(how) || fs.existsSync(mark);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const say = (o) => console.log(JSON.stringify(o));
-if (args[1] === 'status') { if (how === 'hang') await wait(60000); if (how === 'late') await wait(900); if (!isIn) process.exit(1); if (me === 'claude') say({ loggedIn: true, subscriptionType: 'max' }); process.exit(0); }
-if (args[0] === 'login' || args[1] === 'login') { if (how === 'cancel') process.exit(1); fs.writeFileSync(mark, ''); process.exit(0); }
+if (args[1] === 'status') { if (how === 'hang') await wait(60000); if (how === 'late' || (how.startsWith('slow no') && !isIn)) await wait(900); if (!isIn) process.exit(1); if (me === 'claude') say({ loggedIn: true, subscriptionType: 'max' }); process.exit(0); }
+if (args[0] === 'login' || args[1] === 'login') { if (how === 'cancel') process.exit(1); if (how === 'slow no, slow sign-in') await wait(1500); fs.writeFileSync(mark, ''); process.exit(0); }
 if (args.includes('/usage')) { say({ result: 'Current session: 34% used' }); process.exit(0); }
 if (args[0] === 'app-server') process.exit(1);
 const told = fs.readFileSync(0, 'utf8').trim(); fs.appendFileSync(path.join(top, 'calls'), JSON.stringify({ me, args, told, at: Date.now() }) + '\\n');
