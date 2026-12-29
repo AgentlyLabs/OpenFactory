@@ -63,6 +63,8 @@ export async function stay(name, workers) {
   let [working, ending] = [false, false];
   // During a step its agent is ended first, and that is written down.
   for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { ending = true; if (!working) process.exit(0); });
+  const isHere = () => fs.existsSync(path.join(p.at, 'agent.json'));
+  setInterval(() => { if (!isHere()) process.kill(process.pid, 'SIGTERM'); }, 20_000); // during a step and a pause too
   let [said, k] = ['', 0];
   const tell = (why, ms) => {
     if (why === said && !ms) return;
@@ -71,6 +73,7 @@ export async function stay(name, workers) {
   const work = taker(p);
   const owed = []; // what could not be written yet, like on a full disk
   let [limit, limitAt, askedAt, sound, broke] = [3, -Infinity, -Infinity, '', 0];
+  let faulty = null; // the pages of a commit that have a mistake
 
   /** Does one thing, and says for how long to wait then. */
   async function round() {
@@ -92,7 +95,10 @@ export async function stay(name, workers) {
     }
     // Work that was begun goes its way. Something new starts from the pages of now, so they have to be right.
     const head = next.begins ? git(p.project, ['rev-parse', '-q', '--verify', 'HEAD']).stdout.trim() : sound;
-    if (next.begins && (!head || head !== sound)) { factoryOf(p.project); sound = head; }
+    if (next.begins && (!head || head !== sound)) {
+      if (faulty?.head === head && clock() - faulty.at < 60_000) throw faulty.e;
+      try { factoryOf(p.project); [sound, faulty] = [head, null]; } catch (e) { faulty = { head, e, at: clock() }; throw e; }
+    }
     let [s, id] = [null, next.id];
     try {
       const t = work.take(limit);
@@ -115,7 +121,7 @@ export async function stay(name, workers) {
     tell(`${p.worker} broke off: ${clean(s.why)}`, ms);
     return ms;
   }
-  while (fs.existsSync(path.join(p.at, 'agent.json'))) {
+  while (isHere()) {
     let ms = 5000;
     try { ms = await round(); } catch (e) { tell(clean(e.message)); }
     await wait(ms);
@@ -152,14 +158,16 @@ export async function startPlaces(dir, role, { count = 1, worker, began = () => 
   }
 }
 
-/** Ends a place and the step it has in work, with everything that started. True once nothing of it is left, null when there was nothing to end. */
-export async function stopPlace(name) {
+/** Ends a place and the step it has in work, with everything that started. `ended` is true once nothing of it is left, and null when there was nothing to
+ *  end. `noted` says whether it is written down that the person wants it so. With `again` that is not written, because it starts at once. */
+export async function stopPlace(name, { again = false } = {}) {
   const p = placeOf(name);
   const s = p.steps.at(-1);
   const at = workOf(name, list());
   // Said also of one that is down, so that "restart all" leaves it alone.
-  try { claim(path.join(p.at, `${p.last}.stop`), ''); } catch (e) { if (e.code !== 'EEXIST') throw e; }
-  if (!s?.running && !at) return null;
+  let noted = true;
+  if (!again) try { claim(path.join(p.at, `${p.last}.stop`), ''); } catch (e) { noted = e.code === 'EEXIST'; }
+  if (!s?.running && !at) return { ended: null, noted };
   const ends = [...(s?.running ? [[s.pid, s.born]] : []), ...(at && at.s.pid !== s?.pid ? [[at.s.pid, at.s.born]] : [])];
   const all = ends.flatMap(([pid, born]) => [{ pid: Math.abs(pid), ...born }, ...under(Math.abs(pid))]);
   for (const [pid, born] of ends) try { stopRun(Math.abs(pid), { ...born, group: pid < 0 }); } catch { /* it just ended */ }
@@ -171,7 +179,7 @@ export async function stopPlace(name) {
     for (const x of left(all)) try { process.kill(x.pid, signal); } catch { /* it just ended */ }
     for (const since = clock(); left(all).length && clock() - since < ms;) await wait(100);
   }
-  return !left(all).length;
+  return { ended: !left(all).length, noted };
 }
 
 /** The same place once more, with its worker. */
@@ -180,12 +188,15 @@ export async function restartPlace(name, workers) {
   const worker = workers(p.project).find((w) => w.name === p.worker);
   if (!worker) throw new Error(`No worker ${p.worker} any more, and ${name} works with it`);
   installed(worker, [p.project]);
-  if (await stopPlace(name) === false) throw new Error(`${name} could not be stopped, so it was not started again`);
+  if ((await stopPlace(name, { again: true })).ended === false) throw new Error(`${name} could not be stopped, so it was not started again`);
   return launch(name);
 }
 /** What "restart" does with each place a word means. With a role or "all" only those that went down by themselves start: what runs goes on, and what the
  *  person stopped stays stopped. */
 export const toRestart = (word) => meant(word).map((p) => ({ name: p.name, worker: p.worker, leave: p.name === word ? null : p.steps.at(-1)?.running ? 'runs, and was left alone' : isStopped(p) ? 'stays stopped' : null }));
+
+// Why a place that runs does nothing, and until when, as it last said.
+const saysOf = (p) => { const s = p.steps.at(-1); return (s?.running && json(path.join(p.at, fs.readdirSync(p.at).filter((f) => f.startsWith(`${s.n}-says-`)).sort().at(-1) ?? ''))) || {}; };
 
 /** Every place: working, quiet, waiting for work or for what is in its way, stopped by the person, or lost, when something outside ended it. */
 export function states({ now = Date.now(), set = settings(), awake = wokeAt() } = {}) {
@@ -194,7 +205,7 @@ export function states({ now = Date.now(), set = settings(), awake = wokeAt() } 
     const s = p.steps.at(-1);
     const at = workOf(p.name, runs);
     const { sign, last = '' } = at ? pulseOf(at.run) : {};
-    const says = (s?.running && !at && json(path.join(p.at, fs.readdirSync(p.at).filter((f) => f.startsWith(`${s.n}-says-`)).sort().at(-1) ?? ''))) || {};
+    const says = at ? {} : saysOf(p);
     const stop = path.join(p.at, `${p.last}.stop`);
     const [state, since] = s?.running ? (!at ? ['waiting', null] : quietFor(sign, { now, set, awake }) ? ['quiet', sign] : ['working', Date.parse(at.s.began)])
       : isStopped(p) ? ['stopped', written(stop).mtimeMs] : ['lost', null];
@@ -204,18 +215,24 @@ export function states({ now = Date.now(), set = settings(), awake = wokeAt() } 
 
 const SAYS = { working: 'working, began', quiet: 'quiet, last sign', waiting: 'waiting for work', stopped: 'stopped', lost: 'lost: cut off from outside' };
 const soon = (iso) => { const m = Math.ceil((Date.parse(iso) - Date.now()) / 60_000); return m > 1 ? `in ${m} min` : 'within a minute'; };
+const reason = (s) => `${short(s.why, 160).replace(/[.]$/, '')}${s.until ? `. Tries again ${soon(s.until)}` : ''}`;
+const BACK = 'To start it again: openfactory restart all';
 const short = (t, n) => { const l = clean(t.split('\n')[0]); return l.length > n ? `${l.slice(0, n - 1)}…` : l; };
 const when = (s) => (s.since ? ago({ at: Date.parse(s.since) }, Date.now()) : '');
 const table = (rows) => { const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length))); return rows.map((r) => `  ${r.map((x, i) => (i < r.length - 1 ? x.padEnd(w[i]) : x)).join('  ')}`.trimEnd()).join('\n'); };
 const byProject = (all, lines) => [...new Set(all.map((x) => x.project))].map((p) => `${p}\n${lines(all.filter((x) => x.project === p))}`).join('\n\n');
-export const toPlaces = (all) => byProject(all, (some) => table(some.map((s) => [s.name, s.worker, s.state === 'waiting' && s.why ? 'waiting' : `${SAYS[s.state]} ${when(s)}`.trimEnd(), s.task ? `${s.step}: "${short(s.words, 40)}"${s.last ? `  ${short(s.last, 60)}` : ''}` : s.why ? `${short(s.why, 160).replace(/[.]$/, '')}${s.until ? `. Tries again ${soon(s.until)}` : ''}` : ''])));
-const isHere = (t, places) => places.some((p) => p.role === t.role && p.project === t.project && ['working', 'quiet', 'waiting'].includes(p.state));
+export const toPlaces = (all) => byProject(all, (some) => table(some.map((s) => [s.name, s.worker, s.state === 'waiting' && s.why ? 'waiting' : `${SAYS[s.state]} ${when(s)}`.trimEnd(), s.task ? `${s.step}: "${short(s.words, 40)}"${s.last ? `  ${short(s.last, 60)}` : ''}` : s.why ? reason(s) : s.state === 'lost' ? BACK : ''])));
+const placesFor = (t, places) => places.filter((p) => p.role === t.role && p.project === t.project && ['working', 'quiet', 'waiting'].includes(p.state));
+/** Whether a place will do the next step of a task by itself, and nothing is in its way. */
+export const goesOn = (t, places) => t.state === 'next' && placesFor(t, places).some((p) => !p.why);
 /** What a task waits for, in words, with the command that goes on. `places` says whether anybody is there for the next step. */
 export function waitsFor(t, places) {
   if (t.state === 'working') return `${t.step}, ${t.place ?? t.worker ?? 'somebody'}, began ${when(t)}`;
   if (t.state === 'needs you') return `${t.why.replace(/[.]$/, '')}. ${t.repair ? `To get it back: ${t.repair}\n${' '.repeat(13)}To drop it: openfactory task --back ${t.id}` : `Then: openfactory ${t.go}`}`;
   if (t.state === 'done') return `on the branch ${t.branch}`;
-  return `${t.step ?? 'a person'} ${t.state === 'next' ? 'is next' : 'comes first'}${t.tries ? `. Broke off ${t.tries === 1 ? 'once' : `${t.tries} times`}: ${t.why}` : ''}${!t.role || isHere(t, places) ? '' : `${t.tries ? '. No' : ', and no'} ${t.role} is running: openfactory start ${t.role}`}`;
+  const there = placesFor(t, places);
+  const still = there.length && there.every((p) => p.why) ? `. No ${t.role} goes on now. ${there[0].name}: ${reason(there[0])}` : '';
+  return `${t.step ?? 'a person'} ${t.state === 'next' ? 'is next' : 'comes first'}${t.tries ? `. Broke off ${t.tries === 1 ? 'once' : `${t.tries} times`}: ${t.why}` : ''}${!t.role || there.length ? still : `${t.tries ? '. No' : ', and no'} ${t.role} is running: openfactory start ${t.role}`}`;
 }
 /** The list of tasks as text. What is done is only counted. */
 export function toTasks(all, places) {
@@ -246,18 +263,21 @@ function hears({ run, s }) {
 }
 /** Tells what the agents of a place say, step after step, until the place ends. */
 export async function look(name, tell) {
-  let [on, hear, idle] = [null, null, false];
+  let [on, hear, idle] = [null, null, ''];
   for (let first = true; ; first = false) {
-    const there = placeOf(name).steps.at(-1)?.running; // asked before reading, so the last words are not missed
+    const p = placeOf(name);
+    const there = p.steps.at(-1)?.running; // asked before reading, so the last words are not missed
     const at = workOf(name, list());
     const id = at && `${at.run.id} ${at.s.n}`;
     if (hear && id !== on) { for (const l of hear(true)) tell(l); hear = null; }
     if (at && id !== on) { hear = hears(at); tell(`--- ${at.s.step}: ${short(at.run.task, 70)} (${at.run.id})`); }
     if (hear) for (const l of first ? hear(false).slice(-40) : hear(false)) tell(l);
-    if (!at && there && !idle) tell('--- waiting for work');
-    [on, idle] = [id, !at];
+    const { why, until } = at || !there ? {} : saysOf(p);
+    const now = at ? '' : why ? `--- waiting: ${reason({ why, until })}` : '--- waiting for work';
+    if (there && now && (why ? `${why} ${until}` : now) !== idle) tell(now);
+    [on, idle] = [id, why ? `${why} ${until}` : now];
     if (!there && !at) return states().find((s) => s.name === name);
     await wait(700);
   }
 }
-export const inWords = (s) => `${SAYS[s.state]} ${when(s)}`.trimEnd() + (s.why ? `: ${s.why}` : '');
+export const inWords = (s) => `${SAYS[s.state]} ${when(s)}`.trimEnd() + (s.why ? `: ${s.why}` : s.state === 'lost' ? `. ${BACK}` : '');

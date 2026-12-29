@@ -183,7 +183,7 @@ export function pushless(env, dir) {
   return { ...env, GIT_CONFIG_COUNT: String(from + all.length), ...Object.fromEntries(all.flatMap(([k, v], i) => [[`GIT_CONFIG_KEY_${from + i}`, k], [`GIT_CONFIG_VALUE_${from + i}`, v]])) };
 }
 // When this program began, asked once: its own clock stands still while a computer sleeps, and that of the computer does not.
-const BORN = os.uptime() - process.uptime();
+const [BORN, BEGAN] = [os.uptime() - process.uptime(), Date.now() - process.uptime() * 1000];
 export const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 // For how many seconds each process has run, by its number. Empty where there is no `ps`, as on Windows.
 function ages(pids, top) {
@@ -275,9 +275,9 @@ export function load(id) {
 /** The highest number a step here has, also of one that can't be read. */
 export const lastNumber = (at) => Math.max(0, ...fs.readdirSync(at).filter((f) => /^\d+\.start$/.test(f)).map((f) => parseInt(f, 10)));
 /** Who we are, for whoever wants to know later whether we still run. */
-export const self = () => ({ pid: process.pid, up: os.uptime(), own: BORN, began: new Date().toISOString() });
-/** When the process began that wrote this down. */
-export const bornOf = ({ began, up, own: born }) => (born === undefined ? { began, slack: 5000 } : { began: new Date(Date.parse(began) - (up - born) * 1000).toISOString(), up: born, slack: 5000 });
+export const self = () => ({ pid: process.pid, up: os.uptime(), own: BORN, was: BEGAN, began: new Date().toISOString() });
+/** When the process began that wrote this down: by the clock of that moment, as the system counts it too, whoever set the clock since. */
+export const bornOf = ({ began, up, own: born, was }) => (born === undefined ? { began, slack: 5000 } : { began: new Date(was ?? Date.parse(began) - (up - born) * 1000).toISOString(), up: born, slack: 5000 });
 /** Each step starts with <n>.start and ends with <n>.json. Without the second it still runs, or it was cut off with the computer. */
 export function stepsIn(at) {
   return fs.readdirSync(at).filter((f) => /^\d+\.start$/.test(f)).map((f) => parseInt(f, 10)).sort((a, b) => a - b).flatMap((n) => {
@@ -341,6 +341,9 @@ export const lastLine = (text) => text.split('\n').at(-1).replace(/\t+/g, ' ').r
 
 /** The steps that say where a task stands: a question somebody only answered, or could not, moves nothing. */
 export const standing = (steps) => steps.slice(0, steps.findLastIndex((s) => !(s.asked && !s.running && (s.only || (!s.ok && s.changed === false)))) + 1);
+/** How often in a row the worker broke off at the step a task is at. Only what somebody did in between begins the count anew. */
+export const breaks = (steps) => steps.slice(steps.findLastIndex((s) => !s.fault && !s.told && !s.lost) + 1).filter((s) => s.fault);
+export const MOST_BREAKS = 5; // after so many the task waits for the person, whatever the others do
 // The newest words of each role, oldest first: a step that broke off takes nothing away from what was said before it.
 // What came of a message of the person stands next to the handover it was about, and one that failed is no handover at all.
 export function said(all) {
@@ -444,7 +447,8 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
     const why = r.why === 'time' ? `stopped after ${worker.minutes} minutes` : r.why === 'you' ? 'was stopped by you' : broke || (other ? 'answered in another session, so it does not remember this task'
       : mode === 'reviewer' && !same ? (before && after ? 'the reviewer changed files, so this review does not count' : 'Git could not compare the files, so this review does not count')
         : !handover ? 'said nothing at the end' : judge ? judged.why ?? '' : role === 'reviewer' && !verdict ? 'the review ended without a verdict' : '');
-    const limit = LIMIT.test(heard?.error ?? '') || (broke && LIMIT.test(end(at('log'), 600))) || LIMIT.test(lastLine(handover).slice(0, 200));
+    // An agent may write about limits in its handover, so only the words of a program that ended badly or without one count.
+    const limit = (broke || !handover) && LIMIT.test([heard?.error ?? '', end(at('log'), 600), heard ? '' : lastLine(handover).slice(0, 200)].join('\n'));
     const fault = !!why && !r.why && (((broke || !handover) && seconds() < SOON) || limit);
     // In the list nobody sees what else it said, so its last words are part of the reason.
     const words = fault && more?.place && !heard?.error ? line(lastLine(end(at('log'), 600) || handover)).slice(0, 200) : '';

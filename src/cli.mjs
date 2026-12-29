@@ -25,8 +25,8 @@ import { toBoard, toDiff, toText } from './report.mjs';
 import { installed, list, load, start, step, workers } from './run.mjs';
 import { auditInTime } from './limit.mjs';
 import { limitProblem, toWatch, watch } from './watch.mjs';
-import { inWords, look, meant, restartPlace, roleOf, startPlaces, states, stay, stopPlace, toPlaces, toRestart, toTasks, waitsFor } from './crew.mjs';
-import { addTask, flowFor, move, taskOnList, tasks as listed, wake } from './list.mjs';
+import { goesOn, inWords, look, meant, restartPlace, roleOf, startPlaces, states, stay, stopPlace, toPlaces, toRestart, toTasks, waitsFor } from './crew.mjs';
+import { addTask, flowFor, move, taskOnList, tasks as listed } from './list.mjs';
 import { byPerson, doerOf, flowOf, follow as goAlong, talk, teamOf as rolesOf, whereTo, before as earlier } from './flow.mjs';
 import { assign, whoDoes, chosenFor } from './roles.mjs';
 import { greets, set, withPresets } from './who.mjs';
@@ -274,7 +274,7 @@ async function runCrew(command, argv) {
       for (const p of toRestart(argv[0])) try { if (!p.leave) await restartPlace(p.name, all); console.log(p.leave ? `${p.name} ${p.leave}` : `Started ${p.name} again, with ${p.worker}`); } catch (e) { process.exitCode = 1; console.log(clean(`${p.name} did not start: ${e.message}`)); }
       return undefined;
     }
-    await Promise.all(meant(argv[0]).map(async (p) => { const ended = await stopPlace(p.name); if (ended === false) process.exitCode = 1; console.log(`${p.name} ${ended ? 'is stopped' : ended === null ? 'was not running, and stays stopped' : 'could not be stopped, or something it started still runs'}`); }));
+    await Promise.all(meant(argv[0]).map(async (p) => { const { ended, noted } = await stopPlace(p.name); if (ended === false || !noted) process.exitCode = 1; console.log(`${p.name} ${ended ? 'is stopped' : ended === null ? `was not running${noted ? ', and stays stopped' : ''}` : 'could not be stopped, or something it started still runs'}${noted ? '' : '. That could not be written down, so "restart all" starts it again'}`); }));
     return undefined;
   } catch (e) { return say(clean(e.message)); }
 }
@@ -310,10 +310,8 @@ async function runTask(argv) {
     // A place does the next step, so a word from the person is all it needs.
     if (before?.listed && who === undefined && reader === undefined && (answer !== undefined || next !== undefined)) {
       byPerson(before, { answer, next });
-      wake(id);
       const [t, places] = [taskOnList(id), states()];
-      const goes = t.state === 'next' && !/ is running: /.test(waitsFor(t, places));
-      return console.log(lines(`Written down. ${goes ? `A place goes on with it: ${COMMAND} tasks` : t.state === 'done' ? 'The task is done.' : waitsFor(t, places)}`));
+      return console.log(lines(`Written down. ${goesOn(t, places) ? `A place goes on with it: ${COMMAND} tasks` : t.state === 'done' ? 'The task is done.' : waitsFor(t, places)}`));
     }
     // Who does a role is settled when a task begins and kept with it, so a later choice changes nothing. One that is named now wins, then who did
     // this role in the task. A task of an older version kept only who was named, and there who built goes on building.

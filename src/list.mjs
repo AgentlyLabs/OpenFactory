@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { factoryOf, flowOf, whereTo } from './flow.mjs';
 import { clean } from './keys.mjs';
-import { begin, bornOf, claim, home, keepNew, list, lives, load, newTask, own, self, standing } from './run.mjs';
+import { begin, bornOf, breaks, claim, home, keepNew, list, lives, load, MOST_BREAKS, newTask, own, self, standing } from './run.mjs';
 import { plain } from './tasks.mjs';
 
 const json = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
@@ -31,8 +31,6 @@ function decide(choose) {
 
 const LOST = 2; // how often the same step may be cut off before a person has to look
 const TRIES = 3; // how often a worker may break off at a task while others go well with it
-/** The newest steps that broke off for a reason that is not the task's. */
-const faults = (run) => run.steps.slice(run.steps.findLastIndex((s) => !s.fault && !s.told) + 1).filter((s) => s.fault);
 
 /** What a task that was begun needs next. */
 function standsAt(run) {
@@ -42,13 +40,14 @@ function standsAt(run) {
   const last = standing(run.steps).at(-1);
   const since = last ? new Date(Date.parse(last.began) + (last.seconds ?? 0) * 1000).toISOString() : null;
   const you = (why, go) => ({ state: 'needs you', step: last && title(last.step), role: last?.role, why: clean(why), go: `run --on ${run.id} ${go}`, since });
-  const bad = faults(run);
+  const bad = breaks(run.steps);
   if (last && !last.ok) {
     const again = `--next ${last.step}`;
     const lost = run.steps.slice(run.steps.findLastIndex((s) => !s.told && !(s.lost && s.step === last.step)) + 1).filter((s) => s.lost).length;
     if (lost >= LOST) return you(`"${title(last.step)}" was cut off ${lost} times`, again);
     // Stopped by hand on the screen, or in the terminal of whoever did the step without a place.
     const held = fs.existsSync(path.join(run.at, `${last.n}.held`)) || (last.told && !last.place);
+    if (last.fault && bad.length >= MOST_BREAKS) return you(`"${title(last.step)}" broke off ${bad.length} times in a row: ${last.why}`, again);
     if (held && last.fault) return you(`"${title(last.step)}" broke off ${bad.length} times, while other tasks went well: ${last.why}`, again);
     if (held || !(last.lost || last.told || (last.fault && last.place))) return you(`"${title(last.step)}" ${last.why}`, again);
   }
@@ -57,8 +56,10 @@ function standsAt(run) {
   if (to.stop) return { ...you(to.stop.replace(/\. "--next[^]*$/, ''), last?.ask ? '--answer "..."' : `--next ${to.yes || to.stuck ? to.at.id : to.at.next[0].to}`), step: plain(to.at.title), role: to.at.by.join(', ') };
   return { state: 'ready', step: plain(to.at.title), role: to.at.by[0], since, tries: bad.length, why: bad.length ? clean(last.why) : '' };
 }
-// A task keeps its room among those in work until a person was needed, or its worker broke off. After that it asks for room again.
-const hasRoom = (run, entries) => { const o = entries.findLast((e) => e.does === 'open'); return !!o && !run.steps.some((s) => s.n > (o.steps ?? 0) && (s.role === 'person' || s.fault)); };
+// A task keeps its room among those in work until somebody other than a place did something, or its worker broke off. Then it asks for room again.
+const hasRoom = (run, entries) => { const o = entries.findLast((e) => e.does === 'open'); return !!o && !run.steps.some((s) => s.n > (o.steps ?? 0) && (!s.place || s.fault)); };
+// A task is over as long as nothing came after the last step that was there when this was written down.
+const isOver = ({ id, entries }) => { const e = entries.at(-1); return e.does === 'done' && !fs.existsSync(path.join(home(), 'runs', id, `${e.steps + 1}.start`)); };
 function read(t) {
   const { id, entries } = t;
   const last = entries.at(-1);
@@ -68,13 +69,14 @@ function read(t) {
   if (last.does === 'back') return { ...about, state: 'taken back', since: last.at };
   if (run.base) {
     const its = { ...about, branch: run.branch, folder: run.work };
-    if (last.does === 'done') return { ...its, state: 'done', since: last.at };
-    if (!fs.existsSync(path.join(run.work, '.git'))) return { ...its, state: 'needs you', damaged: true, why: `Its folder ${run.work} is gone`, repair: `git -C "${run.project}" worktree add -f "${run.work}" ${run.branch}`, since: last.at };
-    return { ...its, ...standsAt(run), room: hasRoom(run, entries) };
+    if (isOver(t)) return { ...its, state: 'done', since: last.at };
+    if (!fs.existsSync(path.join(run.work, '.git'))) return { ...its, state: 'needs you', damaged: true, why: `Its folder ${run.work} is gone, and with it what was not committed`, repair: `git -C "${run.project}" worktree add -f "${run.work}" ${run.branch}`, since: last.at };
+    return { ...its, ...standsAt(run), room: hasRoom(run, entries), last: run.last };
   }
   if (last.does === 'stuck') return { ...about, state: 'needs you', why: last.why, go: `task --first ${id}`, since: last.at };
   const tries = entries.slice(entries.findLastIndex((e) => !['open', 'failed'].includes(e.does)) + 1);
   const failed = tries.filter((e) => e.does === 'failed').length;
+  if (last.does === 'failed' && failed >= MOST_BREAKS) return { ...about, state: 'needs you', why: `${last.why}. That happened ${failed} times in a row`, go: `task --first ${id}`, since: last.at };
   if (last.does === 'failed') return { ...about, state: 'ready', ...first(), begins: true, tries: failed, why: last.why, since: last.at };
   if (last.does !== 'open') return { ...about, state: 'waiting', ...first(), begins: true, since: last.at };
   if (lives(last.pid, bornOf(last))) return { ...about, state: 'working', ...first(), place: last.place, since: last.at };
@@ -98,7 +100,7 @@ function tasksOf(all, look, keep = () => true) {
   const tasks = [...by.values()].filter(keep).map((t) => ({ ...t, ...look(t) }));
   return [...tasks.filter((t) => t.state !== 'waiting').sort((a, b) => a.open - b.open), ...tasks.filter((t) => t.state === 'waiting').sort((a, b) => b.first - a.first)];
 }
-const shown = ({ entries, words, first, open, begins, room, ...t }) => ({ ...t, state: t.state === 'ready' ? 'next' : t.state });
+const shown = ({ entries, words, first, open, begins, room, last, ...t }) => ({ ...t, state: t.state === 'ready' ? 'next' : t.state });
 /** Every task that was put on the list, in the order the places go by. */
 export const tasks = () => tasksOf(order(), statusOf).map(shown);
 export const taskOnList = (id) => tasksOf(order().filter((e) => e.id === id), statusOf).map(shown)[0];
@@ -120,8 +122,6 @@ export function move(id, does) {
     return does === 'back' && t.state === 'taken back' ? null : { does, id, project: t.project };
   });
 }
-/** After a word of the person: a task that had come to its end is looked at again. */
-export const wake = (id) => { const { project } = load(id); decide((all) => (all.findLast((e) => e.id === id)?.does === 'done' ? { does: 'again', id, project } : null)); };
 
 /** The workflow a new task follows: the one named, or the only one there is. */
 export function flowFor(root, name) {
@@ -144,7 +144,7 @@ export function taker({ name, project, role }) {
     seen.set(t.id, { key, is, at: performance.now() });
     return is;
   };
-  const here = (t) => t.project === project && !['done', 'back'].includes(t.entries.at(-1).does); // what is over is not read again
+  const here = (t) => t.project === project && t.entries.at(-1).does !== 'back' && !isOver(t); // what is over is not read again
   // What has room goes on. The rest needs room, and what a worker broke off at comes after what it did not.
   function choose(all, limit) {
     const now = tasksOf(all, look, here);
@@ -157,7 +157,7 @@ export function taker({ name, project, role }) {
     /** What there is to do, if anything. */
     next(limit) {
       const all = order();
-      for (const t of tasksOf(all, look, here)) if (t.state === 'done') decide((now) => (now.findLast((e) => e.id === t.id).does === 'done' ? null : { does: 'done', id: t.id, project }));
+      for (const t of tasksOf(all, look, here)) if (t.state === 'done') decide((now) => (now.findLast((e) => e.id === t.id && e.does === 'done')?.steps === t.last ? null : { does: 'done', id: t.id, project, steps: t.last }));
       return choose(all, limit);
     },
     /** The task to do a step of, with its folder made. Null when there is none any more. */
@@ -182,7 +182,7 @@ export function taker({ name, project, role }) {
       const t = fresh(id);
       if (t?.state !== 'ready' || (t.tries ?? 0) < TRIES) return;
       const run = load(id);
-      const since = t.begins ? t.entries.find((e) => e.does === 'failed').at : faults(run)[0].began;
+      const since = t.begins ? t.entries.find((e) => e.does === 'failed').at : breaks(run.steps)[0].began;
       if (!list().some((r) => r.id !== id && r.steps.some((s) => s.worker === worker && s.ok && s.role !== 'person' && s.began > since))) return;
       if (t.begins) decide(() => ({ does: 'stuck', id, project, why: t.why })); else keepNew(run.at, `${run.steps.at(-1).n}.held`, '');
     },

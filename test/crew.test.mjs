@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { load, stopStep } from '../src/run.mjs';
+import { bornOf, lives, load, self, stopStep } from '../src/run.mjs';
 import { open } from './screen.mjs';
 import { CLI, commit, project } from './helpers.mjs';
 
@@ -246,7 +246,7 @@ test('a number that belongs to another process by now is never ended', unix, asy
   const other = spawn(process.execPath, ['-e', STAY], { detached: true, stdio: 'ignore' });
   t.after(() => other.kill('SIGKILL'));
   // As it stands after the computer was started again, and the numbers were given away since.
-  for (const f of [path.join(r.home, 'agents/writer-1/1.start'), r.at(id, '1.start')]) fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, 'utf8')), pid: other.pid, began: new Date(Date.now() - 3600_000).toISOString(), up: os.uptime() - 3600, own: os.uptime() - 3600 }));
+  for (const f of [path.join(r.home, 'agents/writer-1/1.start'), r.at(id, '1.start')]) fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, 'utf8')), pid: other.pid, began: new Date(Date.now() - 3600_000).toISOString(), up: os.uptime() - 3600, own: os.uptime() - 3600, was: Date.now() - 3600_000 }));
   fs.writeFileSync(r.at(id, '1.pid'), String(other.pid));
   assert.deepEqual([r.places()[0].state, r.task(id).state], ['lost', 'next']);
   assert.match(r.good('stop', 'writer-1'), /was not running/);
@@ -336,17 +336,17 @@ test('a fault of the project or of the list of workers makes a place wait and sa
 });
 
 test('a worker that breaks off costs no task, and its place tries again later', unix, async (t) => {
-  const r = rig(t, { writer: `mark('tried');if(!fs.existsSync(process.env.OPENFACTORY_HOME+'/up')){console.log("You've hit your weekly limit for Opus");process.exit(fs.existsSync(process.env.OPENFACTORY_HOME+'/zero')?0:1)}${WRITE}` });
+  const r = rig(t, { writer: `mark('tried');if(!fs.existsSync(process.env.OPENFACTORY_HOME+'/up')){const zero=fs.existsSync(process.env.OPENFACTORY_HOME+'/zero');console[zero?'error':'log']("You've hit your weekly limit for Opus");process.exit(zero?0:1)}${WRITE}` });
   const all = ['a', 'b', 'c'].map(r.add);
   r.good('start', 'writer');
-  await until(() => r.marks('tried').length === 2);
+  await until(() => r.marks('tried').length === 2 && r.places()[0].why);
   assert.match(r.places()[0].why, /^w broke off: ended with code 1: You've hit your weekly limit for Opus/);
   assert.match(r.good('agents'), /Tries again in 5 min/);
   fs.writeFileSync(path.join(r.home, 'zero'), '');
   await until(() => r.marks('tried').length === 3);
   await until(() => r.places()[0].why);
   assert.ok(r.tasks().every((x) => ['next', 'waiting'].includes(x.state)), JSON.stringify(r.tasks()));
-  assert.match(r.good('tasks'), /Broke off once: ended with code 1/);
+  assert.match(r.good('tasks'), /Broke off once: ended with code 1[^\n]*\. No writer goes on now\. writer-1: w broke off: said nothing at the end/);
   fs.writeFileSync(path.join(r.home, 'up'), '');
   await until(() => all.every((id) => r.steps(id).at(-1)?.[1] === 'read'));
 });
@@ -401,6 +401,15 @@ test('restart brings back what went down by itself, says how each place fared, a
   assert.ok(alive(pid));
   r.good('restart', 'writer-4');
   assert.equal(alive(pid), false);
+  // One that could not start again is not taken for one the person stopped.
+  const four = path.join(r.home, 'agents/writer-4/agent.json');
+  const was = fs.readFileSync(four, 'utf8');
+  fs.writeFileSync(path.join(r.home, 'calm.mjs'), `${CALM};if(process.argv.includes('--stay'))process.exit(1)`);
+  assert.match(r.call('restart', 'writer-4').stdout, /writer-4 did not start/);
+  fs.writeFileSync(path.join(r.home, 'calm.mjs'), CALM);
+  assert.equal(fs.readFileSync(four, 'utf8'), was);
+  assert.match(r.good('agents'), /writer-4 +w +lost: cut off from outside +To start it again: openfactory restart all/);
+  assert.match(r.call('restart', 'all').stdout, /Started writer-4 again/);
   // Without its own folder a place has nothing to go by, and ends.
   const own = r.pid('writer-3', 2);
   fs.rmSync(path.join(r.home, 'agents/writer-3'), { recursive: true });
@@ -451,3 +460,70 @@ test('a step that is stopped on the screen leaves its task to the person, and th
     assert.deepEqual([task().state, JSON.parse(call('agents', '--json')).places[0].state], ['needs you', 'waiting']);
   } finally { spawnSync(process.execPath, [CLI, 'stop', 'all'], { cwd: folder }); }
 }));
+
+test('a finished task that somebody goes on with is open again', unix, async (t) => {
+  const r = rig(t, { limit: 1, writer: `mark('wrote');${WRITE}` });
+  const id = r.add('a page');
+  r.good('start', 'writer'); r.good('start', 'editor');
+  await until(() => r.task(id).state === 'needs you');
+  r.good('run', '--on', id, '--next', 'end');
+  await until(() => fs.readdirSync(path.join(r.home, 'order')).some((f) => JSON.parse(fs.readFileSync(path.join(r.home, 'order', f), 'utf8')).does === 'done'));
+  assert.equal(r.task(id).state, 'done');
+  // By hand: the places take it up from there, and it comes to its end once more.
+  r.good('run', '--on', id, '--next', 'write', '--with', 'w');
+  assert.notEqual(r.task(id).state, 'done');
+  await until(() => r.task(id).state === 'needs you');
+  assert.deepEqual([r.marks('wrote').length, r.steps(id).at(-1)], [2, ['read', 'publish']]);
+  r.good('run', '--on', id, '--next', 'end');
+  await until(() => r.task(id).state === 'done');
+});
+
+test('a step that breaks off five times in a row waits for the person, also when it is the only task', unix, async (t) => {
+  const r = rig(t, { writer: "mark('tried');process.exit(3)" });
+  const id = r.add('a page');
+  r.good('start', 'writer');
+  const end = Date.now() + 80_000;
+  while (r.task(id).state !== 'needs you' && Date.now() < end) await wait(500);
+  assert.equal(r.task(id).why, '"Write" broke off 5 times in a row: ended with code 3');
+  assert.equal(r.marks('tried').length, 5);
+});
+
+test('an agent that writes about a limit in its handover has not reached one', unix, async (t) => {
+  const r = rig(t, { writer: "console.log('Done.\\nIt is refused once the limit is reached')" });
+  const id = r.add('a page');
+  r.good('start', 'writer');
+  await until(() => r.task(id).state === 'needs you');
+  assert.equal(r.task(id).why, '"Write" did not say which step comes next');
+});
+
+test('stop ends a place also when that cannot be written down, and says so', unix, async (t) => {
+  const r = rig(t);
+  r.good('start', 'writer');
+  const pid = r.pid('writer-1');
+  const at = path.join(r.home, 'agents/writer-1');
+  fs.chmodSync(at, 0o500);
+  try {
+    const s = r.call('stop', 'all');
+    assert.equal(s.stdout, 'writer-1 is stopped. That could not be written down, so "restart all" starts it again\n');
+    assert.equal(s.status, 1);
+    assert.equal(alive(pid), false);
+  } finally { fs.chmodSync(at, 0o700); }
+});
+
+test('a place whose folder is gone ends its step too', unix, async (t) => {
+  const r = rig(t, { writer: `mark('wrote');${STAY}` });
+  r.add('a page');
+  r.good('start', 'writer');
+  await until(() => r.marks('wrote').length === 1);
+  const pid = r.pid('writer-1');
+  fs.rmSync(path.join(r.home, 'agents/writer-1'), { recursive: true });
+  await until(() => !alive(pid) && !alive(r.marks('wrote')[0]));
+});
+
+test('a clock that is corrected while a process runs does not make another one of it', unix, () => {
+  const me = self();
+  // The system knows when it began by the old clock. By the new one that was 100 seconds later.
+  const later = { ...me, own: me.own - 100, began: new Date(Date.parse(me.began) + 100_000).toISOString() };
+  assert.ok(lives(process.pid, bornOf(me)) && lives(process.pid, bornOf(later)));
+  assert.ok(!lives(process.pid, bornOf({ ...later, was: me.was - 100_000 })));
+});

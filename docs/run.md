@@ -79,16 +79,17 @@ just as [`run`](#follow-a-whole-workflow) does, and takes the next. With nothing
   about first, and when a step ended without a usable result. `tasks` says which, with the command that goes on: `run --on <id> --answer "..."` or `--next <step>`. A place does the rest.
 - **One step is only ever done by one place.** When a place is cut off, its step is done again from the last handover, but only once its agent is
   surely gone too. That agent has no time limit any more, and `stop <name>` ends it. A step that was cut off twice waits for you.
-- **A fault doesn't end a place.** Something wrong with one task, like a folder that is gone, makes that task wait for you, with the command that repairs or drops it.
+- **A fault doesn't end a place.** Something wrong with one task, like a folder that is gone, makes that task wait for you, with the command that repairs or drops it. What was not committed in such a folder is gone.
   Something wrong with the project or your `workers.json` makes the place wait and say so in `agents`, until it is right again.
-- **A worker that breaks off costs no task.** When a step ends with an error in its first five minutes, or the agent says its limit is reached, the task stays on the
-  list and the place waits 1, 5, 15 and then 30 minutes. Only a task at which that happened three times, while another went well with the same worker, waits for you.
+- **A worker that breaks off costs no task.** When a step ends with an error in its first five minutes, or its program says that a limit is reached, the task stays on the
+  list and the place waits 1, 5, 15 and then 30 minutes. A task waits for you when that happened three times while another went well with the same worker, and in any case after five times in a row.
 - **At most 3 tasks of a project are in work at once.** `openfactory tasks --at-once 5` changes that, for you and every project on this computer. A task that waits for
-  you doesn't count, and asks for room again after your answer. Work that is begun goes before new work.
+  you doesn't count, and asks for room again after your answer or `--say`. Work that is begun goes before new work.
 - **An overloaded computer gets no new step.** That is when its load of the last minute is above twice its number of cores. Steps that run go on. Windows has no such number.
 - **A place works with one account and never changes to another.** When that isn't signed in or its plan is nearly used up, it waits, says so in `agents`,
   and asks again every five minutes.
 - The way of a task is the one its page had when you put it on the list. Its folder and branch are made from the last commit when it is begun.
+- **A finished task opens again when you go on with it,** like with `run --on <id> --say "..."`.
 - What an agent cut loose from itself is not found when you stop its place.
 - The list is in `~/.openfactory/order/`, the places are in `~/.openfactory/agents/`. Nothing cleans up for you, and the name of a place is not given twice.
 - On Windows `start` refuses. A server that ends all your programs when you sign out ends places too: on Linux with systemd, `loginctl enable-linger` prevents that.
