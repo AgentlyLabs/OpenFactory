@@ -1,5 +1,5 @@
 // The audit in a thread of its own, so a project made to keep it busy can be given up on. Each slow spot we know is gone; this is for the next one.
-import { isMainThread, MessageChannel, receiveMessageOnPort, Worker, workerData } from 'node:worker_threads';
+import { isMainThread, MessageChannel, receiveMessageOnPort, SHARE_ENV, Worker, workerData } from 'node:worker_threads';
 import { audit } from './audit.mjs';
 
 const MOST_MS = 60_000;
@@ -8,7 +8,8 @@ const MOST_MS = 60_000;
 export function auditInTime(dir, ms = MOST_MS) {
   const { port1: here, port2: there } = new MessageChannel();
   const over = new Int32Array(new SharedArrayBuffer(4));
-  const thread = new Worker(new URL(import.meta.url), { workerData: { dir, over, there }, transferList: [there] });
+  // The environment itself, not a copy: in a copy Windows no longer finds PATH under Path, and so no Git.
+  const thread = new Worker(new URL(import.meta.url), { env: SHARE_ENV, workerData: { dir, over, there }, transferList: [there] });
   thread.on('error', () => {}); // what went wrong comes back as its answer
   const how = Atomics.wait(over, 0, 0, ms);
   const got = receiveMessageOnPort(here)?.message;
