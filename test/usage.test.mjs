@@ -101,8 +101,8 @@ test('new tokens and tokens from the cache stand apart, by model and by project,
 test('two windows that count at the same time both come to the same number', async () => {
   const { top, dir } = spot();
   for (let i = 0; i < 30; i += 1) fs.writeFileSync(path.join(dir, 'p', `${i}.jsonl`), `${answer(`x${i}`, i % 3)}\n`);
-  const code = `import('${new URL('../src/usage.mjs', import.meta.url)}').then(({ count }) => { const d = count('claude', ${JSON.stringify(dir)}, { now: ${now} }); console.log(d.by.reduce((n, x) => n + x.tokens, 0)); })`;
-  const go = () => new Promise((done) => { execFile(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, OPENFACTORY_HOME: path.join(top, 'home') } }, (e, out) => done(e ? String(e) : out.trim())); });
+  const code = `import('${new URL('../src/usage.mjs', import.meta.url)}').then(({ count }) => { const d = count('claude', process.argv[1], { now: ${now} }); console.log(d.by.reduce((n, x) => n + x.tokens, 0)); })`;
+  const go = () => new Promise((done) => { execFile(process.execPath, ['--input-type=module', '-e', code, dir], { env: { ...process.env, OPENFACTORY_HOME: path.join(top, 'home') } }, (e, out) => done(e ? String(e) : out.trim())); });
   assert.deepEqual(await Promise.all([go(), go()]), ['3660', '3660']);
   assert.equal(all(count('claude', dir, { now }).days), 30);
 });
