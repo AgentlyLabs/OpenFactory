@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { audit } from '../src/audit.mjs';
+import { auditInTime } from '../src/limit.mjs';
 import { plan } from '../src/base.mjs';
 import { lineRunsTests, runsTests, testLineIn } from '../src/ci.mjs';
 import { clean, keyIn, tomlTables } from '../src/keys.mjs';
@@ -308,4 +309,30 @@ test('a stand-in for a key is none, and a key in a header argument is seen', () 
   for (const v of ['postgresql://postgres:[YOUR-PASSWORD]@db.abcd.supabase.co:5432/postgres', 'sk-your-openai-api-key-here']) assert.equal(keyIn({ env: { API_KEY: v } }), null, v);
   for (const v of ['Authorization: Bearer 8f3kq92mzx81pqr7abcd', 'X-Api-Key: 8f3kq92mzx81pqr7abcd']) assert.equal(keyIn({ args: ['--header', v] }), 'maybe', v);
   assert.equal(keyIn({ args: ['--header', 'Authorization: Bearer ${TOKEN_123456789012}'] }), null);
+});
+
+test('a project made to keep the audit busy is read in no time', () => {
+  const ci = (run) => ({ '.github/workflows/a.yml': `on: push\njobs:\n  a:\n    steps:\n      - uses: anthropics/claude-code-action@v1\n${run}` });
+  const blank = '\n'.repeat(400_000);
+  const again = (...names) => JSON.stringify({ scripts: Object.fromEntries(names.map((n, i) => [n, Array(60).fill(`npm run ${names[i + 1] ?? 'x'}`).join(' && ')])) });
+  for (const [what, files] of Object.entries({
+    'docker in docker': ci(`      - run: ${'docker run '.repeat(60)}x\n`),
+    'scripts that call each other': { ...ci('      - run: npm run a\n'), 'package.json': again('a', 'b', 'c', 'd', 'e') },
+    'empty lines': ci(`${blank}x`),
+    'quotes': ci(`      - run: a${"'".repeat(1900)}b\n`.repeat(200)),
+    'a Makefile of spaces': { Makefile: `a${' '.repeat(1900)}\n`.repeat(200) },
+    'headings of spaces': { 'AGENTS.md': `# a${' '.repeat(1900)}b\n`.repeat(200) },
+  })) {
+    const dir = project({ 'package.json': pkg, 'AGENTS.md': '# Rules\nRun it.\n', ...files }, remote);
+    const from = Date.now();
+    audit(dir);
+    assert.ok(Date.now() - from < 5000, `${what}: ${Date.now() - from} ms`);
+  }
+});
+
+test('the audit gives up when its time is over, and says the same as without a limit before that', () => {
+  const dir = project(complete, remote);
+  assert.deepEqual(auditInTime(dir), structuredClone(audit(dir)));
+  assert.throws(() => auditInTime(dir, 1), (e) => e.late === true && /stopped after 0 seconds[^]*Nothing was changed/.test(e.message));
+  assert.throws(() => auditInTime(path.join(dir, 'not-there')), (e) => !e.late);
 });

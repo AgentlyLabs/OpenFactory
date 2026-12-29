@@ -7,8 +7,19 @@ const NAMED = (n) => (/^(t|check|verify|e2e)$/.test(n) || /(^|[:_-])tests?([:_-]
 const WRAPPERS = [/^(if|then|do|else|!|sudo|time|env|cross-env|c8|nyc|npx|bunx|uvx|xvfb-run|bash|sh|exec|command)$/, /^(pnpm|yarn) (exec|dlx)$/, /^(npm) (exec|x)$/, /^(bun) x$/, /^(uv|poetry|pdm|pipenv|hatch|rye|coverage|conda|mise|pixi) run$|^deno task$|^timeout \S+$/, /^bundle exec$/, /^(mise|devbox|nix) (exec|develop)$/];
 const VALUED = /^(--with|--group|--extra|--python|-p|--package|--directory|--project|-C|--dir|--cwd|--prefix|--filter|-F|-w|--workspace|-c|--config)$/;
 
+// Without the brackets and quotes around it. A pattern for the end would look again from every one of them.
+const bare = (s) => { let a = 0; let b = s.length; while (a < b && /[[("'\s]/.test(s[a])) a += 1; while (b > a && /[\])"'\s]/.test(s[b - 1])) b -= 1; return s.slice(a, b); };
+// Scripts can call each other many times over, so what one comes to is found out once.
+const known = new WeakMap();
+function scriptRunsTests(name, scripts, depth) {
+  const of = known.get(scripts) ?? known.set(scripts, new Map()).get(scripts);
+  const key = `${depth} ${name}`;
+  if (!of.has(key)) of.set(key, linesRunTests(scripts[name], scripts, depth));
+  return of.get(key);
+}
+
 export function runsTests(command, scripts = {}, depth = 0) {
-  let w = command.trim().replace(/^[[("'\s]+|[\])"'\s]+$/g, '').split(/\s+/).filter(Boolean);
+  let w = bare(command).split(/\s+/).filter(Boolean);
   const flags = () => { while (w[0]?.startsWith('-') || /^[A-Za-z_]\w*=/.test(w[0] ?? '')) w = w.slice(VALUED.test(w[0]) ? 2 : 1); };
   let task = false; // "hatch run test": what follows may be the project's own name for a task
   for (let i = 0; i < 6; i++) {
@@ -35,7 +46,7 @@ export function runsTests(command, scripts = {}, depth = 0) {
   }
   if (/^docker(-compose)?$/.test(head)) {
     const at = rest.findIndex((x) => x === 'run' || x === 'exec');
-    return at >= 0 && rest.slice(at + 1).some((x, i, all) => RUNNERS.has(x) || (i > 0 && runsTests(all.slice(i).join(' '), scripts, 6)));
+    return at >= 0 && rest.slice(at + 1).some((x, i, all) => RUNNERS.has(x) || (depth < 6 && i > 0 && runsTests(all.slice(i).join(' '), scripts, 6)));
   }
   if (['npm', 'pnpm', 'yarn', 'bun'].includes(head)) {
     let i = 0;
@@ -43,7 +54,7 @@ export function runsTests(command, scripts = {}, depth = 0) {
     const name = rest[i] ?? '';
     if (name === 'cit' && head === 'npm') return true;
     if (!rest.slice(0, i).some((x) => x.startsWith('run')) && /^(ci|install|i|add|publish|pack|version)$/.test(name)) return false;
-    if (depth < 4 && typeof scripts[name] === 'string') return (NAMED(name) && !/^(check|verify)$/.test(name)) || linesRunTests(scripts[name], scripts, depth + 1);
+    if (depth < 4 && typeof scripts[name] === 'string') return (NAMED(name) && !/^(check|verify)$/.test(name)) || scriptRunsTests(name, scripts, depth + 1);
     // pnpm, yarn and bun also start a package's own program by its bare name: "yarn jest".
     return NAMED(name) || (head !== 'npm' && depth < 4 && !!name && runsTests(rest.slice(i).join(' '), scripts, 4));
   }

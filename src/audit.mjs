@@ -84,7 +84,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
   const deps = new Set(pkgs.flatMap((p) => Object.keys({ ...p.dependencies, ...p.devDependencies })));
   const targets = { make: new Set(), just: new Set() };
   const makefiles = find(/(^|\/)(GNUmakefile|[Mm]akefile|[^/]+\.mk)$/);
-  for (const f of makefiles) for (const m of read(f).matchAll(/^([A-Za-z0-9_.\/ -]+?)\s*::?(?!=)/gm)) m[1].split(/\s+/).forEach((t) => targets.make.add(t));
+  for (const f of makefiles) for (const m of read(f).matchAll(/^([A-Za-z0-9_.\/ \t-]+)::?(?!=)/gm)) m[1].split(/\s+/).filter(Boolean).forEach((t) => targets.make.add(t));
   const patternRules = makefiles.some((f) => /^[^\s#]*(%|\$[({])[^=\n]*:(?!=)/m.test(read(f)) || /^-?include\s/m.test(read(f)));
   const justfiles = find(/(^|\/)(\.?justfile|Justfile|[^/]+\.just)$/);
   for (const f of justfiles) for (const m of read(f).matchAll(/^(?:@?([A-Za-z_][\w-]*)[^\n:]*:(?!=)|alias\s+([\w-]+)\s*:=)/gm)) targets.just.add(m[1] ?? m[2]);
@@ -402,7 +402,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
   const workflows = find(/^\.github\/workflows\/.+\.ya?ml$|^(\.gitlab-ci\.yml|\.circleci\/config\.yml|azure-pipelines\.yml|Jenkinsfile|\.buildkite\/.+\.ya?ml|bitbucket-pipelines\.yml)$/);
   const live = (f) => read(f).replace(/^[ \t]*#.*$/gm, ''); // not \s: it takes line breaks along, and the lines after it move
   const withAgent = workflows.filter((f) => agentsKnown.some((a) => a.ci?.test(live(f))));
-  const SCHEDULED = /^\s*-?\s*schedules?:|CI_PIPELINE_SOURCE\s*==\s*["']schedule|^\s*-\s*schedules\s*$/m;
+  const SCHEDULED = /^[ \t]*(?:-[ \t]*)?schedules?:|CI_PIPELINE_SOURCE\s*==\s*["']schedule|^[ \t]*-[ \t]*schedules[ \t]*$/m;
   const upkeep = withAgent.find((f) => SCHEDULED.test(live(f)));
   if (upkeep) saw('upkeep', 'scheduled agent', upkeep, lineOf(upkeep, /schedule/));
   else add('upkeep', 'ask', 'no-upkeep', "No scheduled job in the repo starts an agent. Schedules in a person's account don't show here.");
@@ -452,7 +452,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
   if (evidence['self-check'].length && testCount) add('self-check', 'info', 'check-not-run', "The audit ran no check, so it can't tell whether this one uses the program. Breaking a rule of the program in a temporary copy shows it: the check must fail there.");
 
   // Event names like pull_request_review say when a job may run, not that it reviews.
-  const reviewCi = withAgent.find((f) => !f.startsWith('.github/') ? /review/i.test(live(f)) : /^\s*-?\s*(pull_request(_target)?|workflow_call):?\s*$|\bon:.*pull_request\b(?!_)/m.test(live(f)) && /review/i.test(live(f).replace(/pull_request_review\w*|event\.review[\w.]*/g, '')));
+  const reviewCi = withAgent.find((f) => !f.startsWith('.github/') ? /review/i.test(live(f)) : /^[ \t]*(?:-[ \t]*)?(pull_request(_target)?|workflow_call):?[ \t]*$|\bon:.*pull_request\b(?!_)/m.test(live(f)) && /review/i.test(live(f).replace(/pull_request_review\w*|event\.review[\w.]*/g, '')));
   const generic = /(second|another|separate|different|fresh) (\w+ )?(agent|model|session)[^.\n]{0,60}review|review[^.\n]{0,60}(second|another|separate|different|fresh) (\w+ )?(agent|model|session)|reviewer (sub)?agent|code.reviewer/i;
   const refused = /\b(never|don'?t|do not|no need to|without)\s+(ask|asking|have|having|use|using|let|require|request|run|get)\b[^.]*$/i;
   const asks = (f) => blocks(read(f)).find((b) => [generic, ...agentsKnown.map((a) => a.review)].some((re) => { const m = re?.exec(b.text); return m && !refused.test(b.text.slice(0, m.index)); }))?.line ?? (agentsKnown.some((a) => a.review && sectionsOf(f).some((s) => a.review.test(`## ${s.title}`))) ? 1 : undefined);
