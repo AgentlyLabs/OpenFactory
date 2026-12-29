@@ -112,7 +112,7 @@ export async function stay(name, workers) {
     const ms = PAUSES[Math.min(broke, PAUSES.length - 1)] * 60_000;
     broke += 1;
     work.blame(id, p.worker);
-    tell(`${p.worker} broke off: ${s.why}${s.lastWords ? `. ${clean(s.lastWords.split('\n').at(-1))}` : ''}`, ms);
+    tell(`${p.worker} broke off: ${clean(s.why)}`, ms);
     return ms;
   }
   while (fs.existsSync(path.join(p.at, 'agent.json'))) {

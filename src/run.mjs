@@ -446,6 +446,8 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
         : !handover ? 'said nothing at the end' : judge ? judged.why ?? '' : role === 'reviewer' && !verdict ? 'the review ended without a verdict' : '');
     const limit = LIMIT.test(heard?.error ?? '') || (broke && LIMIT.test(end(at('log'), 600))) || LIMIT.test(lastLine(handover).slice(0, 200));
     const fault = !!why && !r.why && (((broke || !handover) && seconds() < SOON) || limit);
-    return { ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ok: !why, why, ...(r.why === 'you' ? { told: true } : {}), ...(fault ? { fault } : {}), verdict, ...(why ? {} : judged), changed: !same, handover };
+    // In the list nobody sees what else it said, so its last words are part of the reason.
+    const words = fault && more?.place && !heard?.error ? line(lastLine(end(at('log'), 600) || handover)).slice(0, 200) : '';
+    return { ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ok: !why, why: words ? `${why}: ${words}` : why, ...(r.why === 'you' ? { told: true } : {}), ...(fault ? { fault } : {}), verdict, ...(why ? {} : judged), changed: !same, handover };
   }
 }

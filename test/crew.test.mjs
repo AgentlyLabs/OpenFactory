@@ -341,7 +341,7 @@ test('a worker that breaks off costs no task, and its place tries again later', 
   const all = ['a', 'b', 'c'].map(r.add);
   r.good('start', 'writer');
   await until(() => r.marks('tried').length === 2);
-  assert.match(r.places()[0].why, /^w broke off: ended with code 1/);
+  assert.match(r.places()[0].why, /^w broke off: ended with code 1: You've hit your weekly limit for Opus/);
   assert.match(r.good('agents'), /Tries again in 5 min/);
   fs.writeFileSync(path.join(r.home, 'zero'), '');
   await until(() => r.marks('tried').length === 3);
