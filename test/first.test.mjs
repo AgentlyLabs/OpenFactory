@@ -384,6 +384,12 @@ test('one more account that was not signed in is not kept, and its name is free 
   assert.ok(fs.existsSync(path.join(top, 'home/accounts/work/left-1')));
 }));
 
+test('n on the page of the accounts opens the form for one more', posix, () => open({ claude: 'in' }, { fresh: false }, async (s) => {
+  await s.until(/✻ Claude/);
+  await s.key(ESC); await s.key('a'); await s.key('n');
+  await s.until(/Another account[^]*Which AI[^]*Its name here/);
+}));
+
 test('two more accounts at once get two names, and one whose screen ended meanwhile is found at the next start', posix, async () => {
   await open({ claude: 'late', codex: 'in' }, {}, async (s, { top }) => {
     await s.until(/Claude +✓ Ready[^]*a add another/);
