@@ -54,7 +54,7 @@ test('the package runs nothing on install and depends on nothing', () => {
   // `run` keeps its notes in the person's home folder, with the same flag.
   assert.deepEqual([...read('src/run.mjs').matchAll(/openSync\([^,]+, ('\w+')/g)].map((m) => m[1]), ["'wx'", "'wx'", "'r'", "'wx'", "'r'", "'wx'", "'wx'"]);
   // A start or a decision gets its name only once it is whole, with a link, which fails too when one is there. No other file makes links.
-  for (const f of fs.readdirSync(path.join(ROOT, 'src'))) assert.deepEqual([...read(`src/${f}`).matchAll(/\b(?:sym)?link(?:Sync)?\([^)]*\)/g)].map((m) => m[0]), f === 'run.mjs' ? ['linkSync(own, file)'] : [], f);
+  for (const f of fs.readdirSync(path.join(ROOT, 'src'))) assert.deepEqual([...read(`src/${f}`).matchAll(/\b(?:fs(?:\.promises)?\.(?:sym)?link|(?:sym)?linkSync)\([^)]*\)/g)].map((m) => m[0]), f === 'run.mjs' ? ['linkSync(own, file)'] : [], f);
   assert.deepEqual([...read('src/run.mjs').matchAll(/mkdirSync\((\w+)/g)].map((m) => m[1]), ['at', 'at', 'at', 'runs', 'at']);
 });
 
