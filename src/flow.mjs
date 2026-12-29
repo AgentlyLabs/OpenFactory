@@ -13,15 +13,15 @@ export const teamOf = (roles) => Object.entries(roles).filter(([, r]) => r.edits
 /** Who does a step without a person: `{ role, reads }`, or null. */
 export const doerOf = (flow, id) => { const at = flow.steps.find((s) => s.id === id); return at && works(flow, at) ? { role: at.by[0], reads: reading(flow, at, at.by[0]) } : null; };
 
-/** The factory of the last commit, as the agents get it: they work in a copy that holds only that. */
-export function committed(root) {
+// The factory of the last commit, as the agents get it: they work in a copy that holds only that.
+function committed(root) {
   const show = (f) => { const r = git(root, ['show', '--no-textconv', `HEAD:${f}`], { maxBuffer: 1 << 26 }); return r.status === 0 ? r.stdout : ''; };
   const home = HOMES.find((h) => isFactory(show(`${h}/factory.json`)));
   if (!home) throw new Error(HOMES.some((h) => isFactory(readInside(root, `${h}/factory.json`))) ? 'The factory is not committed yet, and the agents work in a copy that holds only what is. Commit it first' : 'This project has no factory, so there is no workflow to follow. "openfactory setup" makes one');
   const list = git(root, ['ls-tree', '-r', '-z', '--full-tree', 'HEAD', '--', `${home}/`]).stdout.split('\0').filter((l) => /^100/.test(l)).map((l) => l.slice(l.indexOf('\t') + home.length + 2)).filter((f) => /^(roles|workflows|extensions)\/[^/]+$/.test(f));
   return { home, factory: readFactory(list, (f) => show(`${home}/${f}`)) };
 }
-export const sound = ({ home, factory }) => { if (factory.problems.length) throw new Error(`The factory has a fault, so nobody can follow it: ${home}/${factory.problems[0].file}: ${factory.problems[0].message}`); };
+const sound = ({ home, factory }) => { if (factory.problems.length) throw new Error(`The factory has a fault, so nobody can follow it: ${home}/${factory.problems[0].file}: ${factory.problems[0].message}`); };
 
 /** The workflows an agent can begin here. It throws with the reason when there is none. */
 export function flowsOf(root) {
@@ -30,6 +30,9 @@ export function flowsOf(root) {
   const team = teamOf(Object.fromEntries(all.factory.roles));
   return [...all.factory.workTypes].filter(([, w]) => w.steps.some((s) => works({ roles: Object.fromEntries(all.factory.roles) }, s))).map(([id, w]) => ({ id, name: w.name ?? id, does: w.does ?? '', team }));
 }
+
+/** The project's factory as it was last committed, when nothing contradicts itself in it. */
+export function factoryOf(root) { const all = committed(root); sound(all); return all.factory; }
 
 /** The steps and roles as they are now, kept with the task: a worker that changes the pages doesn't change its own way. */
 export function flowOf(root, name) {
@@ -53,7 +56,7 @@ export function whereTo({ flow, steps: all }) {
   if (last?.ask) return { at, stop: `The ${last.role} needs an answer: ${last.ask}` };
   const asks = at.asks.length ? `, and asks ${at.asks.join('; ')}` : '';
   if (!works(flow, at)) return { at, stop: `"${at.title}" is for ${at.by.join(', ')}${asks}` };
-  if (at.gate && !(last?.role === 'person' && last.step === id)) return { at, stop: `"${at.title}" uses something a person decides about first${asks}. "--next ${id}" is that person's yes` };
+  if (at.gate && !(last?.role === 'person' && last.step === id)) return { at, yes: true, stop: `"${at.title}" uses something a person decides about first${asks}. "--next ${id}" is that person's yes` };
   const since = steps.slice(steps.findLastIndex((s) => s.role === 'person' || s.asked) + 1);
   if (since.filter((s) => s.ok && s.next && s.step === id).length >= TIMES) return { at, stuck: true, stop: `"${at.title}" was done ${TIMES} times and is still not through. Look at the plan before you go on` };
   return { at };
@@ -144,6 +147,13 @@ ${at ? `${at.next.map((n) => `Next: ${n.to}${n.when ? `   (${n.when})` : ''}`).j
   return step(run, worker, s.role, { mode: reads ? 'reviewer' : 'builder', text: prompt, judge, session: s.session, more: { step: s.step, reads: s.reads, asked: text.trim() } });
 }
 
+/** Has one step of a task done by a worker, and nothing after it. */
+export function doStep(run, at, worker, more) {
+  const [role] = at.by;
+  const reads = reading(run.flow, at, role);
+  return step(run, worker, role, { mode: reads ? 'reviewer' : 'builder', text: words(run, at, role), judge: way(at), more: { step: at.id, reads, ...more } });
+}
+
 /** Goes on until a person is needed, a step fails or the end is reached. `pick(role, reads)` gives the worker, `tell` hears of each step. */
 export async function follow(id, { pick, tell }) {
   for (;;) {
@@ -154,7 +164,7 @@ export async function follow(id, { pick, tell }) {
     const reads = reading(run.flow, to.at, role);
     const worker = pick(role, reads);
     tell({ worker, role, at: to.at });
-    const s = await step(run, worker, role, { mode: reads ? 'reviewer' : 'builder', text: words(run, to.at, role), judge: way(to.at), more: { step: to.at.id, reads } });
+    const s = await doStep(run, to.at, worker);
     tell({ worker, role, at: to.at, done: s });
     if (!s.ok) return { run: load(id), at: to.at, failed: s, reads };
   }

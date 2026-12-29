@@ -7,7 +7,7 @@ const said = (text) => (text ?? '').split('\n').map((l) => clean(l).trim()).filt
 /** How long something took, in the largest unit that says enough. */
 export const took = (s) => (s < 90 ? `${Math.max(0, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
 
-const plain = (title) => title.replace(/^\d+[.)]\s+/, ''); // the page counts its steps, the screen shows their order
+export const plain = (title) => title.replace(/^\d+[.)]\s+/, ''); // the page counts its steps, the screen shows their order
 /** What one task says, without a word on how it looks. */
 export function taskOf(t) {
   const now = t.steps.at(-1);

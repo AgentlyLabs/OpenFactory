@@ -53,31 +53,40 @@ The agent that did the newest step goes on in its own session, in the same folde
 - **Nothing reaches an agent while it works.** Wait until it ended, or stop it.
 - It works with Claude Code and Codex, started the way we start them. A worker with its own `run` line keeps no session we know of.
 
-## Keep agents running
+## A list of tasks, and places that work on it
 
 ```bash
+openfactory task "Refuse an empty note" --workflow fix
 openfactory start builder --count 2 --with claude
-openfactory agents
+openfactory start reviewer --with codex
+openfactory tasks
 ```
 
-`start` starts agents for a role of the project's factory, and they go on when the terminal closes. They are called `builder-1`, `builder-2` and so on.
+A **place** is a process that keeps running when the terminal closes. It takes the next task its role can do, has one step of it done by a fresh agent,
+just as [`run`](#follow-a-whole-workflow) does, and takes the next. With nothing to do it waits, and asks no AI anything. Places are called `builder-1`, `builder-2` and so on.
 
 | Command | What it does |
 |---|---|
-| `agents` | Every agent in every project: how it is, since when, and its last line. `--json` for a program |
-| `look <name>` | What it says, until it ends or you press Ctrl-C. The agent goes on |
-| `stop <name>` | Asks it to end, and ends it with what it started after three seconds. A role or `all` works too, in every project |
-| `restart <name>` | The same agent in the same folder, with a new memory |
+| `task "<task>"` | Puts a task on the list. `--workflow <name>` can be left out when there is only one |
+| `task --first <id>`, `task --back <id>` | Puts one before the others, or takes it off the list, until it is begun. `--first` also puts one on again |
+| `tasks` | The list, and what each task waits for. `--json` for a program |
+| `agents` | Every place in every project, and the task and step it is on. `--json` for a program |
+| `look <name>` | What its agents say, step after step. Ctrl-C ends only the looking |
+| `stop <name>` | Ends the place and the step it is on, with all it started. Another place can do that step again. A role or `all` works too, in every project |
+| `restart <name>` | Starts it again. After the computer restarted, `restart all` brings back every place you had not stopped |
 
-- **It ends when it finds no more work.** Claude Code and Codex start here without a terminal to talk in: they get their role's page, work, and end.
-  Nobody can say something to one in between, and nothing starts it again but you.
-- **"Quiet" means it wrote nothing for a while,** 5 minutes unless you chose otherwise in the settings. A worker that only speaks at its end looks quiet too.
-- **"Lost" means nobody could write down how it ended,** like when the computer restarted. `restart` brings it back.
-- Each agent has a worktree and a branch of its own, made from the last commit, so the factory has to be committed. It can't push, [as with `run`](#before-you-use-it).
-- `minutes` in your list of workers doesn't count here. An agent runs, and uses your plan, until it ends or you stop it.
-- What it started and cut loose from itself is not found when you stop it.
-- Everything about an agent is in `~/.openfactory/agents/<name>/`, and nothing cleans up for you. A name is not given twice.
-- On Windows `start` refuses. A server that ends all your programs when you sign out ends these too: on Linux with systemd, `loginctl enable-linger` prevents that.
+- **A task waits for you where `run` stops:** at a question, at a step of a role that neither edits nor reviews, like merging, before something you decide
+  about first, and when a step failed. `tasks` says which, with the command that goes on: `run --on <id> --answer "..."` or `--next <step>`. A place does the rest.
+- **One step is only ever done by one place.** When a place is cut off, its step is done again from the last handover, but only once its agent is
+  surely gone too. That agent has no time limit any more, and `stop <name>` ends it. A step that was cut off twice waits for you.
+- **At most 3 tasks of a project are in work at once.** `"at-once": 5` in the committed `factory.json` changes that, within a minute. A task that waits for you doesn't
+  count. Work that is begun goes before new work.
+- **A place works with one account and never changes to another.** When that isn't signed in or its plan is nearly used up, it waits, says so in `agents`,
+  and asks again every five minutes. A plan that runs out in the middle of a step makes that step fail, and the task waits for you.
+- The way of a task is the one its page had when you put it on the list. Its folder and branch are made from the last commit when it is begun.
+- What an agent cut loose from itself is not found when you stop its place.
+- The list is in `~/.openfactory/order/`, the places are in `~/.openfactory/agents/`. Nothing cleans up for you, and the name of a place is not given twice.
+- On Windows `start` refuses. A server that ends all your programs when you sign out ends places too: on Linux with systemd, `loginctl enable-linger` prevents that.
 
 ## Choose an AI for each role
 
@@ -149,7 +158,7 @@ turn tokens into money. A missing or invalid file supplies no counts. Built-in a
 - **Only in a project you trust.** The agent runs the project's checks, which is its code, and Claude Code also runs the hooks in its settings.
 - **What the agent may do is up to its own permissions.** Claude Code starts in auto mode and Codex in its sandbox, both without the MCP tools you
   connected for yourself. Staying in its folder is told to it, and not enforced by us. Your own `run` line changes how it starts.
-- **Pushing is locked in Git,** for every agent that `run` starts, only while it works: an address leads nowhere when something is pushed there.
+- **Pushing is locked in Git,** for every agent that `run` or a place starts, only while it works: an address leads nowhere when something is pushed there.
   Fetching goes on. In Claude Code, started our way, `gh pr merge`, `gh release` and `npm publish` are refused too.
 - **The lock stops an agent that forgets, not one that sets out to get around it.** It needs Git 2.31, and 2.46 for a remote with a push address of its
   own. With a `pushInsteadOf` rule in your own settings, it holds for the remotes the project had at the start, not for an address the agent makes up.

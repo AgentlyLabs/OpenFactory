@@ -97,6 +97,8 @@ export function readFactory(list, read, shared = new Map()) {
   else if (own.openfactory !== undefined && own.openfactory !== 1) bad('factory.json')('"openfactory" is the version of this form, and has to be 1.');
   const model = (file, v) => { if (v === undefined || v === '' || (typeof v === 'string' && MODEL.test(v) && clean(v) === v)) return v; bad(file)('"model" has to be the name of a model, on one line.'); return undefined; };
   own.model = model('factory.json', own.model);
+  const atOnce = own['at-once'];
+  if (atOnce !== undefined && !(Number.isInteger(atOnce) && atOnce > 0 && atOnce < 1000)) bad('factory.json')('"at-once" is how many tasks are worked on at the same time, and has to be a number from 1 to 999.');
   const pages = (kind) => {
     const found = list.filter((f) => new RegExp(`^${kind}/[^/]+\\.md$`).test(f) && !/\/README\.md$/i.test(f)).sort();
     if (found.length > MOST) bad(found[MOST])(`Only the first ${MOST} pages are read.`);
@@ -168,7 +170,7 @@ export function readFactory(list, read, shared = new Map()) {
     if (stuck.length) say(`The work never gets to the end from here: ${stuck.map((s) => `"${s.id}"`).join(', ')}. The last of them needs "- Next: end".`, stuck[0].line);
     return [id, { id, file, name: head.name || id, does: head.does || '', steps }];
   }));
-  return { name: own.name, title: own.title, standard: own.standard, roles, workTypes, extensions, problems };
+  return { name: own.name, title: own.title, standard: own.standard, atOnce, roles, workTypes, extensions, problems };
 }
 
 /** The ways through a workflow on which what one role made reaches the end, and no other role that reviews has read it. */

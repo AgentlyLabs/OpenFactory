@@ -78,6 +78,14 @@ function listedWorkers(agents, dir) {
 }
 
 const put = (file, text) => { const fd = fs.openSync(file, 'wx', 0o600); try { fs.writeSync(fd, text); } finally { fs.closeSync(fd); } };
+/** Writes a new file that nobody ever sees half written, so it can say who has something. Of several at once one gets it, and the others an error. */
+export function claim(file, text) {
+  const own = `${file}-${process.pid}-${kept0++}`;
+  put(own, text);
+  try { fs.linkSync(own, file); } catch (e) { if (e.code === 'EEXIST') throw e; put(file, text); } // a disk without links
+}
+// The next step of a task belongs to whoever writes its start. The number comes from what was read before, so nobody goes by an older state.
+const claimStep = (at, n, about) => { try { claim(path.join(at, `${n}.start`), JSON.stringify(about)); } catch (e) { throw e.code === 'EEXIST' ? Object.assign(new Error('Somebody else took the next step of this task a moment ago'), { taken: true }) : e; } };
 // A home folder that begins now says so. One without this mark is of a version before the first start existed.
 function begins() { const at = home(); if (fs.existsSync(at)) return; fs.mkdirSync(at, { recursive: true, mode: 0o700 }); try { put(path.join(at, 'begun'), new Date().toISOString()); } catch { /* another one of ours was first */ } }
 /** Whether nothing of ours was here before the version that has a first start. */
@@ -238,55 +246,67 @@ export function stopRun(pid, { group = false, ...born } = {}) {
 export function load(id) {
   const at = path.join(home(), 'runs', NAME.test(id) ? id : stop(`Not a task: ${id}`));
   if (!fs.existsSync(path.join(at, 'task.json'))) stop(`No task called ${id}. "run" alone lists them.`);
-  return { at, work: path.join(at, 'work'), ...JSON.parse(fs.readFileSync(path.join(at, 'task.json'), 'utf8')), steps: stepsIn(at) };
+  const begun = json(path.join(at, 'begun.json'));
+  return { at, ...JSON.parse(fs.readFileSync(path.join(at, 'task.json'), 'utf8')), ...begun, work: path.join(at, begun?.work ?? 'work'), steps: stepsIn(at) };
 }
+/** Who we are, for whoever wants to know later whether we still run. */
+export const self = () => ({ pid: process.pid, up: os.uptime(), own: BORN, began: new Date().toISOString() });
+/** When the process began that wrote this down. */
+export const bornOf = ({ began, up, own: born }) => (born === undefined ? { began, slack: 5000 } : { began: new Date(Date.parse(began) - (up - born) * 1000).toISOString(), up: born, slack: 5000 });
 /** Each step starts with <n>.start and ends with <n>.json. Without the second it still runs, or it was cut off with the computer. */
 export function stepsIn(at) {
   return fs.readdirSync(at).filter((f) => /^\d+\.start$/.test(f)).map((f) => parseInt(f, 10)).sort((a, b) => a - b).map((n) => {
     const begun = json(path.join(at, `${n}.start`)) ?? {};
     const ended = json(path.join(at, `${n}.json`));
-    if (ended) return ended;
+    if (ended || begun.role === 'person') return ended ?? begun;
     // We may be gone while the worker lives on, so both count. The runner began before its step, and the worker within moments of it.
     const worker = json(path.join(at, `${n}.pid`));
     const { began, up } = begun;
-    const runner = begun.own === undefined ? { began, slack: 5000 } : { began: new Date(Date.parse(began) - (up - begun.own) * 1000).toISOString(), up: begun.own, slack: 5000 };
-    const [pid, born] = fs.existsSync(path.join(at, `${n}.gone`)) ? [] : [[begun.pid, runner], [worker && (process.platform === 'win32' ? worker : -worker), { began, up, slack: 300_000 }]].find(([p, b]) => lives(p, b)) ?? [];
+    const [pid, born] = fs.existsSync(path.join(at, `${n}.gone`)) ? [] : [[begun.pid, bornOf(begun)], [worker && (process.platform === 'win32' ? worker : -worker), { began, up, slack: 300_000 }]].find(([p, b]) => lives(p, b)) ?? [];
     const late = pid ? null : json(path.join(at, `${n}.json`)); // it may have come to its end while this was asked
     if (late) return late;
-    return { n, ...begun, pid, born, ok: false, running: pid !== undefined, why: pid === undefined ? 'was cut off' : 'is running', handover: '' };
+    return { n, ...begun, pid, born, ok: false, running: pid !== undefined, lost: pid === undefined, why: pid === undefined ? 'was cut off' : 'is running', handover: '' };
   });
 }
 
-export const list = () => { const runs = path.join(home(), 'runs'); return fs.existsSync(runs) ? fs.readdirSync(runs).filter((d) => fs.existsSync(path.join(runs, d, 'task.json'))).sort().map(load) : []; };
+/** The tasks whose work began. */
+export const list = () => { const runs = path.join(home(), 'runs'); return fs.existsSync(runs) ? fs.readdirSync(runs).filter((d) => fs.existsSync(path.join(runs, d, 'task.json'))).sort().map(load).filter((t) => !t.listed || t.base) : []; };
 
-/** Makes a folder of ours with a worktree of the project in it, and a page on what it is for. `nameOf` gives its name at each try. */
-export function setApart(dir, { kind, page, nameOf, branchOf, about }) {
+/** Writes down a task, and touches nothing of the project yet: its worktree is made when the work begins. */
+export function newTask(dir, task, { now = new Date(), ...more } = {}) {
   const top = out(dir, 'rev-parse', '--show-toplevel');
-  const base = git(top, ['rev-parse', '--verify', '-q', 'HEAD']).stdout.trim() || stop('This project has no commit yet, and a task starts from one');
+  headOf(top);
   let real = home();
   while (!fs.existsSync(real)) real = path.dirname(real);
   const inside = path.relative(fs.realpathSync.native(top), path.join(fs.realpathSync.native(real), path.relative(real, home())));
   if (!inside.startsWith('..') && !path.isAbsolute(inside)) stop(`${home()} is inside the project. Set OPENFACTORY_HOME to a folder outside it.`);
-  const runs = path.join(home(), kind);
-  fs.mkdirSync(runs, { recursive: true, mode: 0o700 });
-  // Two can ask for one name at once: whoever makes the folder has it.
-  let [id, at] = [];
-  for (let n = 1; ; n += 1) {
-    [id, at] = [nameOf(n), path.join(runs, nameOf(n))];
-    try { fs.mkdirSync(at, { mode: 0o700 }); break; } catch (e) { if (e.code !== 'EEXIST' || n > 999) throw e; }
-  }
-  const branch = `openfactory-${branchOf(id)}`;
-  out(top, 'worktree', 'add', '-q', '-b', branch, path.join(at, 'work'), base);
-  put(path.join(at, page), JSON.stringify({ id, project: top, base, branch, folder: out(dir, 'rev-parse', '--show-prefix'), submodules: fs.existsSync(path.join(top, '.gitmodules')), ...about }, null, 2));
-  return { id, left: out(top, 'status', '--porcelain') !== '' };
-}
-
-export function start(dir, task, { now = new Date(), ...more } = {}) {
   const words = task.toLowerCase().match(/[a-z0-9]+/g)?.join('-').slice(0, 24).replace(/-$/, '') ?? 'task';
   const first = `${now.toISOString().slice(2, 19).replace(/\D/g, '')}-${words}`;
-  const { id, left } = setApart(dir, { kind: 'runs', page: 'task.json', nameOf: (n) => (n < 2 ? first : `${first}-${n}`), branchOf: (id) => id, about: { task, ...more } });
-  return { ...load(id), left };
+  const runs = path.join(home(), 'runs');
+  fs.mkdirSync(runs, { recursive: true, mode: 0o700 });
+  // Two of the same words can start in one second: whoever makes the folder has the name.
+  let [id, at] = [first, path.join(runs, first)];
+  for (let n = 2; ; n += 1) {
+    try { fs.mkdirSync(at, { mode: 0o700 }); break; } catch (e) { if (e.code !== 'EEXIST' || n > 99) throw e; }
+    [id, at] = [`${first}-${n}`, path.join(runs, `${first}-${n}`)];
+  }
+  claim(path.join(at, 'task.json'), JSON.stringify({ id, task, project: top, folder: out(dir, 'rev-parse', '--show-prefix'), submodules: fs.existsSync(path.join(top, '.gitmodules')), ...more }, null, 2));
+  return id;
 }
+const headOf = (top) => git(top, ['rev-parse', '--verify', '-q', 'HEAD']).stdout.trim() || stop('This project has no commit yet, and a task starts from one');
+/** Gives a task its worktree and branch, from the project's commit of now. What one that broke off here left behind is not touched: this takes the next name. */
+export function begin(id) {
+  const { at, project } = load(id);
+  const base = headOf(project);
+  for (let [n, wrong] = [1, 0]; ; n += 1) {
+    const [work, branch] = ['work', `openfactory-${id}`].map((x) => (n < 2 ? x : `${x}-${n}`));
+    if (fs.existsSync(path.join(at, work)) || git(project, ['show-ref', '-q', '--verify', `refs/heads/${branch}`]).status === 0) continue;
+    try { out(project, 'worktree', 'add', '-q', '-b', branch, path.join(at, work), base); } catch (e) { wrong += 1; if (wrong > 2) throw e; continue; }
+    claim(path.join(at, 'begun.json'), JSON.stringify({ base, branch, work }));
+    return load(id);
+  }
+}
+export const start = (dir, task, more) => { const run = begin(newTask(dir, task, more)); return { ...run, left: out(run.project, 'status', '--porcelain') !== '' }; };
 
 const line = (text) => clean(text.split('\n')[0]).slice(0, 200);
 /** The last line a worker wrote, which says how it went, without marks and tabs. */
@@ -324,7 +344,7 @@ function finish(file, args, options, ms, started) {
     let why = '';
     let hard;
     const end = (reason) => { why ||= reason; kill('SIGTERM'); hard ??= setTimeout(() => kill('SIGKILL'), 3000); };
-    const timer = ms === Infinity ? undefined : setTimeout(() => end('time'), Math.min(ms, 2 ** 31 - 1));
+    const timer = setTimeout(() => end('time'), Math.min(ms, 2 ** 31 - 1));
     const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
     const heard = () => end('you');
     for (const s of signals) process.on(s, heard);
@@ -338,26 +358,13 @@ function finish(file, args, options, ms, started) {
 export function note(run, record) {
   const n = (run.steps.at(-1)?.n ?? 0) + 1;
   const began = new Date().toISOString();
-  put(path.join(run.at, `${n}.start`), JSON.stringify({ worker: 'you', role: 'person', began, ...record }));
-  put(path.join(run.at, `${n}.json`), JSON.stringify({ n, worker: 'you', role: 'person', ok: true, why: '', began, seconds: 0, handover: '', ...record }, null, 2));
+  const about = { n, worker: 'you', role: 'person', ok: true, why: '', began, seconds: 0, handover: '', ...record };
+  claimStep(run.at, n, about);
+  put(path.join(run.at, `${n}.json`), JSON.stringify(about, null, 2));
 }
 
 /** Where the program of a worker is. It is asked before anything is kept or made, so a worker that is gone leaves no trace. */
 export const installed = (worker, dirs) => (dirs.every((d) => find(worker.command, d)) ? find(worker.command, dirs[0]) : stop(`${worker.command} is not installed, or is inside the project`));
-
-/** Stays with a worker for as long as it runs, without a limit, and writes down how it ended. */
-export async function hold(at, worker, { mode, text, work, project }) {
-  const file = installed(worker, [work, project]);
-  const n = (stepsIn(at).at(-1)?.n ?? 0) + 1;
-  const page = (end) => path.join(at, `${n}.${end}`);
-  const about = { n, worker: worker.name, speaks: worker.speaks, began: new Date().toISOString() };
-  put(page('start'), JSON.stringify({ ...about, pid: process.pid, up: os.uptime(), own: BORN }));
-  put(page('in'), '');
-  const own = { ...apart(process.env), ...worker.env };
-  const args = [...worker.run[mode], ...(worker.speaks ? worker.run.events : [])].map((a) => (a === '{task}' ? text : a));
-  const r = await finish(file, args, { cwd: work, env: worker.push ? own : pushless(own, work), stdio: channels(at, n) }, Infinity, (pid) => put(page('pid'), String(pid)));
-  put(page('json'), JSON.stringify({ ...about, ended: new Date().toISOString(), code: r.code ?? null, signal: r.signal ?? null, told: r.why === 'you', why: r.error?.message ?? '' }));
-}
 
 // `mode` is how the worker starts: one that builds, or one that only reads. In a workflow, `judge` reads its last line.
 export async function step(run, worker, role, { mode = role, text = prompt(run, role), judge, more, session } = {}) {
@@ -367,7 +374,7 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
   const n = (run.steps.at(-1)?.n ?? 0) + 1;
   const at = (end) => path.join(run.at, `${n}.${end}`);
   const began = Date.now();
-  put(at('start'), JSON.stringify({ worker: worker.name, role, agent: worker.agent, speaks: worker.speaks, ...more, pid: process.pid, up: os.uptime(), own: BORN, began: new Date(began).toISOString() }));
+  claimStep(run.at, n, { worker: worker.name, role, agent: worker.agent, speaks: worker.speaks, ...more, ...self(), began: new Date(began).toISOString() });
   const before = state(run.work, at('before'));
   // A worker started from inside an agent's session is a session of its own.
   const own = { ...apart(process.env), ...worker.env };
@@ -387,7 +394,7 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
   const why = r.why === 'time' ? `stopped after ${worker.minutes} minutes` : r.why === 'you' ? 'was stopped by you' : r.error ? r.error.message : r.code !== 0 ? `ended with code ${r.code ?? r.signal}${heard?.error ? `: ${line(heard.error)}` : ''}` : heard?.error ? `ended with an error: ${line(heard.error)}` : heard && !heard.done ? 'ended before it was done' : other ? 'answered in another session, so it does not remember this task'
     : mode === 'reviewer' && !same ? (before && after ? 'the reviewer changed files, so this review does not count' : 'Git could not compare the files, so this review does not count')
       : !handover ? 'said nothing at the end' : judge ? judged.why ?? '' : role === 'reviewer' && !verdict ? 'the review ended without a verdict' : '';
-  const done = { n, worker: worker.name, role, agent: worker.agent, ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ...more, ok: !why, why, verdict, ...(why ? {} : judged), changed: !same, seconds: Math.round((Date.now() - began) / 1000), began: new Date(began).toISOString(), handover };
+  const done = { n, worker: worker.name, role, agent: worker.agent, ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ...more, ok: !why, why, ...(r.why === 'you' ? { told: true } : {}), verdict, ...(why ? {} : judged), changed: !same, seconds: Math.round((Date.now() - began) / 1000), began: new Date(began).toISOString(), handover };
   put(at('json'), JSON.stringify(done, null, 2));
   return { ...done, log: at('log'), lastWords: end(at('log'), 4000).split('\n').slice(-3).join('\n').slice(-600), branch: git(run.work, ['symbolic-ref', '--short', '-q', 'HEAD']).stdout.trim() || out(run.work, 'rev-parse', 'HEAD'), loose: git(run.work, ['status', '--porcelain']).stdout.trim() !== '' };
 }

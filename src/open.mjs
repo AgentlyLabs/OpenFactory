@@ -727,10 +727,11 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       }));
     };
     const stopTask = (id, n) => {
-      const { at, steps } = load(id);
+      const { at, steps, listed: ofList } = load(id);
       const s = steps.at(-1);
       if (n && s?.n !== n) return;
       let ours = true;
+      if (ofList && s?.running) try { keepNew(at, `${s.n}.held`, ''); } catch { /* it was held already */ } // so no place takes it again
       if (s?.running && s.pid) try { ours = stopRun(s.pid, s.born); } catch { /* it just ended */ }
       if (!ours) { if (ours === false) try { keepNew(at, `${s.n}.gone`, ''); } catch { /* another screen was first */ } tasksAt = 0; state = { ...state, note: notStopped(ours) }; return; }
       state = { ...state, sent: { id: `task:${id}`, steps: load(id).steps.length, says: 'Stopping …' } };
