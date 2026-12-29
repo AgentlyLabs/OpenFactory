@@ -88,7 +88,8 @@ const PARSE = {
       const now = { ...used(s.tool_name ?? s.tool_info?.name, s.tool_info?.parameters ?? {}, folder), id, state: s.tool_info?.error ? 'failed' : s.state === 'DONE' ? 'done' : 'running' };
       if (it < 0) a.items.push(now); else a.items[it] = now;
     }
-    if (d.event === 'result') { settle(a); a.done = true; if (d.result?.status !== 'SUCCESS') a.error = tidy(d.result?.error) || `It ended with ${clean(d.result?.status ?? 'an error')}`; }
+    // One that was interrupted reports an end as well, and that is no end of its own.
+    if (d.event === 'result') { settle(a); a.done = d.result?.finished_reason !== 'interrupted'; if (d.result?.status !== 'SUCCESS') a.error = tidy(d.result?.error) || `It ended with ${clean(d.result?.status ?? 'an error')}`; }
   },
 };
 /** Whether we know the form in which an agent reports what it does. */
