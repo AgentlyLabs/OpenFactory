@@ -6,6 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { load, stopStep } from '../src/run.mjs';
+import { open } from './screen.mjs';
 import { CLI, commit, project } from './helpers.mjs';
 
 // The agents here are small Node programs. None of them outlives five minutes, whatever happens to the test.
@@ -19,14 +21,19 @@ const PAGE = '---\nname: Page\ndoes: a\nstarts: b\ndone: c\n---\n## 1. Write\n- 
 const WRITE = "fs.appendFileSync('page.txt','x');console.log('Wrote it\\nNext: read')";
 const FINE = "console.log('Fine\\nNext: publish')";
 
+// In the process of a place a minute is a second, and the load of the computer is what the test says: tests run on busy computers too.
+const CALM = "import fs from 'node:fs';import os from 'node:os';import path from 'node:path';if(process.argv.includes('--stay')){const s=globalThis.setTimeout;globalThis.setTimeout=(f,ms,...a)=>s(f,ms>=60000&&ms<=1800000?ms/60:ms,...a);os.loadavg=()=>{try{return [Number(fs.readFileSync(path.join(process.env.OPENFACTORY_HOME,'load'),'utf8')),0,0]}catch{return [0,0,0]}}}";
 function rig(t, { writer = WRITE, editor = FINE, limit, files = {} } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'of-home-'));
   const as = (js) => ['-e', `const fs=require('fs');const told=process.argv[1];const mark=(f)=>fs.appendFileSync(${JSON.stringify(home)}+'/'+f,process.pid+'\\n');${js}`, '{task}'];
   fs.writeFileSync(path.join(home, 'workers.json'), JSON.stringify({ workers: [{ name: 'w', command: process.execPath, run: { builder: as(writer), reviewer: as(editor) } }] }));
-  const dir = commit(project({ 'AGENTS.md': '# x\n', 'factory/factory.json': { openfactory: 1, ...(limit ? { 'at-once': limit } : {}) }, 'factory/roles/writer.md': role('Writer', 'edits: yes'), 'factory/roles/editor.md': role('Editor', 'reviews: yes'), 'factory/roles/lead.md': role('Lead', 'edits: no'), 'factory/workflows/page.md': PAGE, ...files }));
-  const env = { ...process.env, OPENFACTORY_HOME: home };
+  const dir = commit(project({ 'AGENTS.md': '# x\n', 'factory/factory.json': { openfactory: 1 }, 'factory/roles/writer.md': role('Writer', 'edits: yes'), 'factory/roles/editor.md': role('Editor', 'reviews: yes'), 'factory/roles/lead.md': role('Lead', 'edits: no'), 'factory/workflows/page.md': PAGE, ...files }));
+  const calm = path.join(home, 'calm.mjs');
+  fs.writeFileSync(calm, CALM);
+  const env = { ...process.env, OPENFACTORY_HOME: home, NODE_OPTIONS: `--import ${pathToFileURL(calm).href}` };
   const call = (...args) => spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: 'utf8', env });
   const good = (...args) => { const s = call(...args); assert.equal(s.status, 0, s.stderr); return s.stdout; };
+  if (limit) good('tasks', '--at-once', String(limit));
   const at = (id, f) => path.join(home, 'runs', id, f);
   const marks = (f) => { try { return fs.readFileSync(path.join(home, f), 'utf8').trim().split('\n').map(Number); } catch { return []; } };
   if (process.platform !== 'win32') t.after(() => call('stop', 'all'));
@@ -122,8 +129,9 @@ test('a question waits in the list, and the answer is all a place needs to go on
   const id = r.add('a page');
   r.good('start', 'writer'); r.good('start', 'editor');
   await until(() => r.task(id).state === 'needs you');
+  assert.equal(r.task(id).tries, undefined);
   assert.match(r.good('tasks'), /needs an answer: Which tea\?[^\n]* Then: openfactory run --on \S+ --answer/);
-  assert.match(r.good('run', '--on', id, '--answer', 'green tea'), /A place goes on with it/);
+  assert.match(r.good('run', '--on', id, '--answer', 'green tea'), /Written down/);
   await until(() => r.steps(id).at(-1)[1] === 'publish');
   assert.deepEqual(r.steps(id).map((s) => s[0]), ['write', 'write', 'write', 'read']); // the second is the person's
 });
@@ -144,29 +152,50 @@ test('stop ends the step with all it started, and the task goes to another place
   assert.deepEqual(all.map(alive), [false, false, false, false]);
   assert.deepEqual([r.task(id).state, r.places()[0].state], ['next', 'stopped']);
   assert.match(r.good('stop', 'all'), /writer-1 was not running/);
-  assert.equal(r.call('restart', 'writer').stdout, ''); // what the person stopped stays stopped, unless it is named
+  assert.equal(r.good('restart', 'writer'), 'writer-1 stays stopped\n'); // what the person stopped stays stopped, unless it is named
   assert.match(r.good('restart', 'writer-1'), /Started writer-1 again, with w/);
   await until(() => r.task(id).step === 'Read');
   assert.deepEqual(r.steps(id), [['write', 'was stopped by you'], ['write', 'read']]);
 });
 
-test('a task the person stopped on the screen waits for them, and its place goes on with another', unix, async (t) => {
-  const r = rig(t, { writer: `mark('wrote');if(told.includes('slow page'))${STAY}else{${WRITE}}` });
+const within = (r, f) => { const old = process.env.OPENFACTORY_HOME; process.env.OPENFACTORY_HOME = r.home; try { return f(); } finally { if (old === undefined) delete process.env.OPENFACTORY_HOME; else process.env.OPENFACTORY_HOME = old; } };
+
+test('a task the person stopped waits for them, and the step its place has gone on to is not touched', unix, async (t) => {
+  const r = rig(t, { writer: `mark('wrote');${STAY}` });
   const [slow, other] = [r.add('slow page'), r.add('other page')];
   r.good('start', 'writer');
   await until(() => r.marks('wrote').length === 1);
-  fs.writeFileSync(r.at(slow, '1.held'), '');
-  process.kill(r.pid('writer-1'), 'SIGTERM');
-  await until(() => r.task(other).state === 'next');
+  const old = within(r, () => load(slow));
+  within(r, () => stopStep(old, old.steps[0]));
+  await until(() => r.marks('wrote').length === 2);
   assert.deepEqual([r.task(slow).state, r.task(slow).why], ['needs you', '"Write" was stopped by you']);
+  // The same word again comes too late, and the place is at the other task by now.
+  within(r, () => stopStep(old, old.steps[0]));
+  await wait(1500);
+  assert.deepEqual([r.task(other).state, r.places()[0].task, alive(r.marks('wrote')[1])], ['working', other, true]);
 });
 
-test('a step that fails waits for a person, and the place takes the next task', unix, async (t) => {
-  const r = rig(t, { writer: `if(told.includes('bad'))process.exit(3);${WRITE}` });
+test('Ctrl-C on a step a person does by hand leaves the task to them', unix, async (t) => {
+  const r = rig(t, { writer: `mark('wrote');if(told.includes('by hand')){${STAY}}else console.log('Which?\\nAsk: Which?')` });
+  const id = r.add('a page');
+  r.good('start', 'writer');
+  await until(() => r.task(id).state === 'needs you');
+  r.good('stop', 'all');
+  const p = spawn(process.execPath, [CLI, 'run', '--on', id, '--answer', 'by hand', '--with', 'w'], { cwd: r.dir, env: r.env, stdio: 'ignore' });
+  await until(() => r.marks('wrote').length === 2);
+  r.good('restart', 'writer-1');
+  p.kill('SIGINT');
+  await new Promise((ok) => { p.on('exit', ok); });
+  await wait(2500);
+  assert.deepEqual([r.task(id).state, r.task(id).why, r.marks('wrote').length], ['needs you', '"Write" was stopped by you', 2]);
+});
+
+test('a step that ends without a way on waits for a person, and the place takes the next task', unix, async (t) => {
+  const r = rig(t, { writer: `if(told.includes('bad'))console.log('Hm');else{${WRITE}}` });
   const [bad, fine] = [r.add('bad'), r.add('fine')];
   r.good('start', 'writer');
   await until(() => r.task(fine).state === 'next');
-  assert.deepEqual([r.task(bad).state, r.task(bad).why], ['needs you', '"Write" ended with code 3']);
+  assert.deepEqual([r.task(bad).state, r.task(bad).why], ['needs you', '"Write" did not say which step comes next']);
 });
 
 test('a task can come first or be taken back, until it is begun', unix, async (t) => {
@@ -204,7 +233,7 @@ test('a place outlives the terminal it was started in, and one with a full plan 
   fs.writeFileSync(file, JSON.stringify(list));
   const id = r.add('a page');
   await until(() => r.places()[0].why);
-  assert.match(r.good('agents'), /waiting: The plan of w is nearly used up/);
+  assert.match(r.good('agents'), /waiting +the plan of w is nearly used up\. Tries again in 5 min/);
   assert.equal(r.task(id).state, 'waiting');
 });
 
@@ -231,10 +260,10 @@ test('look tells what the agents of a place say, step after step, and hides a ke
   const p = spawn(process.execPath, [CLI, 'look', 'writer-1'], { cwd: r.dir, env: r.env });
   let said = '';
   p.stdout.on('data', (d) => { said += d; });
-  await until(() => /--- waiting for work\n$/.test(said) && said.includes(': two'));
+  await until(() => said.split('Next: read').length === 3);
   r.good('stop', 'writer-1');
   await new Promise((ok) => { p.on('exit', ok); });
-  assert.match(said, /--- write: one \(\S+\)\nfirst\nTOKEN=\[hidden\]\nWrote it\nNext: read\n--- write: two [\s\S]*writer-1: stopped just now\n$/);
+  assert.match(said, /--- write: one \(\S+\)\nfirst\nTOKEN=\[hidden\]\nWrote it\nNext: read\n(?:--- waiting for work\n)?--- write: two [\s\S]*\nNext: read\n[\s\S]*writer-1: stopped just now\n$/);
 });
 
 test('what cannot be started or listed is said, and nothing runs', (t) => {
@@ -253,3 +282,173 @@ test('what cannot be started or listed is said, and nothing runs', (t) => {
   assert.match(spawnSync(process.execPath, ['--import', pathToFileURL(windows).href, '-e', js], { cwd: r.dir, encoding: 'utf8', env: r.env }).stdout, /macOS and Linux only/);
   assert.ok(!fs.existsSync(path.join(r.home, 'agents')) && !fs.existsSync(path.join(r.home, 'runs')));
 });
+
+test('what is wrong with one task is said at that task, and the others go on', unix, async (t) => {
+  const r = rig(t);
+  const [gone, half, tree, empty] = ['gone', 'half', 'tree', 'empty'].map(r.add);
+  fs.rmSync(path.join(r.home, 'runs', gone), { recursive: true });
+  fs.writeFileSync(r.at(half, 'task.json'), '{"id":');
+  fs.writeFileSync(path.join(r.home, 'order/3.json'), ''); // the word that added "tree" is lost to a power cut
+  fs.writeFileSync(r.at(empty, '1.start'), '');
+  const old = new Date(Date.now() - 60_000);
+  fs.utimesSync(r.at(empty, '1.start'), old, old);
+  const last = r.add('last');
+  r.good('start', 'writer');
+  await until(() => [empty, last].every((id) => r.task(id).state === 'next'));
+  assert.equal(r.task(empty).step, 'Read');
+  assert.equal(r.task(tree), undefined);
+  assert.deepEqual([gone, half].map((id) => r.task(id).state), ['needs you', 'needs you']);
+  const text = r.good('tasks');
+  assert.match(text, new RegExp(`needs you +gone\\n +${gone}: Its folder \\S+ is gone\\. Then: openfactory task --back ${gone}`));
+  assert.match(text, /task\.json can't be read/);
+  // The command it names makes a lost worktree again, and the work goes on.
+  fs.rmSync(r.at(last, 'work'), { recursive: true });
+  const { why, repair } = r.task(last);
+  assert.match(why, /work is gone/);
+  r.good('start', 'editor');
+  await until(() => r.task(empty).state === 'needs you');
+  assert.equal(r.task(last).damaged, true);
+  assert.equal(spawnSync('/bin/sh', ['-c', repair]).status, 0);
+  await until(() => r.steps(last).at(-1)[1] === 'publish');
+  for (const id of [gone, half]) r.good('task', '--back', id);
+  assert.deepEqual([gone, half].map((id) => r.task(id).state), ['taken back', 'taken back']);
+  r.good('task', '--first', r.add('one more'));
+  assert.deepEqual(r.places().map((p) => p.state), ['waiting', 'waiting']);
+});
+
+test('a fault of the project or of the list of workers makes a place wait and say so, until it is right again', unix, async (t) => {
+  const r = rig(t);
+  const git = (...a) => spawnSync('git', ['-C', r.dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a]);
+  fs.writeFileSync(path.join(r.home, 'load'), '100000');
+  r.good('start', 'writer');
+  const id = r.add('a page');
+  git('rm', '-rq', '--cached', 'factory'); git('commit', '-qm', 'without');
+  fs.rmSync(path.join(r.home, 'load'));
+  await until(() => /not committed yet/.test(r.places()[0].why));
+  assert.equal(r.task(id).state, 'waiting');
+  const file = path.join(r.home, 'workers.json');
+  const good = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, '{');
+  await until(() => /workers\.json as JSON/.test(r.places()[0].why));
+  git('add', '-A'); git('commit', '-qm', 'with');
+  fs.writeFileSync(file, good);
+  await until(() => r.task(id).state === 'next');
+  assert.deepEqual(r.places().map((p) => [p.name, p.state]), [['writer-1', 'waiting']]);
+});
+
+test('a worker that breaks off costs no task, and its place tries again later', unix, async (t) => {
+  const r = rig(t, { writer: `mark('tried');if(!fs.existsSync(process.env.OPENFACTORY_HOME+'/up')){console.log("You've hit your weekly limit for Opus");process.exit(fs.existsSync(process.env.OPENFACTORY_HOME+'/zero')?0:1)}${WRITE}` });
+  const all = ['a', 'b', 'c'].map(r.add);
+  r.good('start', 'writer');
+  await until(() => r.marks('tried').length === 2);
+  assert.match(r.places()[0].why, /^w broke off: ended with code 1/);
+  assert.match(r.good('agents'), /Tries again in 5 min/);
+  fs.writeFileSync(path.join(r.home, 'zero'), '');
+  await until(() => r.marks('tried').length === 3);
+  await until(() => r.places()[0].why);
+  assert.ok(r.tasks().every((x) => ['next', 'waiting'].includes(x.state)), JSON.stringify(r.tasks()));
+  assert.match(r.good('tasks'), /Broke off once: ended with code 1/);
+  fs.writeFileSync(path.join(r.home, 'up'), '');
+  await until(() => all.every((id) => r.steps(id).at(-1)?.[1] === 'read'));
+});
+
+test('a task at which the worker breaks off again and again, while others go well, waits for a person', unix, async (t) => {
+  const r = rig(t, { writer: `if(told.includes('bad'))process.exit(3);${WRITE}` });
+  const [bad, fine] = [r.add('bad'), r.add('fine')];
+  r.good('start', 'writer');
+  await until(() => r.task(bad).state === 'needs you');
+  assert.equal(r.task(bad).why, '"Write" broke off 3 times, while other tasks went well: ended with code 3');
+  assert.equal(r.task(fine).state, 'next');
+});
+
+test('an agent whose number could not be written down does not go on', unix, async (t) => {
+  const r = rig(t, { writer: `mark('wrote');setTimeout(()=>{mark('went on');${WRITE}},1500)` });
+  const id = r.add('a page');
+  fs.mkdirSync(r.at(id, '1.pid'));
+  r.good('start', 'writer');
+  await until(() => r.task(id).step === 'Read');
+  assert.equal(r.marks('went on').length, 1);
+  assert.equal(r.steps(id).length, 2);
+});
+
+test('an answer does not put more tasks in work than the limit says', unix, async (t) => {
+  const r = rig(t, { limit: 1, writer: `if(told.includes('long page')){mark('long');${STAY}}else console.log(told.includes('green tea')?'Wrote it\\nNext: read':'Open\\nAsk: Which tea?')` });
+  const id = r.add('a page');
+  const long = r.add('long page');
+  r.good('start', 'writer', '--count', '2');
+  await until(() => r.marks('long').length === 1);
+  assert.match(r.good('run', '--on', id, '--answer', 'green tea'), /A place goes on with it/);
+  await wait(3000);
+  assert.deepEqual([r.task(id).state, r.task(long).state], ['next', 'working']);
+  const old = within(r, () => load(long));
+  within(r, () => stopStep(old, old.steps[0]));
+  await until(() => r.task(id).step === 'Read');
+  // Nobody is there for the step that comes now, and that is what the answer says.
+  r.good('stop', 'all');
+  assert.match(r.good('run', '--on', long, '--next', 'write'), /Write is next, and no writer is running: openfactory start writer/);
+});
+
+test('restart brings back what went down by itself, says how each place fared, and leaves the others alone', unix, async (t) => {
+  const r = rig(t);
+  r.good('start', 'writer', '--count', '4');
+  for (const n of [1, 2, 3]) { const pid = r.pid(`writer-${n}`); process.kill(pid, 'SIGKILL'); await until(() => !alive(pid)); }
+  assert.match(r.good('stop', 'writer-2'), /was not running, and stays stopped/);
+  const about = path.join(r.home, 'agents/writer-1/agent.json');
+  fs.writeFileSync(about, JSON.stringify({ ...JSON.parse(fs.readFileSync(about, 'utf8')), worker: 'nobody' }));
+  const pid = r.pid('writer-4');
+  const s = r.call('restart', 'all');
+  assert.equal(s.stdout, 'writer-1 did not start: No worker nobody any more, and writer-1 works with it\nwriter-2 stays stopped\nStarted writer-3 again, with w\nwriter-4 runs, and was left alone\n');
+  assert.equal(s.status, 1);
+  assert.ok(alive(pid));
+  r.good('restart', 'writer-4');
+  assert.equal(alive(pid), false);
+  // Without its own folder a place has nothing to go by, and ends.
+  const own = r.pid('writer-3', 2);
+  fs.rmSync(path.join(r.home, 'agents/writer-3'), { recursive: true });
+  await until(() => !alive(own));
+});
+
+test('no new step starts while the computer is overloaded, and one that runs goes on', unix, async (t) => {
+  const r = rig(t, { writer: `mark('wrote');setTimeout(()=>{${WRITE}},1500)` });
+  const [one, two] = [r.add('one'), r.add('two')];
+  r.good('start', 'writer');
+  await until(() => r.marks('wrote').length === 1);
+  fs.writeFileSync(path.join(r.home, 'load'), '100000');
+  await until(() => /overloaded/.test(r.places()[0].why));
+  assert.deepEqual([r.steps(one).at(-1)[1], r.task(two).state], ['read', 'waiting']);
+  fs.rmSync(path.join(r.home, 'load'));
+  await until(() => r.task(two).state === 'next');
+});
+
+test('a folder called like a command is named, with the way to look at it', (t) => {
+  const r = rig(t, { files: { 'tasks/a.txt': 'x' } });
+  assert.match(r.call('tasks').stderr, /There is a folder called tasks here too\. To look at it as a project: openfactory \.\/tasks/);
+  assert.equal(r.call('agents').stderr, '');
+});
+
+test('a step that is stopped on the screen leaves its task to the person, and the place goes on', unix, () => open({ claude: 'in' }, { fresh: false }, async (s, { top, folder, start }) => {
+  for (const [f, text] of Object.entries({ 'AGENTS.md': '# x\n', 'factory/factory.json': '{"openfactory":1}', 'factory/roles/writer.md': role('Writer', 'edits: yes'), 'factory/workflows/page.md': '---\nname: Page\ndoes: a\nstarts: b\ndone: c\n---\n## 1. Write\n- By: writer\n- Next: end\n' })) { fs.mkdirSync(path.dirname(path.join(folder, f)), { recursive: true }); fs.writeFileSync(path.join(folder, f), text); }
+  spawnSync('git', ['-C', folder, 'init', '-q']);
+  commit(folder);
+  const calm = path.join(top, 'calm.mjs');
+  fs.writeFileSync(calm, CALM);
+  const call = (...args) => { const r = spawnSync(process.execPath, [CLI, ...args], { cwd: folder, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: `--import ${pathToFileURL(calm).href}` } }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  try {
+    fs.writeFileSync(path.join(top, 'home/workers.json'), JSON.stringify({ workers: [{ name: 'one', command: process.execPath, run: { builder: ['-e', STAY, '{task}'], reviewer: ['-e', STAY, '{task}'] } }] }));
+    call('task', 'hang here');
+    call('start', 'writer', '--with', 'one');
+    const task = () => JSON.parse(call('tasks', '--json')).tasks[0];
+    await until(() => task().state === 'working');
+    const screen = start({ find: () => [{ name: 'my-app', folder }] });
+    await screen.key('\x14');
+    await screen.until(/hang here/);
+    await screen.key('x');
+    await screen.until(/x again stops hang here/);
+    await wait(450);
+    await screen.key('x');
+    await until(() => task().state === 'needs you');
+    assert.equal(task().why, '"Write" was stopped by you');
+    await wait(2500);
+    assert.deepEqual([task().state, JSON.parse(call('agents', '--json')).places[0].state], ['needs you', 'waiting']);
+  } finally { spawnSync(process.execPath, [CLI, 'stop', 'all'], { cwd: folder }); }
+}));

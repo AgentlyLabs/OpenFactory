@@ -2,30 +2,34 @@
 // name. Everything is in files under ~/.openfactory/agents/ and with the tasks, so the command and a screen can both ask here.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { accounts, askAccount, usable } from './accounts.mjs';
+import { accounts, askAccount, FULL, usable } from './accounts.mjs';
 import { ago } from './doing.mjs';
 import { answerOf } from './events.mjs';
 import { doStep, factoryOf } from './flow.mjs';
 import { clean, cleanLines } from './keys.mjs';
-import { limitOf, taker } from './list.mjs';
-import { claim, home, installed, keepNew, list, lives, own, part, self, stepsIn, stopRun, under, wokeAt, written } from './run.mjs';
+import { taker } from './list.mjs';
+import { claim, home, installed, keepNew, lastNumber, list, lives, own, part, self, stepsIn, stopRun, under, wokeAt, written } from './run.mjs';
+import { git } from './read.mjs';
 import { lastOf, pulseOf, quietFor } from './pulse.mjs';
 import { plain } from './tasks.mjs';
-import { settings } from './who.mjs';
+import { atOnce, settings } from './who.mjs';
 
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url));
 const RECENT = 200_000; // of a report: what "look" begins with
 const MOST = 8_000_000;
 const ASK = 300_000; // what an account said about its plan holds for this long
+const PAUSES = [1, 5, 15, 30]; // minutes, after a worker broke off once, twice and so on
+const clock = () => performance.now(); // nobody can set this one back
 const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 const json = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 
-const read = (name) => { const at = path.join(home(), 'agents', name); const about = json(path.join(at, 'agent.json')); return about && { ...about, name, at, steps: stepsIn(at) }; };
+const read = (name) => { const at = path.join(home(), 'agents', name); const about = json(path.join(at, 'agent.json')); return about && { ...about, name, at, last: lastNumber(at), steps: stepsIn(at) }; };
 const names = () => { const at = path.join(home(), 'agents'); return fs.existsSync(at) ? fs.readdirSync(at).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })) : []; };
 const placeOf = (name) => { const p = names().includes(name) && read(name); if (!p) throw new Error(`No place called ${name}. "openfactory agents" lists them`); return p; };
-const isStopped = (p) => fs.existsSync(path.join(p.at, `${p.steps.at(-1)?.n}.stop`));
+const isStopped = (p) => fs.existsSync(path.join(p.at, `${p.last}.stop`));
 /** One place by its name, all of a role, or all there are. */
 export function meant(word) {
   const all = names().map(read).filter(Boolean);
@@ -47,62 +51,90 @@ export function roleOf(dir, id) {
   return { id, reads: !role.edits };
 }
 
-/** The process of a place. `openfactory start` starts it, and nobody else calls it. It ends only when it is told to, or when something breaks. */
+/** Whether this computer has more to do than it can. Windows doesn't say. */
+const overloaded = () => os.loadavg()[0] > 2 * os.cpus().length;
+
+/** The process of a place. `openfactory start` starts it, and nobody else calls it. It ends only when it is told to, or when its own folder is gone:
+ *  whatever else goes wrong is said, and tried again. */
 export async function stay(name, workers) {
   const p = placeOf(name);
-  const n = (p.steps.at(-1)?.n ?? 0) + 1;
+  const n = p.last + 1;
   claim(path.join(p.at, `${n}.start`), JSON.stringify({ n, ...self() }));
   let [working, ending] = [false, false];
   // During a step its agent is ended first, and that is written down.
   for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { ending = true; if (!working) process.exit(0); });
-  let said = '';
-  let k = 0;
-  const tell = (why) => { if (why !== said) keepNew(p.at, `${n}-says-${String(k++).padStart(6, '0')}.json`, JSON.stringify({ why: said = why })); };
-  let [limit, limitAt, askedAt] = [0, 0, 0];
+  let [said, k] = ['', 0];
+  const tell = (why, ms) => {
+    if (why === said && !ms) return;
+    try { keepNew(p.at, `${n}-says-${String(k).padStart(6, '0')}.json`, JSON.stringify({ why, ...(ms ? { until: new Date(Date.now() + ms).toISOString() } : {}) })); k += 1; said = why; } catch { /* a full disk can't be told either */ }
+  };
   const work = taker(p);
-  try {
-    for (;; await wait(1500)) {
-      if (!work.some(limit)) tell('');
-      if (Date.now() - limitAt > 60_000) [limit, limitAt] = [limitOf(p.project), Date.now()];
-      while (work.some(limit)) {
-        const worker = workers(p.project).find((w) => w.name === p.worker);
-        if (!worker) { tell(`The worker ${p.worker} is not here any more`); break; }
-        if (Date.now() - askedAt > ASK) {
-          const a = accounts().find((x) => x.name === (worker.of ?? worker.name));
-          const now = a && await askAccount(a);
-          if (now && !usable(now)) { tell(now.state === 'out' ? `${p.worker} is not signed in` : now.state === 'gone' ? `${p.worker} is not installed` : `The plan of ${p.worker} is nearly used up`); await wait(ASK); continue; }
-          askedAt = Date.now();
-        }
-        tell('');
-        const t = work.take(limit);
-        if (!t) break;
-        working = true;
-        const s = await doStep(t.run, t.at, worker, { place: name }).catch((e) => { if (!e.taken) throw e; });
-        working = false;
-        // Told to end while the person only stopped this one task: then the place goes on.
-        if (ending && !(s?.told && fs.existsSync(path.join(t.run.at, `${s.n}.held`)))) process.exit(0);
-        ending = false;
-        if (s && !s.ok) askedAt = 0;
-      }
+  const owed = []; // what could not be written yet, like on a full disk
+  let [limit, limitAt, askedAt, sound, broke] = [3, -Infinity, -Infinity, '', 0];
+
+  /** Does one thing, and says for how long to wait then. */
+  async function round() {
+    while (owed.length) { owed[0](); owed.shift(); }
+    if (!fs.existsSync(p.project)) throw new Error(`The folder of the project is not here: ${p.project}`);
+    if (clock() - limitAt > 5000) [limit, limitAt] = [atOnce(), clock()];
+    const next = work.next(limit);
+    if (!next) { tell(''); return 1500; }
+    if (overloaded()) { tell(`this computer is overloaded, so no new step starts. Its load is above ${2 * os.cpus().length}`); return 5000; }
+    const worker = workers(p.project).find((w) => w.name === p.worker);
+    if (!worker) throw new Error(`The worker ${p.worker} is not here any more`);
+    if (clock() - askedAt > ASK) {
+      const a = accounts().find((x) => x.name === (worker.of ?? worker.name));
+      const now = a && await askAccount(a);
+      // A model can have a limit of its own.
+      const own = worker.model && now?.limits.find((l) => l.used >= FULL && l.title.toLowerCase().includes(worker.model.toLowerCase()));
+      if (now && (own || !usable(now))) { tell(now.state === 'out' ? `${p.worker} is not signed in` : now.state === 'gone' ? `${p.worker} is not installed` : `the plan of ${p.worker} is nearly used up`, ASK); return ASK; }
+      askedAt = clock();
     }
-  } catch (e) {
-    keepNew(p.at, `${n}.json`, JSON.stringify({ n, ended: new Date().toISOString(), why: clean(e.message) }));
-    process.exit(1);
+    // Work that was begun goes its way. Something new starts from the pages of now, so they have to be right.
+    const head = next.begins ? git(p.project, ['rev-parse', '-q', '--verify', 'HEAD']).stdout.trim() : sound;
+    if (next.begins && (!head || head !== sound)) { factoryOf(p.project); sound = head; }
+    let [s, id] = [null, next.id];
+    try {
+      const t = work.take(limit);
+      if (!t) return 200;
+      id = t.run.id;
+      tell('');
+      working = true;
+      s = await doStep(t.run, t.at, worker, { place: name });
+    } catch (e) {
+      if (e.taken) return 0;
+      if (e.owed) owed.push(e.owed);
+      [s, id] = [{ fault: true, why: clean(e.message) }, e.id ?? id];
+    } finally { working = false; if (ending) process.exit(0); }
+    if (!s.fault) { if (s.ok) broke = 0; return 0; }
+    if (work.damaged(id)) return 0;
+    askedAt = -Infinity;
+    const ms = PAUSES[Math.min(broke, PAUSES.length - 1)] * 60_000;
+    broke += 1;
+    work.blame(id, p.worker);
+    tell(`${p.worker} broke off: ${s.why}${s.lastWords ? `. ${clean(s.lastWords.split('\n').at(-1))}` : ''}`, ms);
+    return ms;
   }
+  while (fs.existsSync(path.join(p.at, 'agent.json'))) {
+    let ms = 5000;
+    try { ms = await round(); } catch (e) { tell(clean(e.message)); }
+    await wait(ms);
+  }
+  process.exit(0);
 }
 
 async function launch(name) {
-  const before = placeOf(name).steps.length;
+  const before = placeOf(name).last;
   // On its own, so it is still there when this terminal closes.
   const child = spawn(process.execPath, [CLI, 'start', '--stay', name], { cwd: home(), detached: true, stdio: 'ignore' });
   let gone = false;
   for (const e of ['error', 'exit']) child.on(e, () => { gone = true; });
   child.unref();
-  for (const since = Date.now(); ; await wait(50)) {
+  for (const since = clock(); ; await wait(50)) {
     const over = gone;
     const p = placeOf(name);
-    if (p.steps.length > before && !over) return p;
-    if (over || Date.now() - since > 15_000) throw new Error(`${name} did not start${p.steps.at(-1)?.ended && p.steps.length > before ? `: ${p.steps.at(-1).why}` : ''}. Try again: openfactory restart ${name}`);
+    if (p.last > before && !over) return p;
+    if (over || clock() - since > 30_000) throw new Error(`${name} did not start. Try again: openfactory restart ${name}`);
   }
 }
 
@@ -125,18 +157,19 @@ export async function stopPlace(name) {
   const p = placeOf(name);
   const s = p.steps.at(-1);
   const at = workOf(name, list());
+  // Said also of one that is down, so that "restart all" leaves it alone.
+  try { claim(path.join(p.at, `${p.last}.stop`), ''); } catch (e) { if (e.code !== 'EEXIST') throw e; }
   if (!s?.running && !at) return null;
   const ends = [...(s?.running ? [[s.pid, s.born]] : []), ...(at && at.s.pid !== s?.pid ? [[at.s.pid, at.s.born]] : [])];
   const all = ends.flatMap(([pid, born]) => [{ pid: Math.abs(pid), ...born }, ...under(Math.abs(pid))]);
-  if (s) try { keepNew(p.at, `${s.n}.stop`, ''); } catch (e) { if (e.code !== 'EEXIST') throw e; }
   for (const [pid, born] of ends) try { stopRun(Math.abs(pid), { ...born, group: pid < 0 }); } catch { /* it just ended */ }
   const first = all.filter((x) => ends.some(([pid]) => Math.abs(pid) === x.pid));
   const left = (some) => some.filter((x) => lives(x.pid, x));
-  for (const since = Date.now(); left(first).length && Date.now() - since < 15_000;) await wait(100);
+  for (const since = clock(); left(first).length && clock() - since < 15_000;) await wait(100);
   // What an agent started in a group of its own hears nothing of all that.
   for (const [signal, ms] of [['SIGTERM', 3000], ['SIGKILL', 1000]]) {
     for (const x of left(all)) try { process.kill(x.pid, signal); } catch { /* it just ended */ }
-    for (const since = Date.now(); left(all).length && Date.now() - since < ms;) await wait(100);
+    for (const since = clock(); left(all).length && clock() - since < ms;) await wait(100);
   }
   return !left(all).length;
 }
@@ -150,37 +183,45 @@ export async function restartPlace(name, workers) {
   if (await stopPlace(name) === false) throw new Error(`${name} could not be stopped, so it was not started again`);
   return launch(name);
 }
-/** Those a word means that should run: with a role or "all", what the person stopped stays stopped. */
-export const toRestart = (word) => meant(word).filter((p) => p.name === word || !isStopped(p));
+/** What "restart" does with each place a word means. With a role or "all" only those that went down by themselves start: what runs goes on, and what the
+ *  person stopped stays stopped. */
+export const toRestart = (word) => meant(word).map((p) => ({ name: p.name, worker: p.worker, leave: p.name === word ? null : p.steps.at(-1)?.running ? 'runs, and was left alone' : isStopped(p) ? 'stays stopped' : null }));
 
-/** Every place: working, quiet, waiting for work, stopped by the person, ended by a fault, or lost, when nobody could write down how it ended. */
+/** Every place: working, quiet, waiting for work or for what is in its way, stopped by the person, or lost, when something outside ended it. */
 export function states({ now = Date.now(), set = settings(), awake = wokeAt() } = {}) {
   const runs = list();
   return names().map(read).filter(Boolean).map((p) => {
     const s = p.steps.at(-1);
     const at = workOf(p.name, runs);
     const { sign, last = '' } = at ? pulseOf(at.run) : {};
-    const says = s?.running && !at ? json(path.join(p.at, fs.readdirSync(p.at).filter((f) => f.startsWith(`${s.n}-says-`)).sort().at(-1) ?? ''))?.why ?? '' : '';
-    const stop = path.join(p.at, `${s?.n}.stop`);
+    const says = (s?.running && !at && json(path.join(p.at, fs.readdirSync(p.at).filter((f) => f.startsWith(`${s.n}-says-`)).sort().at(-1) ?? ''))) || {};
+    const stop = path.join(p.at, `${p.last}.stop`);
     const [state, since] = s?.running ? (!at ? ['waiting', null] : quietFor(sign, { now, set, awake }) ? ['quiet', sign] : ['working', Date.parse(at.s.began)])
-      : isStopped(p) ? ['stopped', written(stop).mtimeMs] : s?.ended ? ['ended', Date.parse(s.ended)] : ['lost', null];
-    return { name: p.name, role: p.role, worker: p.worker, project: p.project, state, since: since && new Date(since).toISOString(), ...(at ? { task: at.run.id, words: at.run.task, step: plain(at.run.flow.steps.find((x) => x.id === at.s.step)?.title ?? at.s.step) } : {}), why: state === 'ended' ? s.why : says, last };
+      : isStopped(p) ? ['stopped', written(stop).mtimeMs] : ['lost', null];
+    return { name: p.name, role: p.role, worker: p.worker, project: p.project, state, since: since && new Date(since).toISOString(), ...(at ? { task: at.run.id, words: at.run.task, step: plain(at.run.flow.steps.find((x) => x.id === at.s.step)?.title ?? at.s.step) } : {}), why: says.why ?? '', ...(says.until ? { until: says.until } : {}), last };
   });
 }
 
-const SAYS = { working: 'working, began', quiet: 'quiet, last sign', waiting: 'waiting for work', stopped: 'stopped', lost: 'lost: cut off from outside', ended: 'ended by a fault' };
+const SAYS = { working: 'working, began', quiet: 'quiet, last sign', waiting: 'waiting for work', stopped: 'stopped', lost: 'lost: cut off from outside' };
+const soon = (iso) => { const m = Math.ceil((Date.parse(iso) - Date.now()) / 60_000); return m > 1 ? `in ${m} min` : 'within a minute'; };
 const short = (t, n) => { const l = clean(t.split('\n')[0]); return l.length > n ? `${l.slice(0, n - 1)}…` : l; };
 const when = (s) => (s.since ? ago({ at: Date.parse(s.since) }, Date.now()) : '');
 const table = (rows) => { const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length))); return rows.map((r) => `  ${r.map((x, i) => (i < r.length - 1 ? x.padEnd(w[i]) : x)).join('  ')}`.trimEnd()).join('\n'); };
 const byProject = (all, lines) => [...new Set(all.map((x) => x.project))].map((p) => `${p}\n${lines(all.filter((x) => x.project === p))}`).join('\n\n');
-export const toPlaces = (all) => byProject(all, (some) => table(some.map((s) => [s.name, s.worker, s.state === 'waiting' && s.why ? `waiting: ${s.why}` : `${SAYS[s.state]} ${when(s)}`.trimEnd(), s.task ? `${s.step}: "${short(s.words, 40)}"${s.last ? `  ${short(s.last, 60)}` : ''}` : s.state === 'ended' ? s.why : ''])));
-/** The list of tasks as text. `places` says whether anybody is there for the next step. */
+export const toPlaces = (all) => byProject(all, (some) => table(some.map((s) => [s.name, s.worker, s.state === 'waiting' && s.why ? 'waiting' : `${SAYS[s.state]} ${when(s)}`.trimEnd(), s.task ? `${s.step}: "${short(s.words, 40)}"${s.last ? `  ${short(s.last, 60)}` : ''}` : s.why ? `${short(s.why, 160).replace(/[.]$/, '')}${s.until ? `. Tries again ${soon(s.until)}` : ''}` : ''])));
+const isHere = (t, places) => places.some((p) => p.role === t.role && p.project === t.project && ['working', 'quiet', 'waiting'].includes(p.state));
+/** What a task waits for, in words, with the command that goes on. `places` says whether anybody is there for the next step. */
+export function waitsFor(t, places) {
+  if (t.state === 'working') return `${t.step}, ${t.place ?? t.worker ?? 'somebody'}, began ${when(t)}`;
+  if (t.state === 'needs you') return `${t.why.replace(/[.]$/, '')}. ${t.repair ? `To get it back: ${t.repair}\n${' '.repeat(13)}To drop it: openfactory task --back ${t.id}` : `Then: openfactory ${t.go}`}`;
+  if (t.state === 'done') return `on the branch ${t.branch}`;
+  return `${t.step ?? 'a person'} ${t.state === 'next' ? 'is next' : 'comes first'}${t.tries ? `. Broke off ${t.tries === 1 ? 'once' : `${t.tries} times`}: ${t.why}` : ''}${!t.role || isHere(t, places) ? '' : `${t.tries ? '. No' : ', and no'} ${t.role} is running: openfactory start ${t.role}`}`;
+}
+/** The list of tasks as text. What is done is only counted. */
 export function toTasks(all, places) {
-  const some = all.filter((t) => t.state !== 'taken back');
-  const here = (t) => places.some((p) => p.role === t.role && p.project === t.project && ['working', 'quiet', 'waiting'].includes(p.state));
-  const how = (t) => (t.state === 'working' ? `${t.step}, ${t.place ?? t.worker ?? 'somebody'}, began ${when(t)}` : t.state === 'needs you' ? `${t.why.replace(/[.]$/, '')}. ${t.branch ? `Then: openfactory run --on ${t.id} ${t.go}` : `Then: openfactory task --first ${t.id}`}`
-    : t.state === 'done' ? `on the branch ${t.branch}` : `${t.step ?? 'a person'} ${t.state === 'next' ? 'is next' : 'comes first'}${!t.role || here(t) ? '' : `, and no ${t.role} is running: openfactory start ${t.role}`}`);
-  return byProject(some, (its) => its.map((t) => `  ${t.state.padEnd(9)}  ${short(t.task, 70)}\n${' '.repeat(13)}${t.id}: ${how(t)}`).join('\n'));
+  const some = all.filter((t) => !['taken back', 'done'].includes(t.state));
+  const done = all.filter((t) => t.state === 'done').length;
+  return [byProject(some, (its) => its.map((t) => `  ${t.state.padEnd(9)}  ${short(t.task, 70)}\n${' '.repeat(13)}${t.id}: ${waitsFor(t, places)}`).join('\n')), done ? `Done: ${done}. "openfactory tasks --json" has them too` : ''].filter(Boolean).join('\n\n');
 }
 
 // What the agent of a step says, in words and in whole lines, each thing once. `over` when nothing comes after it.

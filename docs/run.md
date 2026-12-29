@@ -69,20 +69,25 @@ just as [`run`](#follow-a-whole-workflow) does, and takes the next. With nothing
 |---|---|
 | `task "<task>"` | Puts a task on the list. `--workflow <name>` can be left out when there is only one |
 | `task --first <id>`, `task --back <id>` | Puts one before the others, or takes it off the list, until it is begun. `--first` also puts one on again |
-| `tasks` | The list, and what each task waits for. `--json` for a program |
+| `tasks` | The list, and what each task waits for. `--json` for a program. `--at-once <n>` says how many tasks of a project may be in work |
 | `agents` | Every place in every project, and the task and step it is on. `--json` for a program |
 | `look <name>` | What its agents say, step after step. Ctrl-C ends only the looking |
-| `stop <name>` | Ends the place and the step it is on, with all it started. Another place can do that step again. A role or `all` works too, in every project |
-| `restart <name>` | Starts it again. After the computer restarted, `restart all` brings back every place you had not stopped |
+| `stop <name>` | Ends the place and the step it is on, with all it started. Another place can do that step again. One that is down already stays stopped. A role or `all` works too, in every project |
+| `restart <name>` | Starts it again. A role or `all` starts only the places that went down by themselves, like after a restart of the computer |
 
 - **A task waits for you where `run` stops:** at a question, at a step of a role that neither edits nor reviews, like merging, before something you decide
-  about first, and when a step failed. `tasks` says which, with the command that goes on: `run --on <id> --answer "..."` or `--next <step>`. A place does the rest.
+  about first, and when a step ended without a usable result. `tasks` says which, with the command that goes on: `run --on <id> --answer "..."` or `--next <step>`. A place does the rest.
 - **One step is only ever done by one place.** When a place is cut off, its step is done again from the last handover, but only once its agent is
   surely gone too. That agent has no time limit any more, and `stop <name>` ends it. A step that was cut off twice waits for you.
-- **At most 3 tasks of a project are in work at once.** `"at-once": 5` in the committed `factory.json` changes that, within a minute. A task that waits for you doesn't
-  count. Work that is begun goes before new work.
+- **A fault doesn't end a place.** Something wrong with one task, like a folder that is gone, makes that task wait for you, with the command that repairs or drops it.
+  Something wrong with the project or your `workers.json` makes the place wait and say so in `agents`, until it is right again.
+- **A worker that breaks off costs no task.** When a step ends with an error in its first five minutes, or the agent says its limit is reached, the task stays on the
+  list and the place waits 1, 5, 15 and then 30 minutes. Only a task at which that happened three times, while another went well with the same worker, waits for you.
+- **At most 3 tasks of a project are in work at once.** `openfactory tasks --at-once 5` changes that, for you and every project on this computer. A task that waits for
+  you doesn't count, and asks for room again after your answer. Work that is begun goes before new work.
+- **An overloaded computer gets no new step.** That is when its load of the last minute is above twice its number of cores. Steps that run go on. Windows has no such number.
 - **A place works with one account and never changes to another.** When that isn't signed in or its plan is nearly used up, it waits, says so in `agents`,
-  and asks again every five minutes. A plan that runs out in the middle of a step makes that step fail, and the task waits for you.
+  and asks again every five minutes.
 - The way of a task is the one its page had when you put it on the list. Its folder and branch are made from the last commit when it is begun.
 - What an agent cut loose from itself is not found when you stop its place.
 - The list is in `~/.openfactory/order/`, the places are in `~/.openfactory/agents/`. Nothing cleans up for you, and the name of a place is not given twice.

@@ -7,7 +7,7 @@ const chatOfAgent = (id) => AGENTS.find((a) => a.id === id)?.chat;
 const NAME = /^[a-z0-9][a-z0-9-]{0,30}$/;
 
 /** What the person set once for everything. */
-const KNOWN = { account: 'string', model: 'string', folder: 'string', opening: 'boolean', update: 'boolean', met: 'boolean', quiet: 'number', nudge: 'string' };
+const KNOWN = { account: 'string', model: 'string', folder: 'string', opening: 'boolean', update: 'boolean', met: 'boolean', atOnce: 'number', quiet: 'number', nudge: 'string' };
 /** Settings with a few choices: after how many minutes without a sign an agent counts as quiet, and what the terminal calls the person for. */
 export const CHOICES = { quiet: [3, 5, 10, 20, 0], nudge: ['off', 'needs', 'all'] };
 const USUAL = { quiet: 5, nudge: 'needs' };
@@ -17,6 +17,8 @@ export function settings() {
   const all = Object.assign({}, ...kept('settings'));
   return Object.fromEntries(Object.entries(all).filter(([k, v]) => typeof v === KNOWN[k] && v !== ''));
 }
+/** How many tasks of a project may be in work at once. How many agents fit depends on this computer and the plan, so it is the person's. */
+export const atOnce = () => { const n = settings().atOnce; return Number.isInteger(n) && n > 0 && n < 1000 ? n : 3; };
 /** Whether a start without anything named shows the page that connects their AI: only in a home that began with it, until it was gone past. */
 export const greets = ({ view, dirs = [] } = {}) => !view && !dirs.length && isNew() && !settings().met;
 /** Keeps one setting. Null puts it back to how it is without one. */

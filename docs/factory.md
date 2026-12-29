@@ -5,7 +5,7 @@ agent. The default is a lead, a builder and a reviewer. **All of it is yours to 
 
 ```text
 factory/
-  factory.json      "openfactory": 1, the name, and if you want them a model for every role and "at-once": how many tasks places work on at once
+  factory.json      "openfactory": 1, the name, and a model for every role if you want one
   roles/            one page for each role
   workflows/        one page for each kind of work
   extensions/       one page for each service, rule or check they build on, if you have any

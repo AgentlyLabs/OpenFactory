@@ -65,7 +65,7 @@ You run this because of a link, on a project you care about. What holds each pro
 |---|---|---|
 | Runs none of your code | Apart from `run`, `start`, `restart`, an agent, a chat or a sign-in you start from the screen, the agents that say how much of your plan is used, and a status command you wrote down in your home folder for `open`, it starts one program, `git` (and for `open` and the places you started also `ps`, to see which are alive and what they started, on a Mac `sysctl` once, to know when it last woke up, on Windows PowerShell when you stop an agent, to be sure that it is that one, and `git` and `npm` to look for a newer version, from outside every project), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
 | Sends nothing | There is no network code in the source. The screen asks `git` and `npm` for the public list of versions, and says nothing about you; `OPENFACTORY_NO_UPDATE_CHECK=1` turns that off | `the package runs nothing on install and depends on nothing` |
-| The audit writes nothing | Only `new` and `setup` make files in a project. `run`, `task`, `start` and `open` keep their notes in your home folder, and the work of a task is in a worktree there. No code renames anything, and only a chat or the note of a hidden project is ever deleted, when a person asks | `the package runs nothing on install and depends on nothing` |
+| The audit writes nothing | Only `new` and `setup` make files in a project. `run`, `task`, `start` and `open` keep their notes in your home folder, and the work of a task is in a worktree there. No code renames anything. Deleted are only a chat or the note of a hidden project, when a person asks, old counts, and the first name of a note that has its real one | `the package runs nothing on install and depends on nothing` |
 | A setup changes no file of yours | It opens each file as a new one, which fails when one is there, and follows no link out of the project | `the building blocks never replace a file or leave the project` |
 | Stays in the folder | Every path is resolved before it is read | `nothing outside the project is read, and nothing endless` |
 | Shows no keys it recognises | Values are hidden in every output, JSON too | `a key is never printed, wherever it stands` |
@@ -80,7 +80,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 8,200 lines of plain JavaScript, with no build step.
+Under 8,300 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
