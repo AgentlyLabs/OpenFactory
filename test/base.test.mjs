@@ -188,3 +188,19 @@ test('a stopped test file leaves no folder behind', { skip: process.platform ===
   await new Promise((done) => child.once('exit', done));
   assert.equal(fs.existsSync(dir), false);
 });
+
+test('a test file starts without the session of the agent that runs it, and so does what it starts', () => {
+  const session = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'url.nowhere::.pushInsteadOf', GIT_CONFIG_VALUE_0: '', GIT_CONFIG_PARAMETERS: "'a.b=c'", CLAUDECODE: '1', CLAUDE_CONFIG_DIR: '/nowhere', CLAUDE_CODE_SESSION_ID: 'x', AI_AGENT: 'x' };
+  const say = 'console.log(JSON.stringify(Object.keys(process.env)))';
+  const code = `import ${JSON.stringify(new URL('./tmp.mjs', import.meta.url).href)}; import { spawnSync } from 'node:child_process'; ${say}; spawnSync(process.execPath, ['-e', ${JSON.stringify(say)}], { stdio: 'inherit' });`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', env: { ...process.env, ...session, OF_STAYS: '1' } });
+  const both = r.stdout.trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(both.length, 2, r.stderr);
+  for (const keys of both) { assert.deepEqual(keys.filter((k) => /^(GIT_CONFIG_|CLAUDE|AI_AGENT$)/.test(k)), []); assert.ok(keys.includes('OF_STAYS')); }
+});
+
+test('every test file takes the session out before it loads anything else', () => {
+  const dir = path.dirname(fileURLToPath(import.meta.url));
+  const late = fs.readdirSync(dir).filter((f) => f.endsWith('.test.mjs') && /^import .*$/m.exec(fs.readFileSync(path.join(dir, f), 'utf8'))?.[0] !== "import './tmp.mjs';");
+  assert.deepEqual(late, []);
+});
