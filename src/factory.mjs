@@ -1,7 +1,7 @@
 // Reads a factory: who does what, how work moves, who may stop it. The one in a project and the default in factories/ have the same form:
 // factory.json, a page for each role in roles/, one for each kind of work in workflows/, and one in extensions/ for each thing they build on.
 import { clean } from './keys.mjs';
-import { frontmatter } from './read.mjs';
+import { frontmatter, titleOf } from './read.mjs';
 
 /** Where a project keeps it. The second is for a project that has a folder of its own called "factory". */
 export const HOMES = ['factory', '.factory'];
@@ -59,12 +59,12 @@ function stepsOf(text, bad) {
   const steps = [];
   shown(text).forEach((l, i) => {
     const line = i + 1;
-    const h = /^ {0,3}##\s+(.+?)\s*#*$/.exec(l);
-    if (h) { steps.push({ id: slug(h[1]), title: h[1], line, by: [], next: [], uses: [], asks: [], reads: false }); return; }
+    const h = /^ {0,3}##\s+(.+)\r?$/.exec(l);
+    if (h) { const title = titleOf(h[1]); steps.push({ id: slug(title), title, line, by: [], next: [], uses: [], asks: [], reads: false }); return; }
     const s = steps.at(-1);
-    const m = s && /^[-*+] +(?:\*\*|__)?(By|Next|Uses|Asks|Changes)(?::(?:\*\*|__)?|(?:\*\*|__):)\s*(.*?)\s*$/i.exec(l);
+    const m = s && /^[-*+] +(?:\*\*|__)?(By|Next|Uses|Asks|Changes)(?::(?:\*\*|__)?|(?:\*\*|__):)\s*(.*)\r?$/i.exec(l);
     if (!m) return;
-    const [what, says] = [m[1].toLowerCase(), m[2]];
+    const [what, says] = [m[1].toLowerCase(), m[2].trimEnd()];
     if (!says || says.endsWith(',')) bad(`"${m[1]}" has to stand on one line, to its end.`, line);
     if (what === 'by') s.by.push(...names(says));
     else if (what === 'uses') s.uses.push(...names(says));

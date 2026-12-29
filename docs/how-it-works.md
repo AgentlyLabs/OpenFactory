@@ -88,6 +88,7 @@ Under 7,700 lines of plain JavaScript, with no build step.
 | [`src/audit.mjs`](../src/audit.mjs) | The rows: what counts as evidence and as a finding |
 | [`src/read.mjs`](../src/read.mjs) | Files and git, and everything that keeps reading safe |
 | [`src/ci.mjs`](../src/ci.mjs) | What a CI job really runs |
+| [`src/limit.mjs`](../src/limit.mjs) | Gives the audit at most a minute |
 | [`src/keys.mjs`](../src/keys.mjs) | Finding and hiding keys |
 | [`src/report.mjs`](../src/report.mjs) | The report as text, and before against after |
 | [`src/history.mjs`](../src/history.mjs) | Counts from the Git history, for `report` |

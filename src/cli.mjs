@@ -5,7 +5,7 @@ import readline from 'node:readline/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AGENTS, AGENTS_DIR } from './agents.mjs';
-import { ANSWERS_FILE, audit } from './audit.mjs';
+import { ANSWERS_FILE } from './audit.mjs';
 import { extras, keep, plan, planDepartment, put, tooWide } from './base.mjs';
 import { git, program, readInside } from './read.mjs';
 import { cleanEnv, endAll, hide, remember, statusOf, withLive } from './factories.mjs';
@@ -23,6 +23,7 @@ import { counted, paces, toPace, verdict } from './pace.mjs';
 import { toPage } from './page.mjs';
 import { toBoard, toDiff, toText } from './report.mjs';
 import { installed, list, load, start, step, workers } from './run.mjs';
+import { auditInTime } from './limit.mjs';
 import { limitProblem, toWatch, watch } from './watch.mjs';
 import { byPerson, doerOf, flowOf, follow as goAlong, talk, teamOf as rolesOf, whereTo, before as earlier } from './flow.mjs';
 import { assign, whoDoes, chosenFor } from './roles.mjs';
@@ -97,6 +98,7 @@ const fail = (message) => { console.error(`${message}\n\n${HELP}`); process.exit
 
 // Something about this project or this team, not about how the command was typed: the list of commands would only bury it.
 const say = (message) => { console.error(message); process.exitCode = 2; };
+const audit = (dir) => { try { return auditInTime(dir); } catch (e) { if (!e.late) throw e; console.error(e.message); return process.exit(2); } };
 
 const jobFor = (r) => (r.facts.start === 'empty' ? 'new' : r.facts.start === 'setup' && everything(r).some((f) => f.level === 'problem') ? 'fix' : 'setup');
 const atTerminal = () => process.stdin.isTTY && process.stdout.isTTY;

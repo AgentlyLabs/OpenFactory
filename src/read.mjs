@@ -128,7 +128,7 @@ export function codeIn(text) {
       return;
     }
     if (fence) {
-      if (['', 'bash', 'sh', 'shell', 'zsh', 'console', 'terminal'].includes(fence.lang)) out.push({ line: i + 1, code: line.replace(/^\s*\$\s+/, '').replace(/\s+#.*$/, '').trim(), fence: true, shell: fence.lang !== '', prose: line });
+      if (['', 'bash', 'sh', 'shell', 'zsh', 'console', 'terminal'].includes(fence.lang)) out.push({ line: i + 1, code: line.replace(/^\s*\$\s+/, '').replace(/(?<!\s)\s+#.*$/, '').trim(), fence: true, shell: fence.lang !== '', prose: line });
       return;
     }
     for (const m of line.matchAll(/(?<!`)`([^`]+)`(?!`)/g)) out.push({ line: i + 1, code: m[1].trim(), fence: false, prose: line });
@@ -178,6 +178,9 @@ export function scriptOf(cmd) {
 
 export const PATHLIKE = /^(?:\.\/)?(?:[\w.@()[\]+-]+\/)+[\w.@()[\]+-]+\.[A-Za-z][A-Za-z0-9]{0,9}$/;
 
+// The words of a heading, without the # it may close with.
+export const titleOf = (s) => { let n = s.length; while (s[n - 1] === '#') n -= 1; return s.slice(0, n).trimEnd() || s[0]; };
+
 // Headings outside code blocks that have real text under them. An empty heading, or one with only a <placeholder>, says nothing.
 export function sections(text) {
   const all = [];
@@ -185,9 +188,9 @@ export function sections(text) {
   let fenced = false;
   text.split(/\r?\n/).forEach((l, i) => {
     if (/^\s*(```|~~~)/.test(l)) fenced = !fenced;
-    const h = !fenced && /^(#{1,6})\s+(.+?)\s*#*$/.exec(l);
+    const h = !fenced && /^(#{1,6})\s+(.+)$/.exec(l);
     if (!h) { for (const s of open) s.body += `${l}\n`; return; }
-    const next = { line: i + 1, depth: h[1].length, title: h[2], body: '' };
+    const next = { line: i + 1, depth: h[1].length, title: titleOf(h[2]), body: '' };
     open = [...open.filter((s) => s.depth < next.depth), next];
     all.push(next);
   });
