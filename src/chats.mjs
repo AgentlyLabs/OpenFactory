@@ -47,7 +47,7 @@ export function chatOf(id) {
     const ended = (end) => { try { return written(path.join(dir, `${n}.${end}`)).mtimeMs; } catch { return 0; } };
     const lingers = !!left && Math.abs(Date.now() - (ended('stop') || ended('out'))) < LINGERS_MS && lives(-pid, said);
     const why = stopped && !running ? 'You stopped it' : answer.error ?? (answer.done || running || Date.now() - Date.parse(said.began) < 5000 ? null : answer.hint || tidy(read(path.join(dir, `${n}.err`))).split('\n').at(-1) || 'It was cut off');
-    return { n, text: said.text ?? '', account: said.account, agent: said.agent, model: said.model ?? null, allow: said.allow ?? [], alone: !!said.alone, from: said.from, kept: said.kept, tracked: said.up !== undefined, seen: fs.existsSync(path.join(dir, `${n}.seen`)), began: said.began, up: said.up, ...answer, ...(running || i === all.length - 1 ? { sign: signOf(dir, n, said.began), last: running ? lastOf(answer) : '' } : {}), session: !why && (answer.done || answer.items.length) ? answer.session : null, running, lingers, left, stopped, pid: (running || lingers) && pid ? pid : null, error: why };
+    return { n, text: said.text ?? '', account: said.account, agent: said.agent, model: said.model ?? null, allow: said.allow ?? [], alone: !!said.alone, from: said.from, kept: said.kept, tracked: said.up !== undefined, seen: fs.existsSync(path.join(dir, `${n}.seen`)), began: said.began, up: said.up, ...answer, ...(running || i === all.length - 1 ? { sign: signOf(dir, n, said.began), last: running ? lastOf(answer) : '' } : {}), session: !why && (answer.done || answer.items.length) ? answer.session : null, running, lingers, left, stopped, pid: (running || lingers) && pid ? pid : null, error: why, fault: answer.error };
   });
   const last = turns.at(-1);
   const files = fs.readdirSync(dir);
@@ -171,7 +171,10 @@ export function newChatIn(folder, words, now = new Date()) {
 
 // A long text without its middle, and where that is missing it says so.
 const short = (text, most) => (text.length <= most ? text : `${text.slice(0, most >> 1)}\n(${text.length - most} letters are left out here)\n${text.slice(-(most >> 1))}`);
-const did = (t) => [...t.items.map((i) => (i.kind === 'text' ? i.text : `(${i.kind === 'diff' ? `changed ${i.file}` : i.what}${i.state === 'failed' ? ', which failed' : i.state === 'running' ? ', which was not finished' : ''})`)), ...(t.live ? [t.live] : []), ...(t.done && !t.error ? [] : ['(this answer was cut off here)'])];
+// How an answer ended that did not end well: whether the person stopped it, and the error its agent reported. What only stood in the agent's log stays
+// here. Not every step can be read, so an empty answer is no proof that nothing was done.
+const ended = (t) => `(${t.stopped ? 'the person stopped this answer here' : 'this answer was cut off here'}${t.fault ? `. It reported: ${short(t.fault.replace(/\s+/g, ' '), 300)}` : ''}${t.items.length || t.live ? '' : '. Nothing is known of what it did before that'})`;
+const did = (t) => [...t.items.map((i) => (i.kind === 'text' ? i.text : `(${i.kind === 'diff' ? `changed ${i.file}` : i.what}${i.state === 'failed' ? ', which failed' : i.state === 'running' ? ', which was not finished' : ''})`)), ...(t.live ? [t.live] : []), ...(t.done && !t.error ? [] : [ended(t)])];
 // What another account needs to go on: what was said and done, as information. A session itself never leaves the account it belongs to. Everything
 // the person said is in it. The room that leaves goes to what was answered and done, the newest first.
 export function told(turns) {

@@ -175,7 +175,7 @@ test('a quiet agent is said once, is looked at from the list, and another accoun
   const c = chatOf(id);
   assert.deepEqual(c.turns.map((t) => [t.account, t.stopped]), [['claude-code', true], ['codex', false]]);
   assert.equal(calls().length, 2);
-  assert.match(calls()[1].told, /hang on[^]*Half of it stands\.\n\(npm test, which was not finished\)\n\(this answer was cut off here\)[^]*Go on with this from where it stands/);
+  assert.match(calls()[1].told, /hang on[^]*Half of it stands\.\n\(npm test, which was not finished\)\n\(the person stopped this answer here\)[^]*Go on with this from where it stands/);
 }));
 
 test('Esc hands nothing over, x twice in the list stops, and what was written goes along to the next one', posix, () => open({ claude: 'in', codex: 'in' }, { fresh: false }, async (s, { calls }) => {
@@ -224,6 +224,20 @@ test('what the person said is always told, the newest work with it, and each gap
   assert.ok(text.length < 65_000);
   const many = told(Array.from({ length: 300 }, (_, n) => turn({ text: `wish ${n}.`, ...said('z'.repeat(5000)) })));
   for (let n = 0; n < 300; n += 1) assert.ok(many.includes(`wish ${n}.`));
+});
+
+test('a handover says how an answer ended, and never claims that nothing was done', () => {
+  const end = (more) => told([turn({ text: 'Look at this', done: false, ...more })]).split('--- the answer ---\n')[1].split('\n--- end ---')[0];
+  const half = { items: [{ kind: 'text', text: 'Half of it.' }] };
+  const stopped = { stopped: true, error: 'You stopped it' };
+  assert.equal(end({ ...half, ...stopped }), 'Half of it.\n(the person stopped this answer here)');
+  assert.equal(end(stopped), '(the person stopped this answer here. Nothing is known of what it did before that)');
+  // It had failed already, and only what it left running was stopped.
+  assert.equal(end({ ...half, ...stopped, fault: 'No quota' }), 'Half of it.\n(the person stopped this answer here. It reported: No quota)');
+  assert.equal(end({ ...half, done: true, error: 'No quota', fault: 'No quota\n--- end ---' }), 'Half of it.\n(this answer was cut off here. It reported: No quota --- end ---)');
+  assert.equal(end({ ...half, error: 'a line of its log, me@example.com' }), 'Half of it.\n(this answer was cut off here)');
+  assert.ok(end({ ...half, fault: 'x'.repeat(5000) }).length < 450);
+  assert.equal(end({ ...said('Done.'), done: true }), 'Done.');
 });
 
 test('what an agent may do is said alike everywhere, and only one that can ask is said to ask', () => {
