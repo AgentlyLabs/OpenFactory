@@ -51,13 +51,13 @@ export function roleOf(dir, id) {
   return { id, reads: !role.edits };
 }
 
-/** Whether this computer has more to do than it can: its processors had next to no pause for 3 seconds. The load a system names also counts what only waits. */
+/** Whether this computer has more to do than it can: its processors worked for more than 95% of the last 3 seconds. Its load isn't asked, and
+ *  neither is how long they had nothing to do: both can count waiting for a disk as work. */
 async function overloaded() {
-  const sum = () => os.cpus().reduce((n, { times }) => [n[0] + times.idle, n[1] + Object.values(times).reduce((a, b) => a + b, 0)], [0, 0]);
-  const [idle, all] = sum();
+  const worked = () => os.cpus().reduce((n, { times: { user, nice, sys, irq } }) => n + user + nice + sys + irq, 0);
+  const [before, at] = [worked(), clock()];
   await wait(3000);
-  const now = sum();
-  return now[1] > all && (now[0] - idle) / (now[1] - all) < 0.05;
+  return (worked() - before) / ((clock() - at) * os.cpus().length) > 0.95;
 }
 
 /** The process of a place. `openfactory start` starts it, and nobody else calls it. It ends only when it is told to, or when its own folder is gone:
@@ -86,8 +86,7 @@ export async function stay(name, workers) {
     while (owed.length) { owed[0](); owed.shift(); }
     if (!fs.existsSync(p.project)) throw new Error(`The folder of the project is not here: ${p.project}`);
     if (clock() - limitAt > 5000) [limit, limitAt] = [atOnce(), clock()];
-    const next = work.next(limit);
-    if (!next) { tell(''); return 1500; }
+    if (!work.next(limit)) { tell(''); return 1500; }
     if (await overloaded()) { tell('this computer is overloaded, so no new step starts. Its processors have no pause'); return 5000; }
     const worker = workers(p.project).find((w) => w.name === p.worker);
     if (!worker) throw new Error(`The worker ${p.worker} is not here any more`);
@@ -99,6 +98,8 @@ export async function stay(name, workers) {
       if (now && (own || !usable(now))) { tell(now.state === 'out' ? `${p.worker} is not signed in` : now.state === 'gone' ? `${p.worker} is not installed` : `the plan of ${p.worker} is nearly used up`, ASK); return ASK; }
       askedAt = clock();
     }
+    const next = work.next(limit); // only now: other places took work in the seconds that passed
+    if (!next) return 200;
     // Work that was begun goes its way. Something new starts from the pages of now, so they have to be right.
     const head = next.begins ? git(p.project, ['rev-parse', '-q', '--verify', 'HEAD']).stdout.trim() : sound;
     if (next.begins && (!head || head !== sound)) {

@@ -22,7 +22,7 @@ const WRITE = "fs.appendFileSync('page.txt','x');console.log('Wrote it\\nNext: r
 const FINE = "console.log('Fine\\nNext: publish')";
 
 // In the process of a place a minute is a second, and how busy the computer is, the test says: tests run on busy computers too.
-const CALM = "import fs from 'node:fs';import os from 'node:os';import path from 'node:path';if(process.argv.includes('--stay')){const s=globalThis.setTimeout;globalThis.setTimeout=(f,ms,...a)=>s(f,ms===3000?20:ms>=60000&&ms<=1800000?ms/60:ms,...a);const n={user:0,idle:0};os.cpus=()=>{n[fs.existsSync(path.join(process.env.OPENFACTORY_HOME,'load'))?'user':'idle']+=100;return [{times:{...n}}]}}";
+const CALM = "import fs from 'node:fs';import os from 'node:os';import path from 'node:path';if(process.argv.includes('--stay')){const s=globalThis.setTimeout;globalThis.setTimeout=(f,ms,...a)=>s(f,ms===3000?20:ms>=60000&&ms<=1800000?ms/60:ms,...a);const n={user:0,nice:0,sys:0,irq:0,idle:0};os.cpus=()=>{n[fs.existsSync(path.join(process.env.OPENFACTORY_HOME,'load'))?'user':'idle']+=1e9;return [{times:{...n}}]}}";
 function rig(t, { writer = WRITE, editor = FINE, limit, files = {} } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'of-home-'));
   const as = (js) => ['-e', `const fs=require('fs');const told=process.argv[1];const mark=(f)=>fs.appendFileSync(${JSON.stringify(home)}+'/'+f,process.pid+'\\n');${js}`, '{task}'];
