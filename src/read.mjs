@@ -128,7 +128,7 @@ export function codeIn(text) {
       return;
     }
     if (fence) {
-      if (['', 'bash', 'sh', 'shell', 'zsh', 'console', 'terminal'].includes(fence.lang)) out.push({ line: i + 1, code: line.replace(/^\s*\$\s+/, '').replace(/\s+#.*$/, '').trim(), fence: true, shell: fence.lang !== '', prose: line });
+      if (['', 'bash', 'sh', 'shell', 'zsh', 'console', 'terminal'].includes(fence.lang)) out.push({ line: i + 1, code: line.replace(/^\s*\$\s+/, '').replace(/(?<!\s)\s+#.*$/, '').trim(), fence: true, shell: fence.lang !== '', prose: line });
       return;
     }
     for (const m of line.matchAll(/(?<!`)`([^`]+)`(?!`)/g)) out.push({ line: i + 1, code: m[1].trim(), fence: false, prose: line });

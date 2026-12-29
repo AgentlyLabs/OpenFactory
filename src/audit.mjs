@@ -52,6 +52,18 @@ function expectProblem(id, e, needs = ['title', 'why', 'file']) {
 
 const DEPARTMENTS = 20;
 
+// "%.o: %.c" and "$(OUT): in" make targets of names that stand nowhere: a % or a $( in the first word, and a colon after it before any =.
+function isPattern(line) {
+  const first = /^[^\s#]*/.exec(line)[0].length;
+  let on = false;
+  for (let i = 0; i < line.length; i += 1) {
+    if (i < first && (line[i] === '%' || (line[i] === '$' && '({'.includes(line[i + 1] ?? ' ')))) on = true;
+    else if (line[i] === '=') on = false;
+    else if (line[i] === ':' && on && line[i + 1] !== '=') return true;
+  }
+  return false;
+}
+
 /** With `department`, the same project is held to the factory of that department instead of the main one. */
 export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), department } = {}) {
   const root = path.resolve(dir);
@@ -84,8 +96,8 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
   const deps = new Set(pkgs.flatMap((p) => Object.keys({ ...p.dependencies, ...p.devDependencies })));
   const targets = { make: new Set(), just: new Set() };
   const makefiles = find(/(^|\/)(GNUmakefile|[Mm]akefile|[^/]+\.mk)$/);
-  for (const f of makefiles) for (const m of read(f).matchAll(/^([A-Za-z0-9_.\/ \t-]+)::?(?!=)/gm)) m[1].split(/\s+/).filter(Boolean).forEach((t) => targets.make.add(t));
-  const patternRules = makefiles.some((f) => /^[^\s#]*(%|\$[({])[^=\n]*:(?!=)/m.test(read(f)) || /^-?include\s/m.test(read(f)));
+  for (const f of makefiles) for (const m of read(f).matchAll(/^(?!\t)([A-Za-z0-9_.\/ \t-]+)::?(?!=)/gm)) m[1].split(/\s+/).filter(Boolean).forEach((t) => targets.make.add(t));
+  const patternRules = makefiles.some((f) => read(f).split('\n').some(isPattern) || /^-?include\s/m.test(read(f)));
   const justfiles = find(/(^|\/)(\.?justfile|Justfile|[^/]+\.just)$/);
   for (const f of justfiles) for (const m of read(f).matchAll(/^(?:@?([A-Za-z_][\w-]*)[^\n:]*:(?!=)|alias\s+([\w-]+)\s*:=)/gm)) targets.just.add(m[1] ?? m[2]);
   const justElsewhere = justfiles.some((f) => /^(import|mod)\b/m.test(read(f)));

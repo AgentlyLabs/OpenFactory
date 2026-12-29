@@ -321,6 +321,9 @@ test('a project made to keep the audit busy is read in no time', () => {
     'empty lines': ci(`${blank}x`),
     'quotes': ci(`      - run: a${"'".repeat(1900)}b\n`.repeat(200)),
     'a Makefile of spaces': { Makefile: `a${' '.repeat(1900)}\n`.repeat(200) },
+    'a Makefile of patterns': { Makefile: `${'%'.repeat(1900)}\n`.repeat(200) },
+    'spaces under run': ci(`      - run: |\n${`${' '.repeat(1900)}x y\n`.repeat(200)}`),
+    'commands of spaces': { 'AGENTS.md': `# Rules\n\`\`\`sh\n${`a${' '.repeat(1900)}b\n`.repeat(200)}\`\`\`\n` },
     'headings of spaces': { 'AGENTS.md': `# a${' '.repeat(1900)}b\n`.repeat(200) },
   })) {
     const dir = project({ 'package.json': pkg, 'AGENTS.md': '# Rules\nRun it.\n', ...files }, remote);
@@ -328,6 +331,15 @@ test('a project made to keep the audit busy is read in no time', () => {
     audit(dir);
     assert.ok(Date.now() - from < 5000, `${what}: ${Date.now() - from} ms`);
   }
+});
+
+test('a line of a recipe is no target, whatever stands in it', () => {
+  const broken = (Makefile) => audit(project({ 'package.json': pkg, 'AGENTS.md': 'Run `make deploy` and `make lint`.', Makefile }, remote)).findings.filter((f) => f.id === 'dead-command').length;
+  assert.equal(broken('all:\n\techo hi\n'), 2);
+  assert.equal(broken('all:\n\techo deploy lint: done\n'), 2);
+  assert.equal(broken('deploy lint : all\nall:\n\techo hi\n'), 0);
+  assert.equal(broken('deploy\t: all\nlint:: all\n'), 0);
+  assert.equal(broken('deploy := 1\nlint:=2\n'), 2);
 });
 
 test('the audit gives up when its time is over, and says the same as without a limit before that', () => {

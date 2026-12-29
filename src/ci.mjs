@@ -72,7 +72,7 @@ const linesRunTests = (text, scripts, depth) => text.split(/&&|\|\||[;|]/).some(
 export function lineRunsTests(line, scripts) {
   if (/^\s*#/.test(line)) return false;
   // "run: npm test", "- npm test", "script: ["npm ci", "npm test"]", "sh 'npm test'". Another key's value is no command.
-  const key = /^\s*-?\s*["']?([\w.-]+)["']?\s*:(?:\s+|$)(.*)$/.exec(line);
+  const key = /^\s*(?:-\s*)?["']?([\w.-]+)["']?\s*:(?:\s+|$)(.*)$/.exec(line);
   if (key && !/^(run|script|command|commands|bash|sh|before_script|after_script)$/.test(key[1])) return false;
   const text = (key ? key[2].replace(/^[|>][+-]?\s*$/, '') : line.replace(/^\s*-\s+/, '')).replace(/^\s*(sh|bat)\s*\(?\s*(?=["'])/, '');
   return text.split(/["']\s*,\s*["']/).some((part) => linesRunTests(part, scripts, 0));
