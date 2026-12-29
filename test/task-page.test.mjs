@@ -300,7 +300,7 @@ test('while it works its steps can be read, and nothing can be said to it', { sk
   const child = spawn(process.execPath, [CLI, 'run', 'SLEEP'], { cwd: r.dir, env: r.env, stdio: 'ignore' });
   const over = new Promise((done) => child.on('exit', done));
   let live = null;
-  for (let i = 0; i < 100 && !live?.items.length; i++) { await new Promise((w) => setTimeout(w, 100)); try { live = r.within(() => liveOf(load(r.id()))); } catch { /* not there yet */ } }
+  for (let i = 0; i < 100 && live?.items[0]?.state !== 'done'; i++) { await new Promise((w) => setTimeout(w, 100)); try { live = r.within(() => liveOf(load(r.id()))); } catch { /* not there yet */ } }
   assert.deepEqual(live.items.map((i) => [i.what, i.state]), [['Read a.txt', 'done']]);
   assert.match(r.go('--on', r.id(), '--say', 'hello').stderr, /can't reach it before it ends/);
   child.kill('SIGTERM');
