@@ -104,7 +104,8 @@ export function newLog() { const file = path.join(own('screen'), `${Date.now()}-
 /** What a program reads, and two new files for what it says. */
 export const channels = (at, n) => [['in', 'r'], ['out', 'wx'], ['err', 'wx']].map(([kind, how]) => { const file = path.join(at, `${n}.${kind}`); return how === 'r' ? fs.openSync(file, 'r') : fs.openSync(file, 'wx', 0o600); });
 const opened = (file, use) => { const fd = fs.openSync(file, 'r'); try { return use(fd); } finally { fs.closeSync(fd); } };
-const part = (file, from, most) => opened(file, (fd) => { const b = Buffer.alloc(Math.max(0, Math.min(fs.fstatSync(fd).size - from, most))); return b.subarray(0, fs.readSync(fd, b, 0, b.length, from)); });
+/** A part of a file as it is, from one place on. */
+export const part = (file, from, most) => opened(file, (fd) => { const b = Buffer.alloc(Math.max(0, Math.min(fs.fstatSync(fd).size - from, most))); return b.subarray(0, fs.readSync(fd, b, 0, b.length, from)); });
 /** How long a file is and when it was written, asked of the open file: Windows is late to say so of one another program still writes. */
 export const written = (file) => opened(file, (fd) => fs.fstatSync(fd));
 /** The beginning of a file, up to `most`. */
@@ -173,6 +174,16 @@ function ages(pids, top) {
 }
 /** When each process started. */
 export const starts = (pids, top) => new Map([...ages(pids, top)].map(([pid, s]) => [pid, Date.now() - s * 1000]));
+/** What a process started and what those started, each with what it takes to know it again. One that cut itself loose before is not found. */
+export function under(pid) {
+  const ps = program('ps', os.homedir());
+  const r = ps ? spawnSync(ps, ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8', timeout: 5000 }) : null;
+  const rows = (r?.stdout ?? '').split('\n').map((l) => l.trim().split(/\s+/).map(Number));
+  const all = new Set([pid]);
+  for (const p of all) for (const [child, parent] of rows) if (parent === p) all.add(child);
+  all.delete(pid);
+  return [...ages([...all], os.homedir())].map(([child, s]) => ({ pid: child, began: new Date(Date.now() - s * 1000).toISOString(), up: os.uptime() - s, slack: 3000 }));
+}
 /** Whether a process, or with a minus its whole group, is still the one that began then. Another program may have the number by now. `up` is how long
  *  the computer had been on, which no change of the clock moves. A Mac counts the age of a process by the clock all the same, so either one will do. */
 export function lives(pid, { began, up, slack = 60_000 }) {
@@ -227,8 +238,11 @@ export function stopRun(pid, { group = false, ...born } = {}) {
 export function load(id) {
   const at = path.join(home(), 'runs', NAME.test(id) ? id : stop(`Not a task: ${id}`));
   if (!fs.existsSync(path.join(at, 'task.json'))) stop(`No task called ${id}. "run" alone lists them.`);
-  // Each step starts with <n>.start and ends with <n>.json. Without the second it still runs, or it was cut off with the computer.
-  const steps = fs.readdirSync(at).filter((f) => /^\d+\.start$/.test(f)).map((f) => parseInt(f, 10)).sort((a, b) => a - b).map((n) => {
+  return { at, work: path.join(at, 'work'), ...JSON.parse(fs.readFileSync(path.join(at, 'task.json'), 'utf8')), steps: stepsIn(at) };
+}
+/** Each step starts with <n>.start and ends with <n>.json. Without the second it still runs, or it was cut off with the computer. */
+export function stepsIn(at) {
+  return fs.readdirSync(at).filter((f) => /^\d+\.start$/.test(f)).map((f) => parseInt(f, 10)).sort((a, b) => a - b).map((n) => {
     const begun = json(path.join(at, `${n}.start`)) ?? {};
     const ended = json(path.join(at, `${n}.json`));
     if (ended) return ended;
@@ -241,31 +255,37 @@ export function load(id) {
     if (late) return late;
     return { n, ...begun, pid, born, ok: false, running: pid !== undefined, why: pid === undefined ? 'was cut off' : 'is running', handover: '' };
   });
-  return { at, work: path.join(at, 'work'), ...JSON.parse(fs.readFileSync(path.join(at, 'task.json'), 'utf8')), steps };
 }
 
 export const list = () => { const runs = path.join(home(), 'runs'); return fs.existsSync(runs) ? fs.readdirSync(runs).filter((d) => fs.existsSync(path.join(runs, d, 'task.json'))).sort().map(load) : []; };
 
-export function start(dir, task, { now = new Date(), ...more } = {}) {
+/** Makes a folder of ours with a worktree of the project in it, and a page on what it is for. `nameOf` gives its name at each try. */
+export function setApart(dir, { kind, page, nameOf, branchOf, about }) {
   const top = out(dir, 'rev-parse', '--show-toplevel');
   const base = git(top, ['rev-parse', '--verify', '-q', 'HEAD']).stdout.trim() || stop('This project has no commit yet, and a task starts from one');
   let real = home();
   while (!fs.existsSync(real)) real = path.dirname(real);
   const inside = path.relative(fs.realpathSync.native(top), path.join(fs.realpathSync.native(real), path.relative(real, home())));
   if (!inside.startsWith('..') && !path.isAbsolute(inside)) stop(`${home()} is inside the project. Set OPENFACTORY_HOME to a folder outside it.`);
+  const runs = path.join(home(), kind);
+  fs.mkdirSync(runs, { recursive: true, mode: 0o700 });
+  // Two can ask for one name at once: whoever makes the folder has it.
+  let [id, at] = [];
+  for (let n = 1; ; n += 1) {
+    [id, at] = [nameOf(n), path.join(runs, nameOf(n))];
+    try { fs.mkdirSync(at, { mode: 0o700 }); break; } catch (e) { if (e.code !== 'EEXIST' || n > 999) throw e; }
+  }
+  const branch = `openfactory-${branchOf(id)}`;
+  out(top, 'worktree', 'add', '-q', '-b', branch, path.join(at, 'work'), base);
+  put(path.join(at, page), JSON.stringify({ id, project: top, base, branch, folder: out(dir, 'rev-parse', '--show-prefix'), submodules: fs.existsSync(path.join(top, '.gitmodules')), ...about }, null, 2));
+  return { id, left: out(top, 'status', '--porcelain') !== '' };
+}
+
+export function start(dir, task, { now = new Date(), ...more } = {}) {
   const words = task.toLowerCase().match(/[a-z0-9]+/g)?.join('-').slice(0, 24).replace(/-$/, '') ?? 'task';
   const first = `${now.toISOString().slice(2, 19).replace(/\D/g, '')}-${words}`;
-  const runs = path.join(home(), 'runs');
-  fs.mkdirSync(runs, { recursive: true, mode: 0o700 });
-  // Two of the same words can start in one second: whoever makes the folder has the name.
-  let [id, at] = [first, path.join(runs, first)];
-  for (let n = 2; ; n += 1) {
-    try { fs.mkdirSync(at, { mode: 0o700 }); break; } catch (e) { if (e.code !== 'EEXIST' || n > 99) throw e; }
-    [id, at] = [`${first}-${n}`, path.join(runs, `${first}-${n}`)];
-  }
-  out(top, 'worktree', 'add', '-q', '-b', `openfactory-${id}`, path.join(at, 'work'), base);
-  put(path.join(at, 'task.json'), JSON.stringify({ id, task, project: top, base, branch: `openfactory-${id}`, folder: out(dir, 'rev-parse', '--show-prefix'), submodules: fs.existsSync(path.join(top, '.gitmodules')), ...more }, null, 2));
-  return { ...load(id), left: out(top, 'status', '--porcelain') !== '' };
+  const { id, left } = setApart(dir, { kind: 'runs', page: 'task.json', nameOf: (n) => (n < 2 ? first : `${first}-${n}`), branchOf: (id) => id, about: { task, ...more } });
+  return { ...load(id), left };
 }
 
 const line = (text) => clean(text.split('\n')[0]).slice(0, 200);
@@ -304,7 +324,7 @@ function finish(file, args, options, ms, started) {
     let why = '';
     let hard;
     const end = (reason) => { why ||= reason; kill('SIGTERM'); hard ??= setTimeout(() => kill('SIGKILL'), 3000); };
-    const timer = setTimeout(() => end('time'), Math.min(ms, 2 ** 31 - 1));
+    const timer = ms === Infinity ? undefined : setTimeout(() => end('time'), Math.min(ms, 2 ** 31 - 1));
     const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
     const heard = () => end('you');
     for (const s of signals) process.on(s, heard);
@@ -324,6 +344,20 @@ export function note(run, record) {
 
 /** Where the program of a worker is. It is asked before anything is kept or made, so a worker that is gone leaves no trace. */
 export const installed = (worker, dirs) => (dirs.every((d) => find(worker.command, d)) ? find(worker.command, dirs[0]) : stop(`${worker.command} is not installed, or is inside the project`));
+
+/** Stays with a worker for as long as it runs, without a limit, and writes down how it ended. */
+export async function hold(at, worker, { mode, text, work, project }) {
+  const file = installed(worker, [work, project]);
+  const n = (stepsIn(at).at(-1)?.n ?? 0) + 1;
+  const page = (end) => path.join(at, `${n}.${end}`);
+  const about = { n, worker: worker.name, speaks: worker.speaks, began: new Date().toISOString() };
+  put(page('start'), JSON.stringify({ ...about, pid: process.pid, up: os.uptime(), own: BORN }));
+  put(page('in'), '');
+  const own = { ...apart(process.env), ...worker.env };
+  const args = [...worker.run[mode], ...(worker.speaks ? worker.run.events : [])].map((a) => (a === '{task}' ? text : a));
+  const r = await finish(file, args, { cwd: work, env: worker.push ? own : pushless(own, work), stdio: channels(at, n) }, Infinity, (pid) => put(page('pid'), String(pid)));
+  put(page('json'), JSON.stringify({ ...about, ended: new Date().toISOString(), code: r.code ?? null, signal: r.signal ?? null, told: r.why === 'you', why: r.error?.message ?? '' }));
+}
 
 // `mode` is how the worker starts: one that builds, or one that only reads. In a workflow, `judge` reads its last line.
 export async function step(run, worker, role, { mode = role, text = prompt(run, role), judge, more, session } = {}) {

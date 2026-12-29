@@ -13,15 +13,15 @@ export const teamOf = (roles) => Object.entries(roles).filter(([, r]) => r.edits
 /** Who does a step without a person: `{ role, reads }`, or null. */
 export const doerOf = (flow, id) => { const at = flow.steps.find((s) => s.id === id); return at && works(flow, at) ? { role: at.by[0], reads: reading(flow, at, at.by[0]) } : null; };
 
-// The factory of the last commit, as the agents get it: they work in a copy that holds only that.
-function committed(root) {
+/** The factory of the last commit, as the agents get it: they work in a copy that holds only that. */
+export function committed(root) {
   const show = (f) => { const r = git(root, ['show', '--no-textconv', `HEAD:${f}`], { maxBuffer: 1 << 26 }); return r.status === 0 ? r.stdout : ''; };
   const home = HOMES.find((h) => isFactory(show(`${h}/factory.json`)));
   if (!home) throw new Error(HOMES.some((h) => isFactory(readInside(root, `${h}/factory.json`))) ? 'The factory is not committed yet, and the agents work in a copy that holds only what is. Commit it first' : 'This project has no factory, so there is no workflow to follow. "openfactory setup" makes one');
   const list = git(root, ['ls-tree', '-r', '-z', '--full-tree', 'HEAD', '--', `${home}/`]).stdout.split('\0').filter((l) => /^100/.test(l)).map((l) => l.slice(l.indexOf('\t') + home.length + 2)).filter((f) => /^(roles|workflows|extensions)\/[^/]+$/.test(f));
   return { home, factory: readFactory(list, (f) => show(`${home}/${f}`)) };
 }
-const sound = ({ home, factory }) => { if (factory.problems.length) throw new Error(`The factory has a fault, so nobody can follow it: ${home}/${factory.problems[0].file}: ${factory.problems[0].message}`); };
+export const sound = ({ home, factory }) => { if (factory.problems.length) throw new Error(`The factory has a fault, so nobody can follow it: ${home}/${factory.problems[0].file}: ${factory.problems[0].message}`); };
 
 /** The workflows an agent can begin here. It throws with the reason when there is none. */
 export function flowsOf(root) {
