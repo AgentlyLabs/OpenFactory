@@ -294,8 +294,7 @@ test('what is wrong with one task is said at that task, and the others go on', u
   fs.utimesSync(r.at(empty, '1.start'), old, old);
   const last = r.add('last');
   r.good('start', 'writer');
-  await until(() => [empty, last].every((id) => r.task(id).state === 'next'));
-  assert.equal(r.task(empty).step, 'Read');
+  await until(() => [empty, last].every((id) => r.task(id).step === 'Read'));
   assert.equal(r.task(tree), undefined);
   assert.deepEqual([gone, half].map((id) => r.task(id).state), ['needs you', 'needs you']);
   const text = r.good('tasks');
@@ -332,7 +331,7 @@ test('a fault of the project or of the list of workers makes a place wait and sa
   await until(() => /workers\.json as JSON/.test(r.places()[0].why));
   git('add', '-A'); git('commit', '-qm', 'with');
   fs.writeFileSync(file, good);
-  await until(() => r.task(id).state === 'next');
+  await until(() => r.task(id).step === 'Read');
   assert.deepEqual(r.places().map((p) => [p.name, p.state]), [['writer-1', 'waiting']]);
 });
 
