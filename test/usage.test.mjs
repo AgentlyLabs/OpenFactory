@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFile, spawnSync } from 'node:child_process';
 import { fromServer } from '../src/accounts.mjs';
-import { count, countedBefore, lastDays, many, named, sumOf } from '../src/usage.mjs';
+import { count, countedBefore, lastDays, many, named, sumOf, workerUsage, usage } from '../src/usage.mjs';
 
 const now = new Date(2026, 11, 26, 15).getTime();
 const at = (daysAgo) => new Date(2026, 11, 26 - daysAgo, 12).toISOString();
@@ -117,4 +118,98 @@ test('many() says a number in a few signs', () => assert.deepEqual([999, 1500, 2
 test('a project or a model with the name of something every object has is counted like any other', () => {
   const s = sumOf({ days: [{ day: '2026-12-26', tokens: 3, written: 1, split: JSON.parse('{"constructor":[1,0],"__proto__":[2,0]}'), folders: { toString: [3, 0] } }] }, 7, Date.parse('2026-12-26T12:00:00'));
   assert.deepEqual([s.models, s.folders], [[['__proto__', [2, 0]], ['constructor', [1, 0]]], [['toString', [3, 0]]]]);
+});
+
+
+test('a custom worker supplies its own local snapshot by day, model and project', () => {
+  const { top } = spot();
+  const home = path.join(top, 'home');
+  const dir = path.join(home, 'usage');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(home, 'workers.json'), JSON.stringify({ workers: [
+    { name: 'local-worker', command: process.execPath, run: { builder: ['{task}'], reviewer: ['{task}'] } }
+  ] }));
+  const today = lastDays(1, now)[0];
+  const file = path.join(dir, 'local-worker.json');
+  const row = (model, project, input, cached, output, day = today) => ({ day, model, project, input, cached, output });
+  const put = (...days) => fs.writeFileSync(file, JSON.stringify({ version: 1, incomplete: true, days }));
+  put(row('local-model', 'translations', 10, 20, 5), row('constructor', 'notes', 2, 3, 1),
+      row('old', 'notes', 999, 0, 1, lastDays(61, now)[0]));
+  const a = usage({ now }).find((x) => x.name === 'local-worker');
+  assert.equal(a.source, 'worker');
+  assert.equal(a.incomplete, true);
+  assert.deepEqual(simple(a.days), [{ day: today, tokens: 41, written: 6,
+    models: { 'local-model': 35, constructor: 6 }, split: { 'local-model': [15, 20], constructor: [3, 3] },
+    folders: { translations: [15, 20], notes: [3, 3] } }]);
+  assert.deepEqual(usage({ now }).find((x) => x.name === 'local-worker'), a); // no double-count
+  put(row('local-model', 'translations', 12, 30, 6));
+  assert.equal(workerUsage('local-worker', now).days[0].tokens, 48);
+  fs.unlinkSync(file);
+  assert.deepEqual(usage({ now }).find((x) => x.name === 'local-worker'), { name: 'local-worker', days: [] });
+});
+
+test('bad, too large, duplicate or secret-like custom snapshots supply no counts', () => {
+  const { top } = spot();
+  const dir = path.join(top, 'home', 'usage');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'local-worker.json');
+  const row = { day: lastDays(1, now)[0], model: 'local-model', project: 'notes', input: 1, cached: 0, output: 1 };
+  for (const data of ['{', JSON.stringify({ version: 2, days: [row] }), JSON.stringify({ version: 1, days: [row, row] }),
+    JSON.stringify({ version: 1, days: [{ ...row, input: -1 }] }),
+    JSON.stringify({ version: 1, days: [{ ...row, output: '1' }] }),
+    JSON.stringify({ version: 1, days: [{ ...row, day: '2026-02-30' }] }),
+    JSON.stringify({ version: 1, days: [{ ...row, day: '2026-12-27' }] }),
+    JSON.stringify({ version: 1, days: [{ ...row, model: 'sk-' + 'a'.repeat(40) }] }),
+    JSON.stringify({ version: 1, days: [{ ...row, project: 'line\ncontrol' }] }), ' '.repeat((1 << 20) + 1)]) {
+    fs.writeFileSync(file, data);
+    assert.equal(workerUsage('local-worker', now), null);
+  }
+  assert.equal(workerUsage('../local-worker', now), null);
+  fs.unlinkSync(file);
+  fs.mkdirSync(file);
+  assert.equal(workerUsage('local-worker', now), null);
+});
+
+test('a custom snapshot symlink is not followed', { skip: process.platform === 'win32' }, () => {
+  const { top } = spot();
+  const dir = path.join(top, 'home', 'usage');
+  fs.mkdirSync(dir, { recursive: true });
+  const other = path.join(top, 'outside.json');
+  fs.writeFileSync(other, JSON.stringify({ version: 1, days: [] }));
+  fs.symlinkSync(other, path.join(dir, 'local-worker.json'));
+  assert.equal(workerUsage('local-worker', now), null);
+  fs.unlinkSync(path.join(dir, 'local-worker.json'));
+  fs.linkSync(other, path.join(dir, 'local-worker.json'));
+  assert.equal(workerUsage('local-worker', now), null);
+  fs.unlinkSync(path.join(dir, 'local-worker.json'));
+  fs.rmdirSync(dir);
+  fs.symlinkSync(top, dir);
+  fs.writeFileSync(path.join(top, 'local-worker.json'), JSON.stringify({ version: 1, days: [] }));
+  assert.equal(workerUsage('local-worker', now), null);
+});
+
+
+test('the public usage CLI reads only the declared custom worker snapshot', () => {
+  const { top } = spot();
+  const home = path.join(top, 'home');
+  const dir = path.join(home, 'usage');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(home, 'workers.json'), JSON.stringify({ workers: [
+    { name: 'local-worker', command: process.execPath, run: { builder: ['{task}'], reviewer: ['{task}'] } },
+    { name: 'claude', agent: 'claude-code', command: process.execPath }
+  ] }));
+  const snap = { version: 1, incomplete: true, days: [{ day: lastDays(1)[0], model: 'local', project: 'notes', input: 3, cached: 4, output: 5 }] };
+  for (const name of ['local-worker', 'not-listed', 'claude']) fs.writeFileSync(path.join(dir, name + '.json'), JSON.stringify(snap));
+  const cli = new URL('../src/cli.mjs', import.meta.url);
+  const call = (...args) => spawnSync(process.execPath, [fileURLToPath(cli), 'usage', ...args], {
+    cwd: top, env: { ...process.env, HOME: top, USERPROFILE: top, CLAUDE_CONFIG_DIR: path.join(top, 'no-records'), OPENFACTORY_HOME: home }, encoding: 'utf8'
+  });
+  const r = call('--json');
+  assert.equal(r.status, 0, r.stderr);
+  const accounts = JSON.parse(r.stdout).accounts;
+  assert.deepEqual(accounts.map((a) => a.name), ['local-worker']);
+  assert.equal(accounts[0].days[0].tokens, 12);
+  assert.equal(accounts[0].incomplete, true);
+  fs.unlinkSync(path.join(dir, 'local-worker.json'));
+  assert.deepEqual(JSON.parse(call('--json').stdout).accounts, [{ name: 'local-worker', days: [] }]);
 });

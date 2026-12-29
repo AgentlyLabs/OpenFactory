@@ -164,3 +164,15 @@ test('openfactory usage prints the same page, and --json keeps the fields it had
   assert.match(run('--days', '9').stderr, /7 or 30/);
   assert.match(run('--all').stderr, /only --json and --days/);
 });
+
+
+test('the Usage page identifies worker-provided counts and missing measurements', () => {
+  const a = { name: 'local-worker', agent: null, state: 'unknown', limits: [], used: {
+    source: 'worker', incomplete: true, days: [day(span[59], 120, 400, 'local-model', 'translation')]
+  } };
+  const out = text({ accounts: [a] });
+  assert.match(out, /local-model/);
+  assert.match(out, /translation/);
+  assert.match(out, /counts they supplied in a local file/);
+  assert.match(out, /did not report token counts/);
+});

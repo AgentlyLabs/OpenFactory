@@ -91,6 +91,29 @@ To add others, make `~/.openfactory/workers.json`:
 - **You sign in with each tool yourself.** The list refuses keys it recognises, and `run` never reads or keeps a sign-in.
 - **You or your lead choose who goes on.** `run` doesn't move to another account by itself. Check what your plans allow before you use several.
 
+### Token counts from your own worker
+
+A worker defined with a `command` and no built-in agent may supply its own counts. Write a JSON snapshot to
+`~/.openfactory/usage/<worker-name>.json` (or under `OPENFACTORY_HOME`):
+
+```json
+{
+  "version": 1,
+  "incomplete": false,
+  "days": [
+    { "day": "2026-12-26", "model": "local-model", "project": "notes", "input": 100, "cached": 400, "output": 20 }
+  ]
+}
+```
+
+One row per local calendar day, model and project. Input excludes cached input; output is what the model wrote.
+Use nonnegative whole token counts up to 10,000,000,000 per field, and short, non-sensitive model and project labels. Only report what the
+provider measured; set `incomplete` if some requests did not report counts. Replace the file atomically with
+the full snapshot rather than appending rows. Older dates are ignored; impossible or future dates are invalid.
+Keep at most 60 days, 10,000 rows and 1 MiB. OpenFactory reads only
+the named worker's regular file (not a symbolic or hard link); it does not run a hook program, read a transcript, send counts elsewhere or
+turn tokens into money. A missing or invalid file supplies no counts. Built-in account meters are unchanged.
+
 ## Before you use it
 
 - **Only in a project you trust.** The agent runs the project's checks, which is its code, and Claude Code also runs the hooks in its settings.

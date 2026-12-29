@@ -140,6 +140,8 @@ function covers(accounts, width) {
     'New is what was sent for the first time and what the model wrote. From the cache is what it read once more: a long chat reads all of it again with every answer.',
     'Claude Code: counted from the records it keeps on this computer. Work on another computer or on the web is not in them, and neither are records you deleted.',
     'Codex: what it says itself for the whole account.',
+    ...(accounts.some((a) => a.used?.source === 'worker') ? ['Custom workers: counts they supplied in a local file.'] : []),
+    ...(accounts.some((a) => a.used?.source === 'worker' && a.used?.incomplete) ? ['Some custom worker requests did not report token counts.'] : []),
     ...(quiet.length ? [`${quiet.join(', ')}: no tokens by day, because ${quiet.length === 1 ? 'it does not' : 'they do not'} say so.`] : []),
     'Limits: what each agent says of its plan, asked every five minutes while this screen is open.',
     'All of it stays on this computer. Nothing is sent, and tokens are not turned into money, because a plan is not billed by them.'].flatMap((l) => whole(l, w).map((t, i) => (i ? `  ${dim(t)}` : dim(t)))) });

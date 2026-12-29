@@ -165,6 +165,50 @@ export function countedBefore(name) {
   return null;
 }
 
+// A custom worker may publish a small, complete snapshot of its own counts in OpenFactory's home.
+// The file is data, never a command or a path supplied by a project. Read only regular files.
+const WORKER_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
+const SNAPSHOT = 1 << 20;
+const label = (v) => typeof v === 'string' && v.length <= 100 && /^[A-Za-z0-9][A-Za-z0-9 ._:/+@-]*$/.test(v) && clean(v) === v;
+const tokens = (v) => Number.isSafeInteger(v) && v >= 0 && v <= 1e10;
+export function workerUsage(name, now = Date.now()) {
+  if (!WORKER_NAME.test(name)) return null;
+  const dir = path.join(home(), 'usage');
+  const file = path.join(dir, name + '.json');
+  let fd;
+  try {
+    if (!fs.lstatSync(dir).isDirectory()) return null;
+    const st = fs.lstatSync(file);
+    if (!st.isFile() || st.nlink !== 1 || st.size > SNAPSHOT) return null;
+    fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));
+    const opened = fs.fstatSync(fd);
+    if (!opened.isFile() || opened.nlink !== 1 || opened.dev !== st.dev || opened.ino !== st.ino || opened.size > SNAPSHOT) return null;
+    const buf = Buffer.alloc(SNAPSHOT + 1);
+    let n = 0;
+    for (let got; n < buf.length && (got = fs.readSync(fd, buf, n, buf.length - n, null)) > 0;) n += got;
+    if (n > SNAPSHOT) return null;
+    const snap = JSON.parse(buf.subarray(0, n).toString('utf8'));
+    if (snap?.version !== 1 || !Array.isArray(snap.days) || snap.days.length > 10000 ||
+        (snap.incomplete !== undefined && typeof snap.incomplete !== 'boolean')) return null;
+    const span = new Set(lastDays(SPAN, now));
+    const today = dayOf(now);
+    const days = empty();
+    const seen = new Set();
+    for (const row of snap.days) {
+      if (!row || typeof row.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.day) ||
+          !label(row.model) || !label(row.project) || ![row.input, row.cached, row.output].every(tokens)) return null;
+      const date = new Date(row.day + 'T12:00:00Z');
+      if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== row.day || row.day > today) return null;
+      const key = JSON.stringify([row.day, row.project, row.model]);
+      if (seen.has(key)) return null;
+      seen.add(key);
+      if (!span.has(row.day)) continue;
+      ((days[row.day] ??= empty())[row.project] ??= empty())[row.model] = [row.input, row.cached, row.output, 0];
+    }
+    return { name, source: 'worker', incomplete: !!snap.incomplete, days: told(days) };
+  } catch { return null; } finally { if (fd !== undefined) fs.closeSync(fd); }
+}
+
 const agentOf = (id) => AGENTS.find((a) => a.id === id);
 /** The counts of every account whose agent keeps them on this computer. */
 export function usage({ now = Date.now(), ms = LONG_MS } = {}) {
@@ -172,6 +216,8 @@ export function usage({ now = Date.now(), ms = LONG_MS } = {}) {
   const had = new Set(); // two workers can share one sign-in, and it is counted once
   return clean(accounts().flatMap((a) => {
     const how = agentOf(a.agent)?.account;
+    // A custom worker has no built-in account reader. An empty result clears a removed snapshot.
+    if (!a.agent) return [workerUsage(a.name, now) ?? { name: a.name, days: [] }];
     if (!how?.counts) return [];
     const at = path.resolve(a.env[how.home] ?? process.env[how.home] ?? path.join(os.homedir(), how.usual), how.counts);
     if (!fs.existsSync(at) || had.has(fs.realpathSync.native(at))) return [];
