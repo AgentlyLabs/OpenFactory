@@ -1,4 +1,5 @@
 // An account gets another name on the screen. What it is stays the same: its sign-in, its chats and what projects call it.
+import './tmp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accounts, callIt, newAccount, readyName } from '../src/accounts.mjs';
