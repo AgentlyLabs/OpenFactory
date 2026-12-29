@@ -53,6 +53,32 @@ The agent that did the newest step goes on in its own session, in the same folde
 - **Nothing reaches an agent while it works.** Wait until it ended, or stop it.
 - It works with Claude Code and Codex, started the way we start them. A worker with its own `run` line keeps no session we know of.
 
+## Keep agents running
+
+```bash
+openfactory start builder --count 2 --with claude
+openfactory agents
+```
+
+`start` starts agents for a role of the project's factory, and they go on when the terminal closes. They are called `builder-1`, `builder-2` and so on.
+
+| Command | What it does |
+|---|---|
+| `agents` | Every agent in every project: how it is, since when, and its last line. `--json` for a program |
+| `look <name>` | What it says, until it ends or you press Ctrl-C. The agent goes on |
+| `stop <name>` | Asks it to end, and ends it with what it started after three seconds. A role or `all` works too, in every project |
+| `restart <name>` | The same agent in the same folder, with a new memory |
+
+- **It ends when it finds no more work.** Claude Code and Codex start here without a terminal to talk in: they get their role's page, work, and end.
+  Nobody can say something to one in between, and nothing starts it again but you.
+- **"Quiet" means it wrote nothing for a while,** 5 minutes unless you chose otherwise in the settings. A worker that only speaks at its end looks quiet too.
+- **"Lost" means nobody could write down how it ended,** like when the computer restarted. `restart` brings it back.
+- Each agent has a worktree and a branch of its own, made from the last commit, so the factory has to be committed. It can't push, [as with `run`](#before-you-use-it).
+- `minutes` in your list of workers doesn't count here. An agent runs, and uses your plan, until it ends or you stop it.
+- What it started and cut loose from itself is not found when you stop it.
+- Everything about an agent is in `~/.openfactory/agents/<name>/`, and nothing cleans up for you. A name is not given twice.
+- On Windows `start` refuses. A server that ends all your programs when you sign out ends these too: on Linux with systemd, `loginctl enable-linger` prevents that.
+
 ## Choose an AI for each role
 
 On the screen, on the Setup page of a factory, open a role and choose. From then on it is suggested when you give work, and `run` uses it for the steps of

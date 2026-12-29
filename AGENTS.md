@@ -32,7 +32,7 @@ Short, plain words, for someone who has never set up an agent. Say what is wrong
 line with four stations, in dark and light.
 
 ## Security
-A person runs this because of a link, so what needs protecting is their project and their trust. The audit only reads, and only `src/base.mjs` makes files in a project, never over one that is there. An agent starts only when the person picks it at the terminal or uses `run`, never by a word in the project. The rest starts no
+A person runs this because of a link, so what needs protecting is their project and their trust. The audit only reads, and only `src/base.mjs` makes files in a project, never over one that is there. An agent starts only when the person picks it at the terminal or uses `run`, `start` or `restart`, never by a word in the project. The rest starts no
 program but `git` (with the project's own git programs switched off), reads nothing outside the folder, makes no
 network calls and has no dependencies. It hides the keys it recognises from all output. Not a concern: a wrong verdict caused by a
 project that wants to fool its own audit.
