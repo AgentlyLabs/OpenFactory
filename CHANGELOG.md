@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.24.0
+
+- **No project keeps the audit busy for long.** A CI line with `docker run` many times over, scripts that call each other or thousands of empty lines could keep it going without end. They are read in well under a second now, and whatever else a project holds, the audit stops after a minute, says so and has changed nothing.
+- **You can add another account again.** `n` on the page of your accounts showed an error instead of the form. By @jiatastic.
+- **An account you signed in to shows as ready at once.** A late answer from before the sign-in could put "not signed in" back for up to five minutes.
+- **A handover says how the last answer ended.** The next agent hears whether you stopped it, and which error it reported. Antigravity CLI shows "You stopped it" when you did. By @jiatastic.
+- **Counts from your own worker, as an experiment.** A worker that is no built-in agent can write down its tokens by day, and they show under Usage. [The file it writes](docs/run.md#token-counts-from-your-own-worker-experimental) may still change. By @alauppe.
+
 ## 1.23.0
 
 - **Fewer false alarms about commands.** The audit no longer calls `bun run tsc` or `pnpm changeset` a missing script: a package can bring a program with another name than its own. After `pnpm`, `yarn` and `bun`, only a word that is always meant as a script is still missed, like `lint` or anything with a `:`. The check of the instructions can go from ✗ to pass. By @juno-kyojin.
