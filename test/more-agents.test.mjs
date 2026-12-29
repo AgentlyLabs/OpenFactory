@@ -71,14 +71,14 @@ test('the programs are asked and answer in their own way', { skip: process.platf
   const bin = path.join(top, 'bin'); fs.mkdirSync(bin);
   const old = process.env.PATH; process.env.PATH = `${bin}${path.delimiter}${old}`;
   const make = (name, js) => fs.writeFileSync(path.join(bin, name), `#!${process.execPath}\nconst fs=require('fs');const a=process.argv.slice(2);const say=(o)=>console.log(JSON.stringify(o));${js}`, { mode: 0o755 });
-  const grok = (methods) => make('grok', `if(a[0]==='agent'){require('readline').createInterface({input:process.stdin}).on('line',(l)=>{const m=JSON.parse(l);say({id:m.id,result:m.method==='initialize'?{authMethods:${JSON.stringify(methods)}}:m.method==='_x.ai/billing'?{config:{creditUsagePercent:10}}:{}})})}
+  const grok = (id) => make('grok', `if(a[0]==='agent'){require('readline').createInterface({input:process.stdin}).on('line',(l)=>{const m=JSON.parse(l);say({id:m.id,result:m.method==='initialize'?{authMethods:[{id:'${id}'}]}:m.method==='_x.ai/billing'?{config:{creditUsagePercent:10}}:{}})})}
     else{const f=a[a.indexOf('--prompt-file')+1];say({type:'text',data:fs.readFileSync(f,'utf8')});say({type:'end',stopReason:'end_turn',sessionId:a[a.indexOf(a.includes('--resume')?'--resume':'--session-id')+1]})}`);
   const row = (agent, command) => ({ name: agent, agent, title: agent, command, env: {}, limits: [] });
   try {
-    grok([{ id: 'cached_token' }]);
+    grok('cached_token');
     const g = await askAccount(row('grok-build', 'grok'));
     assert.deepEqual([g.state, g.limits.map((l) => l.used)], ['in', [10]]);
-    grok([{ id: 'grok.com' }]);
+    grok('grok.com');
     assert.equal((await askAccount(row('grok-build', 'grok'))).state, 'out');
     make('agy', `if(a[0]==='login')process.exit(0);if(a[0]==='usage')say({command:{data:{groups:[{buckets:[{window:'5h',remaining_fraction:0.4}]}]}}});
       else{const m=JSON.parse(fs.readFileSync(0,'utf8'));say({event:'step_update',step_update:{conversation_id:'c9',step_index:1,step_type:'agent_response',state:'DONE',text_delta:m.message.content+' '+a.includes('--conversation')}});say({event:'result',result:{status:'SUCCESS'}})}`);
