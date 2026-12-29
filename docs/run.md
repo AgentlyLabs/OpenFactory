@@ -91,7 +91,9 @@ To add others, make `~/.openfactory/workers.json`:
 - **You sign in with each tool yourself.** The list refuses keys it recognises, and `run` never reads or keeps a sign-in.
 - **You or your lead choose who goes on.** `run` doesn't move to another account by itself. Check what your plans allow before you use several.
 
-### Token counts from your own worker
+### Token counts from your own worker (experimental)
+
+This format may still change in a later version; the changelog will say so.
 
 A worker defined with a `command` and no built-in agent may supply its own counts. Write a JSON snapshot to
 `~/.openfactory/usage/<worker-name>.json` (or under `OPENFACTORY_HOME`):
@@ -107,7 +109,9 @@ A worker defined with a `command` and no built-in agent may supply its own count
 ```
 
 One row per local calendar day, model and project. Input excludes cached input; output is what the model wrote.
-Use nonnegative whole token counts up to 10,000,000,000 per field, and short, non-sensitive model and project labels. Only report what the
+Use nonnegative whole token counts up to 10,000,000,000 per field, and short, non-sensitive model and project labels: at most 100 plain
+letters, digits, spaces and `. _ : / + @ -`, starting with a letter or digit. One row that breaks a rule makes the whole file invalid.
+If your worker starts Claude Code or Codex, leave out what they count themselves, or it is counted twice. Only report what the
 provider measured; set `incomplete` if some requests did not report counts. Replace the file atomically with
 the full snapshot rather than appending rows. Older dates are ignored; impossible or future dates are invalid.
 Keep at most 60 days, 10,000 rows and 1 MiB. OpenFactory reads only
