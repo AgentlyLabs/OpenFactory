@@ -295,12 +295,12 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       if (was && !state.chats.find((c) => c.id === state.chat)?.running) { asking = false; readAccounts(); } // what it used shows at once
     };
     // Terminals differ in what they show, but each has a bell. Of several screens one calls, once for each thing.
-    const kinds = new Map();
+    const stood = new Map(); // how each one stood when it was last looked at
     const tell = () => {
       const how = chosenOf(state.set, 'nudge');
       for (const e of doing({ ...state, now: Date.now() })) {
-        const before = kinds.get(e.id);
-        kinds.set(e.id, e.kind);
+        const before = stood.get(e.id);
+        stood.set(e.id, e.kind);
         if (!['work', 'quiet'].includes(before) || before === e.kind || e.kind === 'work' || e.stopped || how === 'off' || (e.kind === 'done' && how !== 'all')) continue;
         if (!state.form && !state.find && !state.help && (e.chat ? state.view === 'chat' && state.chat === e.chat : state.open?.id === e.id)) continue;
         const name = `${e.n}.told-${e.kind}${e.kind === 'quiet' ? `-${e.at}` : ''}`;
