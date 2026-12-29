@@ -179,6 +179,14 @@ test('every test file keeps its folders in one that goes with it', () => {
   assert.match(path.basename(os.tmpdir()), /^of-tests-/);
 });
 
+// A busy computer takes many times as long. So what will come is waited for in one way, which looks until it is there and gives up late.
+test('no test counts its own looks at what will come, or gives it a time of its own', () => {
+  const dir = path.dirname(fileURLToPath(import.meta.url));
+  const short = [/\bfor \(let (\w+) = 0; \1 < \d+\b.*\bsetTimeout\(/, /\bPromise\.race\(.*\bsetTimeout\(/, /\bsetTimeout\(endAll,/];
+  const found = fs.readdirSync(dir).filter((f) => f.endsWith('.mjs')).flatMap((f) => read(dir, f).split('\n').flatMap((l, i) => (!l.includes('const short = [') && short.some((r) => r.test(l)) ? [`${f}:${i + 1}`] : [])));
+  assert.deepEqual(found, []);
+});
+
 test('a stopped test file leaves no folder behind', { skip: process.platform === 'win32' }, async () => {
   const code = `import ${JSON.stringify(new URL('./tmp.mjs', import.meta.url).href)}; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; fs.mkdtempSync(path.join(os.tmpdir(), 'x-')); console.log(os.tmpdir()); setInterval(() => {}, 1000);`;
   const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });

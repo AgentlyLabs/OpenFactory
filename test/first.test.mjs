@@ -446,6 +446,18 @@ test('whether to leave without unsent words is asked where it is always in sight
   assert.doesNotMatch(s.text(), /not sent yet/);
 }));
 
+test('what comes late on a busy computer is still seen', posix, () => open({ claude: 'in' }, { fresh: false }, async (s) => {
+  await s.until(/✻ Claude/);
+  const { now } = Date; const since = performance.now;
+  const seen = s.until(/❯ it came/).then(() => '', (e) => e.message.split('\n')[0]);
+  try {
+    // Half a minute goes by between two looks, and only then it comes.
+    Date.now = () => now() + 30_000; performance.now = () => since.call(performance) + 30_000;
+    await s.type('it came');
+    assert.equal(await seen, '');
+  } finally { Date.now = now; performance.now = since; }
+}));
+
 test('x takes a chat away from the first page too', posix, () => open({ claude: 'in' }, { fresh: false }, async (s) => {
   await s.until(/✻ Claude/);
   await s.type('hello'); await s.key(ENTER); await s.until(/Done\./);
