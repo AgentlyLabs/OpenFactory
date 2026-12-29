@@ -21,8 +21,8 @@ const PAGE = '---\nname: Page\ndoes: a\nstarts: b\ndone: c\n---\n## 1. Write\n- 
 const WRITE = "fs.appendFileSync('page.txt','x');console.log('Wrote it\\nNext: read')";
 const FINE = "console.log('Fine\\nNext: publish')";
 
-// In the process of a place a minute is a second, and the load of the computer is what the test says: tests run on busy computers too.
-const CALM = "import fs from 'node:fs';import os from 'node:os';import path from 'node:path';if(process.argv.includes('--stay')){const s=globalThis.setTimeout;globalThis.setTimeout=(f,ms,...a)=>s(f,ms>=60000&&ms<=1800000?ms/60:ms,...a);os.loadavg=()=>{try{return [Number(fs.readFileSync(path.join(process.env.OPENFACTORY_HOME,'load'),'utf8')),0,0]}catch{return [0,0,0]}}}";
+// In the process of a place a minute is a second, and how busy the computer is, the test says: tests run on busy computers too.
+const CALM = "import fs from 'node:fs';import os from 'node:os';import path from 'node:path';if(process.argv.includes('--stay')){const s=globalThis.setTimeout;globalThis.setTimeout=(f,ms,...a)=>s(f,ms===3000?20:ms>=60000&&ms<=1800000?ms/60:ms,...a);const n={user:0,idle:0};os.cpus=()=>{n[fs.existsSync(path.join(process.env.OPENFACTORY_HOME,'load'))?'user':'idle']+=100;return [{times:{...n}}]}}";
 function rig(t, { writer = WRITE, editor = FINE, limit, files = {} } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'of-home-'));
   const as = (js) => ['-e', `const fs=require('fs');const told=process.argv[1];const mark=(f)=>fs.appendFileSync(${JSON.stringify(home)}+'/'+f,process.pid+'\\n');${js}`, '{task}'];
@@ -318,7 +318,7 @@ test('what is wrong with one task is said at that task, and the others go on', u
 test('a fault of the project or of the list of workers makes a place wait and say so, until it is right again', unix, async (t) => {
   const r = rig(t);
   const git = (...a) => spawnSync('git', ['-C', r.dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a]);
-  fs.writeFileSync(path.join(r.home, 'load'), '100000');
+  fs.writeFileSync(path.join(r.home, 'load'), '');
   r.good('start', 'writer');
   const id = r.add('a page');
   git('rm', '-rq', '--cached', 'factory'); git('commit', '-qm', 'without');
@@ -421,7 +421,7 @@ test('no new step starts while the computer is overloaded, and one that runs goe
   const [one, two] = [r.add('one'), r.add('two')];
   r.good('start', 'writer');
   await until(() => r.marks('wrote').length === 1);
-  fs.writeFileSync(path.join(r.home, 'load'), '100000');
+  fs.writeFileSync(path.join(r.home, 'load'), '');
   await until(() => /overloaded/.test(r.places()[0].why));
   assert.deepEqual([r.steps(one).at(-1)[1], r.task(two).state], ['read', 'waiting']);
   fs.rmSync(path.join(r.home, 'load'));

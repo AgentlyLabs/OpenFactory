@@ -85,7 +85,7 @@ just as [`run`](#follow-a-whole-workflow) does, and takes the next. With nothing
   list and the place waits 1, 5, 15 and then 30 minutes. A task waits for you when that happened three times while another went well with the same worker, and in any case after five times in a row.
 - **At most 3 tasks of a project are in work at once.** `openfactory tasks --at-once 5` changes that, for you and every project on this computer. A task that waits for
   you doesn't count, and asks for room again after your answer or `--say`. Work that is begun goes before new work.
-- **An overloaded computer gets no new step.** That is when its load of the last minute is above twice its number of cores. Steps that run go on. Windows has no such number.
+- **An overloaded computer gets no new step.** That is when its processors are more than 95% busy. A place looks before each step. Steps that run go on.
 - **A place works with one account and never changes to another.** When that isn't signed in or its plan is nearly used up, it waits, says so in `agents`,
   and asks again every five minutes.
 - The way of a task is the one its page had when you put it on the list. Its folder and branch are made from the last commit when it is begun.

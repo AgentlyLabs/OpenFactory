@@ -51,8 +51,14 @@ export function roleOf(dir, id) {
   return { id, reads: !role.edits };
 }
 
-/** Whether this computer has more to do than it can. Windows doesn't say. */
-const overloaded = () => os.loadavg()[0] > 2 * os.cpus().length;
+/** Whether this computer has more to do than it can: its processors had next to no pause for 3 seconds. The load a system names also counts what only waits. */
+async function overloaded() {
+  const sum = () => os.cpus().reduce((n, { times }) => [n[0] + times.idle, n[1] + Object.values(times).reduce((a, b) => a + b, 0)], [0, 0]);
+  const [idle, all] = sum();
+  await wait(3000);
+  const now = sum();
+  return now[1] > all && (now[0] - idle) / (now[1] - all) < 0.05;
+}
 
 /** The process of a place. `openfactory start` starts it, and nobody else calls it. It ends only when it is told to, or when its own folder is gone:
  *  whatever else goes wrong is said, and tried again. */
@@ -82,7 +88,7 @@ export async function stay(name, workers) {
     if (clock() - limitAt > 5000) [limit, limitAt] = [atOnce(), clock()];
     const next = work.next(limit);
     if (!next) { tell(''); return 1500; }
-    if (overloaded()) { tell(`this computer is overloaded, so no new step starts. Its load is above ${2 * os.cpus().length}`); return 5000; }
+    if (await overloaded()) { tell('this computer is overloaded, so no new step starts. Its processors have no pause'); return 5000; }
     const worker = workers(p.project).find((w) => w.name === p.worker);
     if (!worker) throw new Error(`The worker ${p.worker} is not here any more`);
     if (clock() - askedAt > ASK) {
