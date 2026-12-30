@@ -410,7 +410,7 @@ test('one handover goes on at a time, from the list and from a chat', posix, () 
   const its = path.join(process.env.OPENFACTORY_HOME, 'chats', chats().find((c) => c.title === 'hang helper').id, '1.pid'); write(`${its}.new`, String(left.pid)); fs.renameSync(`${its}.new`, its);
   // What is left holds the handover back for 15 seconds from the stop. That time never runs out here, so only its end lets the other one go on.
   const fresh = setInterval(() => { try { fs.utimesSync(its.replace(/pid$/, 'stop'), new Date(), new Date()); } catch { /* not there yet, or gone with the test */ } }, 500).unref();
-  await s.key('\x14'); await s.until(/Finished lately, 1/); await s.key('\x1b[B'); await s.until(/▸.*first/);
+  await s.key('\x14'); await s.until(/Finished lately, 2/); await s.key('\x1b[B'); await s.until(/▸.*first/);
   await s.key('g');
   assert.match(s.text(), /Every agent, in your chats[^]*wait a hand over is still under way/);
   await s.key(ENTER); await s.until(/❯ first +\n/); await s.key('\x07');

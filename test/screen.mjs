@@ -31,7 +31,7 @@ const told = fs.readFileSync(0, 'utf8').trim(); fs.appendFileSync(path.join(top,
 // What it starts does not listen when it is asked to end, and says that it is still there.
 if (me === 'claude' && /helper/.test(told)) fs.appendFileSync(path.join(top, 'helpers'), spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); setInterval(() => require('fs').writeFileSync(process.argv[1], String(Date.now())), 40)", path.join(top, 'beat')], { stdio: 'ignore' }).pid + ' ');
 // Asked to end, this one comes to a good end.
-if (/polite/.test(told)) await new Promise((r) => { const t = setInterval(() => {}, 1000); process.on('SIGTERM', () => { clearInterval(t); r(); }); });
+if (/polite/.test(told)) await new Promise((r) => { const t = setInterval(() => { if (!fs.existsSync(path.join(top, 'how.json'))) process.exit(1); }, 1000); process.on('SIGTERM', () => { clearInterval(t); r(); }); });
 // A slow one answers when the test says so with over(), never by the clock: a busy computer types slowly. It goes when the test is gone.
 const last = told.split('\\n').at(-1); const said = path.join(top, 'over');
 if (/slow/.test(last)) for (const from = Date.now(); !(fs.existsSync(said) && fs.readFileSync(said, 'utf8').split('\\n').includes(last)); await wait(20)) if (!fs.existsSync(path.join(top, 'how.json')) || Date.now() - from > 120000) process.exit(1);

@@ -135,7 +135,7 @@ waits for your answer, and it stops before the merge: that is for you or your le
 **Or hand it a list, and leave:**
 
 ```bash
-openfactory task "Refuse an empty note" --workflow fix
+openfactory task "Refuse an empty note" --workflow bug
 openfactory start builder --with claude
 openfactory start reviewer --with codex
 ```

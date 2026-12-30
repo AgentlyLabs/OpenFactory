@@ -59,7 +59,7 @@ The agent that did the newest step goes on in its own session, in the same folde
 ## A list of tasks, and places that work on it
 
 ```bash
-openfactory task "Refuse an empty note" --workflow fix
+openfactory task "Refuse an empty note" --workflow bug
 openfactory start builder --count 2 --with claude
 openfactory start reviewer --with codex
 openfactory tasks

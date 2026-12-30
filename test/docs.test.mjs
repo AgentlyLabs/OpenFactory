@@ -167,6 +167,15 @@ test('the promises in docs/how-it-works.md name tests that exist', () => {
   assert.ok(lines < 8400, `src/ has ${lines} lines, and the page says under 8,400`);
 });
 
+test('a command a reader copies names a workflow and a role the software factory has', () => {
+  for (const page of ['README.md', 'docs/run.md']) {
+    const text = fs.readFileSync(path.join(ROOT, page), 'utf8');
+    const of = (kind, re) => { const names = [...text.matchAll(re)].map((m) => m[1]); assert.ok(names.length, `${page} shows no ${kind}`); for (const n of names) assert.ok(fs.existsSync(path.join(ROOT, 'factories/software', kind, `${n}.md`)), `${page}: ${n} is not in ${kind}`); };
+    of('workflows', /^(?:openfactory|npx \S+) .*--workflow ([a-z-]+)/gm);
+    of('roles', /^openfactory start ([a-z-]+)/gm);
+  }
+});
+
 test('every picture is there, and links to a heading lead to one', () => {
   const pages = ['README.md', 'SPEC.md', 'STANDARD.md', 'CONTRIBUTING.md', ...fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
   const anchors = (f) => [...read(f).replace(/^```[\s\S]*?^```/gm, '').matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\w\- ]/g, '').trim().replace(/ /g, '-'));
