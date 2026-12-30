@@ -1,6 +1,7 @@
 // The screens of `openfactory open`: the opening, every factory at once, and the pages of one. Each is a plain function of the
 // state, so a test reads the same screen a person does.
 import { curve, FLOW, rest, run, short, bars, belt, beside, blocks, bold, card, chart, column, cut, dim, ends, ground, HERE, ink, large, left, meter, middle, mix, name, on, pad, pick, pill, ruler, size, spinner, whole, wrap } from './draw.mjs';
+import { accountCards, CARDS } from './account-cards.mjs';
 import { FULL, worst, toldBy } from './accounts.mjs';
 import { canAllow, canChat, holds, stays } from './chats.mjs';
 import { suggest } from './commands.mjs';
@@ -200,7 +201,9 @@ const accountsPage = ({ accounts = [], missing = [], held = [], work = {}, now, 
   const rows = (r) => { const who = r - 2 >= 74; const long = Math.max(5, Math.min(14, Math.floor((r - 2 - (who ? 60 : 34)) / 3))); return [`  ${pad('', 14)}${who ? ' '.repeat(32) : ''}${pad(dim('5 hours'), long + 7)}${dim('week')}`, ...all.flatMap((a, i) => [...(i && all[i - 1].agent === a.agent ? [] : [...(i ? [''] : []), ends(named({ agent: a.agent, name: a.agent }, true), '', r)]), pick(i === line, `  ${accountRow(a, r - 2, { on: i === line, busy: work[a.name]?.busy, now, tick, grow, may: may.includes(a.name) })}`)])]; };
   const past = x?.past ?? [];
   const facts = !x ? [] : [['Signed in', x.state === 'in' ? (x.until ? `until about ${day(x.until)}. Claude ends it then, not OpenFactory`.replace('Claude', called(x)[0]) : 'yes') : x.state === 'out' ? 'no. Enter signs it in' : ''], ['Limits', x.limits.map((l) => `${ofWhat(l.title).replace(/^of /, '')} ${Math.round(l.used)}%${l.resets ? `, resets ${soonest(l.resets, now)}` : ''}`).join(' · ')], ['Last 7 days', ((s) => (!s ? '' : s.split ? `${many(s.fresh)} new tokens, ${many(s.today)} today` : `${many(s.tokens)} tokens, ${many(s.today)} today`))(sumOf(x.used, 7, now))], ['Folder', x.held ? 'its own, where it was before' : '']].filter(([, t]) => t);
-  return [...(all.length ? beside(w, { title: '', tone: x ? 'pink' : 'dim', lines: rows }) : [dim('  No account yet.'), '']),
+  const cards = w >= CARDS && all.length > 0;
+  const factsOf = (a) => ({ on: a === x, busy: work[a.name]?.busy, state: a.counting && a.limits.length ? '' : stateOf(a, tick, now), plan: a.plan, soon: (l) => soonest(l.resets, now), now, grow, may: may.includes(a.name) });
+  return [...(cards ? accountCards(all, w, factsOf) : all.length ? beside(w, { title: '', tone: x ? 'pink' : 'dim', lines: rows }) : [dim('  No account yet.'), '']),
     ...heldRows(more, (l) => more[line - all.length] === l, w),
     ...beside(w, { title: '', tone: line === at ? 'pink' : 'dim', lines: (r) => [pick(line === at, ends(`${ink('+', 'pink')} ${line === at ? bold('Add an account') : 'Add an account'}`, dim(r < 60 ? '' : 'one sign-in, then it stays'), r))] }),
     ...missingRows(missing, line, at + 1, w),
