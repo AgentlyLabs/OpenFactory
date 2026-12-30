@@ -23,13 +23,13 @@ else {
   const draw = (f) => { pre.innerHTML = d.frames[f].map((i) => d.lines[i]).join('\n'); };
   const light = (k) => { for (const s of spots) s.setAttribute('aria-pressed', s.dataset.spot === k); };
   const rest = () => { draw(d.states[state].f); light(Object.keys(d.spots).find((k) => d.spots[k] === state)); };
-  const size = () => { d = small.matches ? all.small : all.big; state = d.spots.connect; at = 0; draw(d.states[state].f); fit(); if (!playing) rest(); };
+  const size = () => { d = small.matches ? all.small : all.big; state = d.spots.accounts; at = 0; draw(d.states[state].f); fit(); if (!playing) rest(); };
   const play = () => { clearTimeout(timer); if (!playing || !seen) return; const [f, ms, k] = d.demo[at]; draw(f); light(k); at = (at + 1) % d.demo.length; timer = setTimeout(play, ms); };
   const take = () => { if (playing) { playing = false; clearTimeout(timer); } who.textContent = 'You have the keys'; box.classList.add('yours'); };
   const key = (k) => { take(); const to = d.states[state].k[k]; if (to !== undefined) state = to; rest(); };
   for (const s of spots) s.onclick = (e) => { take(); state = d.spots[s.dataset.spot]; rest(); if (e.detail) glass.focus({ preventScroll: true }); };
   for (const b of box.querySelectorAll('[data-key]')) b.onclick = () => key(b.dataset.key);
-  glass.onpointerdown = () => { if (playing) { state = d.spots[spots.find((s) => s.getAttribute('aria-pressed') === 'true')?.dataset.spot ?? 'home']; key(''); } };
+  glass.onpointerdown = () => { if (playing) { state = d.spots[spots.find((s) => s.getAttribute('aria-pressed') === 'true')?.dataset.spot ?? 'accounts']; key(''); } };
   glass.onkeydown = (e) => { const k = NAMES[e.key]; if (k && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); key(k); } };
   size(); small.onchange = size; addEventListener('resize', fit); document.fonts?.ready.then(fit);
   if (calm) who.textContent = 'Click it and use your arrow keys';
@@ -40,3 +40,7 @@ fetch('https://api.github.com/repos/AgentlyLabs/OpenFactory').then((r) => (r.ok 
   if (!Number.isFinite(d?.stargazers_count)) return;
   for (const b of document.querySelectorAll('[data-stars]')) { b.textContent = d.stargazers_count.toLocaleString('en'); b.closest('.stars').hidden = false; }
 }).catch(() => {});
+
+// The film opens over the page, and stops when it is closed.
+{ const film = document.querySelector('dialog.film'), open = document.querySelector('[data-film]'), v = film?.querySelector('video');
+  if (film && open) { open.onclick = () => { film.showModal(); v.play().catch(() => {}); }; film.onclick = (e) => { if (e.target === film || e.target.closest('.shut')) film.close(); }; film.onclose = () => v.pause(); } }
