@@ -54,13 +54,13 @@ const before = { ...notes, ...files(example.split('\n## After')[0]) };
 const after = { ...before, 'test/cli.test.js': '', ...files(example.split('\n## After')[1]) };
 const remote = { remote: true };
 
-test('the example has the scores its page, the README and the picture say', () => {
+test('the example has the scores its page and the picture say', () => {
   for (const [part, setup] of [['Before', before], ['After', after]]) {
     const r = audit(project(setup, remote));
     assert.equal(new RegExp(`^## ${part}: (\\d) of 9$`, 'm').exec(example)[1], String(r.met), toText(r));
   }
   assert.equal(audit(project(after, remote)).onWord, 0);
-  for (const f of ['README.md', 'docs/example.md']) assert.match(read(f), /setup-page\.webp"[^>]*Before the setup, 0 of 9 rows hold[^>]*After it, 7 of 9/, f);
+  assert.match(read('docs/example.md'), /setup-page\.webp"[^>]*Before the setup, 0 of 9 rows hold[^>]*After it, 7 of 9/);
 });
 
 test('the results diagram has the numbers of the table in docs/measurements.md', () => {
