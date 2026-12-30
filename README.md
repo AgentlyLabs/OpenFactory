@@ -89,7 +89,7 @@ Set up OpenFactory in this project: https://github.com/AgentlyLabs/openfactory
 2. **Your agent makes them fit.** No questions, no changes to your app's code, nothing committed.
 3. **You say what to build.** Your agent builds it, checks it, has a second agent review it, and merges by itself once both are clean.
 
-No web access for your agent? Say: *Run `npx --yes github:AgentlyLabs/openfactory setup` and follow it to the end.*
+No web access for your agent? Say: *Run `npx --yes --allow-git=root github:AgentlyLabs/openfactory setup` and follow it to the end.*
 
 You decide the risky things: money, access, deleting, production. A project that already has instructions keeps them, and your agent repairs what is wrong.
 
@@ -126,7 +126,7 @@ Work comes in on one side and leaves checked on the other.
 **One command takes a task through it:**
 
 ```bash
-npx github:AgentlyLabs/openfactory run "Let people export their notes" --workflow feature
+npx --allow-git=root github:AgentlyLabs/openfactory run "Let people export their notes" --workflow feature
 ```
 
 A fresh agent does each step. One can build while another reviews, like Claude Code and Codex. A review that finds something sends the work back, a question
@@ -248,7 +248,7 @@ We run our own test setups with Claude Code and Codex. Tried another one? [Tell 
 
 ## Commands
 
-Each one starts with `openfactory` once it is [installed](#one-screen-for-all-of-it), or with `npx github:AgentlyLabs/openfactory`:
+Each one starts with `openfactory` once it is [installed](#one-screen-for-all-of-it), or with `npx --allow-git=root github:AgentlyLabs/openfactory`:
 
 | Add | To |
 |---|---|
@@ -298,7 +298,7 @@ almost four times as long and wasn't right more often. Codex skipped the review.
 **OpenFactory is the open standard for AI factories. Its tool sets up the first one, a software factory, and tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.30.0 setup`. It adds the building blocks that are
+1. **Set it up.** In the project's top folder: `npx --yes --allow-git=root github:AgentlyLabs/openfactory#v1.30.0 setup`. It adds the building blocks that are
    missing, as new files: how agents work here, what they must ask first, a page for each
    workflow, and a CI job that runs the tests. It never changes, replaces or
    deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows
