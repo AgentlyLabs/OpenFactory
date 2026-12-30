@@ -108,7 +108,7 @@ test('a chat in the whole home folder starts only after a second Enter', posix, 
   assert.equal(calls().length, 1);
 }));
 
-test('what is written ahead waits, can be taken back, and is sent once when the answer ended well', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls, start }) => {
+test('what is written ahead waits, can be taken back, and is sent once when the answer ended well', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls, start, over }) => {
   await s.until(/✻ Claude/);
   await s.type('a slow one');
   await s.key(ENTER);
@@ -119,6 +119,7 @@ test('what is written ahead waits, can be taken back, and is sent once when the 
   await s.key(UP);
   await s.until(/─\s+❯ third/);
   await s.key('\x15');
+  over('a slow one');
   await s.until(/❯ second[^]*Done\.[^]*❯ Say something/);
   await new Promise((r) => setTimeout(r, 800));
   assert.deepEqual(calls().map((c) => c.told), ['a slow one', 'second']);
@@ -159,13 +160,14 @@ test('an answer from before the sign-in counts neither during it nor after it', 
   });
 });
 
-test('a message whose screen was closed before the answer came is not sent by the next one, and says why', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls, start }) => {
+test('a message whose screen was closed before the answer came is not sent by the next one, and says why', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls, start, over }) => {
   await s.until(/✻ Claude/);
   await s.type('a slow one'); await s.key(ENTER);
   await s.type('later'); await s.key(ENTER);
+  await s.until(/Waiting, sent when it is done[^]*later/);
   await s.key('\x03');
   await s.done;
-  await new Promise((r) => setTimeout(r, 1600));
+  over('a slow one');
   await waitFor(() => chatOf(chats()[0].id).turns[0].done, 'the end of the slow answer');
   const again = start({ view: 'chats' });
   await again.until(/a slow one/);
@@ -176,12 +178,13 @@ test('a message whose screen was closed before the answer came is not sent by th
   await again.until(/❯ later[^]*Done\./);
 }));
 
-test('nothing that waits is sent after a question, an error or a stop', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls }) => {
+test('nothing that waits is sent after a question, an error or a stop', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls, over }) => {
   await s.until(/✻ Claude/);
   for (const [words, why] of [['ask me slow', /Not sent, because it asked/], ['slow break', /Not sent, because/], ['slow stop', /Not sent, because/]]) {
     await s.type(words); await s.key(ENTER);
     await s.type('next'); await s.key(ENTER);
-    if (words === 'slow stop') await s.key('\x18');
+    await s.until(/Waiting, sent when it is done[^]*next/);
+    if (words === 'slow stop') await s.key('\x18'); else over(words);
     await s.until(why);
     await new Promise((r) => setTimeout(r, 500));
     assert.equal(calls().filter((c) => /next$/.test(c.told)).length, 0, words);
@@ -290,7 +293,7 @@ test('every new page fits its window, with and without colour', () => {
 const modelOf = (c) => (c.args.includes('--model') ? c.args[c.args.indexOf('--model') + 1] : '');
 const alone = (c) => c.args.lastIndexOf('auto') > 0;
 
-const besideIt = (lag) => () => open({ claude: 'in' }, { fresh: false, lag }, async (s, { calls }) => {
+const besideIt = (lag) => () => open({ claude: 'in' }, { fresh: false, lag }, async (s, { calls, over }) => {
   await s.until(/✻ Claude/);
   await s.type('first slow'); await s.key(ENTER);
   await s.until(/It answers/);
@@ -300,16 +303,19 @@ const besideIt = (lag) => () => open({ claude: 'in' }, { fresh: false, lag }, as
   await s.until(/two +✻ Claude · opus · works by itself/);
   await s.type('three'); await s.key(ENTER);
   await s.until(/three +✻ Claude · asks first/);
+  over('first slow');
   await s.until(/❯ three[^]*Done\./);
   assert.deepEqual(calls().map((c) => [c.told, modelOf(c), alone(c)]), [['first slow', '', false], ['two', 'opus', true], ['three', '', false]]);
 });
 test('a waiting message goes with what stood beside it, never with what the one before it had', posix, besideIt(0));
 test('and so it does when each key takes longer, as on a busy computer', posix, besideIt(60));
 
-test('of several held messages Enter sends the first, to the account that was chosen since', posix, () => open({ claude: 'in', codex: 'in' }, { fresh: false }, async (s, { calls }) => {
+test('of several held messages Enter sends the first, to the account that was chosen since', posix, () => open({ claude: 'in', codex: 'in' }, { fresh: false }, async (s, { calls, over }) => {
   await s.until(/⬡ ChatGPT/);
   await s.type('ask me slow'); await s.key(ENTER);
   for (const w of ['one', 'two']) { await s.type(w); await s.key(ENTER); }
+  await s.until(/Waiting, sent when it is done[^]*one[^]*two/);
+  over('ask me slow');
   await s.until(/Not sent, because it asked[^]*one +✻ Claude[^]*two +✻ Claude[^]*enter sends the first +↑ takes back the last/);
   await s.key('\x13');
   await s.until(/one +⬡ ChatGPT[^]*two +✻ Claude/);
@@ -317,7 +323,7 @@ test('of several held messages Enter sends the first, to the account that was ch
   await s.key(ENTER);
   await s.until(/❯ one +\n[^]*Not sent, because it asked[^]*two +✻ Claude[^]*enter sends it/); // it was told the question, and asks it too
   await s.key(ENTER);
-  await s.until(/❯ two +\n/);
+  await s.until(/❯ two +\n[^]*(Done\.|Red or blue\?)/); // answered, so its call is written down
   assert.deepEqual(calls().map((c) => [c.me, c.told.split('\n').at(-1)]), [['claude', 'ask me slow'], ['codex', 'one'], ['claude', 'two']]);
 }));
 
@@ -421,13 +427,15 @@ test('two more accounts at once get two names, and one whose screen ended meanwh
   });
 });
 
-test('after a permission question each message goes with what was stored for it', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls }) => {
+test('after a permission question each message goes with what was stored for it', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls, over }) => {
   await s.until(/✻ Claude/);
   await s.type('/model opus'); await s.key(ENTER);
   await s.type('need slow'); await s.key(ENTER);
   await s.until(/It answers/);
   await s.key('\x1b[Z'); await s.type('/model haiku'); await s.key(ENTER);
   await s.type('next'); await s.key(ENTER);
+  await s.until(/next +✻ Claude · haiku · works by itself/);
+  over('need slow');
   await s.until(/It asks you first[^]*next +✻ Claude · haiku · works by itself[^]*y allow this/);
   await s.key('\x1b[Z');
   await s.until(/next +✻ Claude · haiku · asks first/); // a choice made now is one for that message

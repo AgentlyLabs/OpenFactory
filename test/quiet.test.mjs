@@ -203,8 +203,8 @@ test('Esc hands nothing over, x twice in the list stops, and what was written go
   assert.doesNotMatch(s.text(), /─\s+❯ only the tests/);
 }));
 
-test('the terminal calls for a question on another page, for an end only when that is wanted, and never when it is off', posix, () => open({ claude: 'in' }, { fresh: false }, async (s) => {
-  const go = async (words, rung) => { await s.key('\x14'); await s.until(/Every agent, in your chats/); await s.key('t'); await s.until(/What do you want to do/); await s.type(words); await s.key(ENTER); await s.until(/answers|at work/); await s.key('\x14'); await s.until(/Every agent, in your chats/); await s.until(/nobody at work/); await waitFor(() => bells(s) >= rung, `bell ${rung}`); await new Promise((r) => setTimeout(r, 300)); assert.equal(bells(s), rung); };
+test('the terminal calls for a question on another page, for an end only when that is wanted, and never when it is off', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { over }) => {
+  const go = async (words, rung) => { await s.key('\x14'); await s.until(/Every agent, in your chats/); await s.key('t'); await s.until(/What do you want to do/); await s.type(words); await s.key(ENTER); await s.until(/answers|at work/); await s.key('\x14'); await s.until(/At work, 1/); over(words); await s.until(/nobody at work/); await waitFor(() => bells(s) >= rung, `bell ${rung}`); await new Promise((r) => setTimeout(r, 300)); assert.equal(bells(s), rung); };
   await s.until(/✻ Claude/);
   await go('slow ask me', 1);
   await go('slow one', 1);
@@ -278,10 +278,11 @@ test('while the old answer is stopped nothing is queued, and the next one starts
   assert.match(calls()[2].told, /for later$/);
 }));
 
-test('an answer that ends well by itself is not handed over, and words come back when it is called off', posix, () => open({ claude: 'in', codex: 'in' }, { fresh: false }, async (s, { calls }) => {
+test('an answer that ends well by itself is not handed over, and words come back when it is called off', posix, () => open({ claude: 'in', codex: 'in' }, { fresh: false }, async (s, { calls, over }) => {
   await s.until(/✻ Claude[^]*⬡ ChatGPT/);
   await s.type('slow one'); await s.key(ENTER); await s.until(/at work/);
   await s.type('and this'); await s.key('\x07'); await s.until(/It still runs/);
+  over('slow one');
   const [{ id }] = chats();
   await waitFor(() => !chatOf(id).running, 'the end of the answer');
   await s.key(ENTER);
@@ -505,10 +506,10 @@ test('a question waits until it is answered, and what broke off until it was see
   assert.deepEqual(kinds({ done: false, error: 'No room left', seen: true, sign: now - MIN }), ['done']);
 });
 
-test('an error leaves the count once its chat was on the screen', posix, () => open({ claude: 'in' }, { fresh: false }, async (s) => {
+test('an error leaves the count once its chat was on the screen', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { over }) => {
   await s.until(/✻ Claude/);
   await s.type('slow break'); await s.key(ENTER); await s.until(/at work/);
-  await s.key('\x14'); await s.until(/Needs you, 1[^]*It broke off: It broke/); await s.until(/● 1 for you/);
+  await s.key('\x14'); await s.until(/At work, 1/); over('slow break'); await s.until(/Needs you, 1[^]*It broke off: It broke/); await s.until(/● 1 for you/);
   await s.key(ENTER); await s.until(/! It broke/);
   await s.until(/^(?![^]*for you)/);
 }));

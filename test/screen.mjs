@@ -32,7 +32,9 @@ const told = fs.readFileSync(0, 'utf8').trim(); fs.appendFileSync(path.join(top,
 if (me === 'claude' && /helper/.test(told)) fs.appendFileSync(path.join(top, 'helpers'), spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); setInterval(() => require('fs').writeFileSync(process.argv[1], String(Date.now())), 40)", path.join(top, 'beat')], { stdio: 'ignore' }).pid + ' ');
 // Asked to end, this one comes to a good end.
 if (/polite/.test(told)) await new Promise((r) => { const t = setInterval(() => {}, 1000); process.on('SIGTERM', () => { clearInterval(t); r(); }); });
-if (/slow/.test(told)) await wait(1200);
+// A slow one answers when the test says so with over(), never by the clock: a busy computer types slowly. It goes when the test is gone.
+const last = told.split('\\n').at(-1); const said = path.join(top, 'over');
+if (/slow/.test(last)) for (const from = Date.now(); !(fs.existsSync(said) && fs.readFileSync(said, 'utf8').split('\\n').includes(last)); await wait(20)) if (!fs.existsSync(path.join(top, 'how.json')) || Date.now() - from > 120000) process.exit(1);
 if (me === 'claude' && /hang/.test(told)) { say({ type: 'assistant', message: { content: [{ type: 'text', text: 'Half of it stands.' }, { type: 'tool_use', id: '1', name: 'Bash', input: { command: 'npm test' } }] } }); for (const from = Date.now(); fs.existsSync(top) && Date.now() - from < 600000;) await wait(200); process.exit(1); }
 if (/break/.test(told)) { console.error('It broke'); process.exit(1); }
 const text = /ask me/.test(told) ? 'Red or blue?' : 'Done.';
@@ -40,7 +42,7 @@ if (me === 'codex') { say({ type: 'thread.started', thread_id: 't' }); say({ typ
 else { say({ type: 'system', session_id: args[args.findIndex((a) => ['--session-id', '--resume'].includes(a)) + 1] }); say({ type: 'assistant', message: { content: [{ type: 'text', text }] } }); say({ type: 'result', is_error: false, permission_denials: /need/.test(told) ? [{ tool_name: 'Bash', tool_input: { command: 'npm test' } }] : [] }); }
 `;
 
-/** The real screen in a made-up terminal, with an empty home of its own. `lag` is what a busy computer adds to each key, in ms. */
+/** The real screen in a made-up terminal, with an empty home of its own. A message with "slow" in its last line is answered after `over(<that line>)`. `lag` is what a busy computer adds to each key, in ms. */
 export async function open(agents, { width = 132, height = 38, fresh = true, at, before, lag = 0 } = {}, does) {
   const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'of-first-')));
   for (const d of ['bin', 'user/my-app', 'home']) fs.mkdirSync(path.join(top, d), { recursive: true });
@@ -69,7 +71,7 @@ export async function open(agents, { width = 132, height = 38, fresh = true, at,
   let went = false; let stuck;
   try {
     before?.(folder);
-    await does(start(), { top, folder, install, start, calls: () => (fs.existsSync(path.join(top, 'calls')) ? fs.readFileSync(path.join(top, 'calls'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []) });
+    await does(start(), { top, folder, install, start, over: (words) => fs.appendFileSync(path.join(top, 'over'), `${words}\n`), calls: () => (fs.existsSync(path.join(top, 'calls')) ? fs.readFileSync(path.join(top, 'calls'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []) });
     went = true;
   } finally {
     for (const s of screens) { s.stdin.write('\x03'); await new Promise((r) => setTimeout(r, 50)); s.stdin.write('\x03'); try { await settled(s.done, 'the screen close'); } catch (e) { stuck ??= e; } }
