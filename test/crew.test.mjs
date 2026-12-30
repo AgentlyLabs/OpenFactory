@@ -64,6 +64,15 @@ test('many places that start at once do each step of a task once, back from a re
   assert.equal(r.task(id).state, 'done');
 });
 
+test('a place ends a task that needs no change, and nobody reads an empty one', unix, async (t) => {
+  const r = rig(t, { writer: "console.log('It works already\\nNo change: the page is right as it is')", editor: `mark('read');${FINE}` });
+  const id = r.add('a page that is right');
+  r.good('start', 'editor'); r.good('start', 'writer');
+  await until(() => r.task(id).state === 'done');
+  assert.deepEqual(r.steps(id), [['write', 'end']]);
+  assert.deepEqual(r.marks('read'), []);
+});
+
 test('with a limit of one the second task waits, and work that is begun goes first', unix, async (t) => {
   const r = rig(t, { limit: 1, writer: `mark('on');setTimeout(()=>{mark('off');${WRITE}},700)` });
   const [one, two] = [r.add('one'), r.add('two')];
