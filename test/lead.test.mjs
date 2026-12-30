@@ -50,7 +50,7 @@ test('the chat of whoever leads begins with the whole factory: an empty one, a b
   assert.match(part(busy, 'What ended so far'), new RegExp(`${shortOf(cups)} "a page on cups": done [^]*, on the branch openfactory-${cups}[^]*"a page on salt": done`));
 
   // Opened a week ago: only what ended since then is news. Another project and another role have their own mark.
-  within(r, () => { for (const [role, ago] of [['lead', 7], ['other', 1]]) keep('lead', { project: fs.realpathSync.native(r.dir), role, worker: 'w', at: new Date(Date.now() - ago * DAY).toISOString() }); });
+  within(r, () => { for (const [role, ago] of [['lead', 7], ['other', 1]]) keep('lead', { project: spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: r.dir, encoding: 'utf8' }).stdout.trim(), role, worker: 'w', at: new Date(Date.now() - ago * DAY).toISOString() }); });
   const week = r.good('lead');
   assert.match(part(week, 'What ended since they opened this last, on '), /a page on cups/);
   assert.doesNotMatch(week, /a page on salt/);
