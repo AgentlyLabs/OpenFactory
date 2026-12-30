@@ -1,12 +1,12 @@
 // The light behind the page: it glides from one side to the other as the page scrolls, takes the colour of the part that is on the screen, and leans
 // towards the pointer. On a touch screen it moves only when a new part comes in. With reduced motion it stands still.
 (() => {
-  const PARTS = { hero: ['pink', 0.76, 0.4], screen: ['green', 0.2, 0.5], does: ['amber', 0.82, 0.45], blocks: ['blue', 0.16, 0.5], files: ['green', 0.84, 0.5], rooms: ['violet', 0.2, 0.45], questions: ['pink', 0.8, 0.55],
-    top: ['pink', 0.74, 0.4], 'factory-json': ['violet', 0.2], roles: ['pink', 0.8], workflows: ['blue', 0.2], schedules: ['violet', 0.8], extensions: ['green', 0.2], rules: ['amber', 0.8], board: ['blue', 0.2], limits: ['amber', 0.8], standard: ['green', 0.2], numbers: ['violet', 0.8], departments: ['blue', 0.2], commands: ['green', 0.8], yours: ['pink', 0.5] };
+  const PARTS = { hero: ['pink', 0.76, 0.4], screen: ['rose', 0.2, 0.5], does: ['berry', 0.82, 0.45], blocks: ['plum', 0.16, 0.5], files: ['rose', 0.84, 0.5], rooms: ['violet', 0.2, 0.45], questions: ['pink', 0.8, 0.55],
+    top: ['pink', 0.74, 0.4], 'factory-json': ['violet', 0.2], roles: ['pink', 0.8], workflows: ['plum', 0.2], schedules: ['violet', 0.8], extensions: ['rose', 0.2], rules: ['berry', 0.8], board: ['plum', 0.2], limits: ['berry', 0.8], standard: ['rose', 0.2], numbers: ['violet', 0.8], departments: ['plum', 0.2], commands: ['rose', 0.8], yours: ['pink', 0.5] };
   const parts = [...document.querySelectorAll('main section[id], main > section, footer')].map((el) => ({ el, of: PARTS[el.id || el.classList[0]] ?? ['pink', 0.5, 0.7] }));
   if (!parts.length) return;
   const sky = document.createElement('div'); sky.className = 'sky'; sky.setAttribute('aria-hidden', 'true');
-  const light = (name) => { const el = document.createElement('div'); el.className = name; const by = Object.fromEntries(['pink', 'blue', 'green', 'amber', 'violet'].map((c) => { const i = document.createElement('i'); i.className = c; el.append(i); return [c, i]; })); sky.append(el); return { el, by }; };
+  const light = (name) => { const el = document.createElement('div'); el.className = name; const by = Object.fromEntries(['pink', 'plum', 'rose', 'berry', 'violet'].map((c) => { const i = document.createElement('i'); i.className = c; el.append(i); return [c, i]; })); sky.append(el); return { el, by }; };
   const near = light('near'), far = light('far'); document.body.prepend(sky);
   const paint = (one, mix) => { for (const c in one.by) { const o = mix[c] ?? 0, el = one.by[c].style; el.opacity = o; el.visibility = o > 0.004 ? 'visible' : 'hidden'; } };
   const put = (one, x, y) => { one.el.style.transform = `translate3d(${(x * innerWidth).toFixed(1)}px,${(y * innerHeight).toFixed(1)}px,0)`; };
