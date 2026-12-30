@@ -11,8 +11,9 @@ Agently maintains it. A person decides every merge, release and change to the st
 - `main` is what people run without naming a version. Only an admin moves it, only forward, and only to a commit whose four tests are green. That
   it is one of `development` is on us; a tag on any other commit prepares nothing on npm.
 - A version tag never moves and is never deleted.
-- The jobs can only read, apart from the issue the weekly one opens and the package [a version tag](.github/workflows/release.yml) prepares on
-  npm. No secret is kept on GitHub. Every action is pinned to an exact commit, and
+- The jobs can only read, apart from the issue the weekly one opens, and the package on npm and the release page on GitHub that
+  [a version tag](.github/workflows/release.yml) makes. The job for the page may write to the repo, because GitHub has no smaller permission for
+  it, so it runs none of our code. No secret is kept on GitHub. Every action is pinned to an exact commit, and
   Dependabot proposes newer ones.
 - Before you start the tests of someone new, read the whole change: the tests run what is in it.
 
@@ -42,6 +43,8 @@ shows it, then the fix, then a release.
 2. The audit runs on a dozen real public projects, read only. Every ✗ that is new is checked by hand.
 3. When the steps changed: a whole setup with each agent the README's table marks "Yes", in a new session.
 4. The changelog says what changes for a user. The exact version in the block for agents, the steps and the CI
-   template moves with it.
+   template moves with it. `node scripts/release-notes.mjs` shows the text the release page will get.
 5. A maintainer says yes, then: `main` moves to that commit of `development`, and the tag goes on it. The tag prepares the package on npm,
-   and it is public once a maintainer approves it there. A version with a harmful fault is marked as deprecated with the reason, never removed.
+   and it is public once a maintainer approves it there. The release page on GitHub is public right after the package is prepared, with the
+   version's part of the changelog; without that part nothing is published. A version with a harmful fault is marked as deprecated with the
+   reason, never removed.

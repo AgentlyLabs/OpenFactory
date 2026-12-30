@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.25.0
+
+- **A list of tasks, and places that work on it.** `openfactory task` puts a task on the list, `start builder` starts a place that keeps running and has one step after another done, and `tasks`, `agents`, `look`, `stop` and `restart` show and steer them. A task waits for you where `run` stops too. [How it works](docs/run.md#a-list-of-tasks-and-places-that-work-on-it). Not on Windows yet.
+- **`task`, `tasks`, `start`, `agents`, `look`, `stop` and `restart` are commands now.** `openfactory tasks` used to audit a folder of that name. For a folder called like a command, write `openfactory ./tasks`. The command says so when there is one.
+- **A task can end without a change.** When a bug turns out to be none, whoever builds says so with the reason, and nobody has to review an empty change. It counts only when no file differs.
+- **When a worker breaks off, the list also shows what it said.**
+
 ## 1.24.0
 
 - **No project keeps the audit busy for long.** A CI line with `docker run` many times over, scripts that call each other or thousands of empty lines could keep it going without end. They are read in well under a second now, and whatever else a project holds, the audit stops after a minute, says so and has changed nothing.

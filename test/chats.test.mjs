@@ -14,6 +14,7 @@ import { heldLines } from '../src/connect.mjs';
 import { folded } from '../src/talk.mjs';
 import { choices, frame } from '../src/screen.mjs';
 import { discard } from '../src/run.mjs';
+import { waitFor } from './wait.mjs';
 const posix = { skip: process.platform === 'win32' && 'the stand-in for an agent is a shell program' };
 
 const lines = (...all) => all.map((x) => JSON.stringify(x)).join('\n');
@@ -30,7 +31,7 @@ console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'te
 console.log(JSON.stringify({ type: 'result', is_error: false }));
 `, { mode: 0o755 }); return file; };
 const calls = (top) => fs.readFileSync(path.join(top, 'calls'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-const rest = async (id) => { for (let i = 0; i < 200; i++) { const c = chatOf(id); if (c.turns.at(-1).done || (c.turns.at(-1).error && !c.running)) return c; await new Promise((r) => setTimeout(r, 50)); } throw new Error('It never ended'); };
+const rest = (id) => waitFor(() => { const c = chatOf(id); return (c.turns.at(-1).done || (c.turns.at(-1).error && !c.running)) && c; }, 'the end of the answer');
 const who = (name) => ({ name, agent: 'claude-code', title: 'Claude Code', env: { ANTHROPIC_API_KEY: undefined } });
 
 test('an answer is its steps, changes and words in order, and what is not known is left out', () => {
@@ -77,7 +78,7 @@ test('one message at a time, and an agent that breaks off says why', { skip: pro
   assert.throws(() => send(id, who('a'), 'Again', { file: 'x', env: process.env }), /still answers/);
   await rest(id);
   send(id, who('a'), 'More', { file: agent(top, "console.error('You are signed out'); process.exit(1);"), env: process.env });
-  for (let i = 0; i < 160 && !chatOf(id).turns.at(-1).error; i++) await new Promise((r) => setTimeout(r, 50));
+  await waitFor(() => chatOf(id).turns.at(-1).error, 'why it broke off');
   assert.match(chatOf(id).turns.at(-1).error, /signed out/);
   assert.throws(() => chatOf('../runs'), /Not a chat/);
 });
@@ -169,7 +170,7 @@ test('a chat changes its model at any message, keeps it, and goes back to the ac
   const a = { name: 'claude-code', agent: 'claude-code', title: 'Claude Code', env: {} };
   for (const model of ['opus', undefined, 'haiku', '', undefined]) {
     send(id, a, 'hi', { file, model, env: process.env });
-    for (let i = 0; i < 200 && (!chatOf(id).turns.at(-1).done || chatOf(id).running); i++) await new Promise((r) => setTimeout(r, 20));
+    await waitFor(() => { const c = chatOf(id); return c.turns.at(-1).done && !c.running; }, 'the end of the answer');
   }
   const used = fs.readFileSync(path.join(top, 'args'), 'utf8').trim().split('\n').map((l) => /--model (\S+)/.exec(l)?.[1] ?? null);
   assert.deepEqual(used, ['opus', 'opus', 'haiku', null, null]);
@@ -241,8 +242,7 @@ test('a session is gone on with only when the agent itself began it, and a model
   const who = { name: 'claude', agent: 'claude-code', title: 'Claude Code', env: {} };
   send(id, who, 'hi', { file, env: process.env });
   const dir = path.join(top, 'home', 'chats', id);
-  await new Promise((r) => setTimeout(r, 5200)); // what just began counts as at work for five seconds
-  await rest(id);
+  await rest(id); // what just began counts as at work for five seconds
   assert.equal(chatOf(id).turns[0].session, null);
   assert.throws(() => send(id, who, 'again', { file, env: process.env, model: '--share' }), /not an option/);
   send(id, who, 'again', { file, env: process.env });
@@ -283,7 +283,8 @@ test('an answer that broke off at once says why, later too', { skip: process.pla
   const id = newChatIn(folder, 'hi');
   send(id, who('a'), 'hi', { file, env: process.env });
   chats();
-  await new Promise((r) => setTimeout(r, 5300));
+  await new Promise((r) => setTimeout(r, 5300)); // it says so later too, not only at once
+  await waitFor(() => chats()[0].turns[0].error, 'why it broke off');
   assert.equal(chats()[0].turns[0].error, 'No conversation found');
   const s = { factories: [], at: 0, tab: 0, status: {}, accounts: [], chats: [], note: 'It is not installed', form: newChat({ names: ['a'], chats: { a: { words: true } } }) };
   assert.match(frame(s, { width: 100, height: 30 }).map(plain).join('\n'), /It is not installed/);

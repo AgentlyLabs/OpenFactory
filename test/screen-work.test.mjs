@@ -20,6 +20,12 @@ const did = (n, id, role, worker, more) => ({ n, step: id, role, worker, ok: tru
 const run = (...steps) => ({ id: 't1', task: 'Export notes', project: '/one', base: 'a'.repeat(40), branch: 'openfactory-t1', work: '/runs/t1/work', flow, steps });
 const built = did(1, 'build', 'builder', 'claude', { next: 'review', handover: 'Built it.\nNext: review' });
 
+test('a task at which the worker of a place broke off is not said to need the person', () => {
+  const broke = { ...did(1, 'build', 'builder', 'claude', { ok: false, fault: true, why: 'ended with code 1' }) };
+  assert.equal(taskOf({ ...run({ ...broke, place: 'builder-1' }), at: '/nowhere' }).state, 'paused');
+  assert.equal(taskOf({ ...run(broke), at: '/nowhere' }).state, 'failed');
+});
+
 test('a task says where it stands, every step so far, and what is ahead', () => {
   const back = did(2, 'review', 'reviewer', 'codex', { next: 'build', handover: 'Too slow.\nNext: build' });
   const t = taskOf(run(built, back, did(3, 'build', 'builder', 'claude', { ok: false, running: true, pid: 1 })));

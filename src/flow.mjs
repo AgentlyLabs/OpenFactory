@@ -31,6 +31,9 @@ export function flowsOf(root) {
   return [...all.factory.workTypes].filter(([, w]) => w.steps.some((s) => works({ roles: Object.fromEntries(all.factory.roles) }, s))).map(([id, w]) => ({ id, name: w.name ?? id, does: w.does ?? '', team }));
 }
 
+/** The project's factory as it was last committed, when nothing contradicts itself in it. */
+export function factoryOf(root) { const all = committed(root); sound(all); return all.factory; }
+
 /** The steps and roles as they are now, kept with the task: a worker that changes the pages doesn't change its own way. */
 export function flowOf(root, name) {
   const { home, factory } = committed(root);
@@ -53,7 +56,7 @@ export function whereTo({ flow, steps: all }) {
   if (last?.ask) return { at, stop: `The ${last.role} needs an answer: ${last.ask}` };
   const asks = at.asks.length ? `, and asks ${at.asks.join('; ')}` : '';
   if (!works(flow, at)) return { at, stop: `"${at.title}" is for ${at.by.join(', ')}${asks}` };
-  if (at.gate && !(last?.role === 'person' && last.step === id)) return { at, stop: `"${at.title}" uses something a person decides about first${asks}. "--next ${id}" is that person's yes` };
+  if (at.gate && !(last?.role === 'person' && last.step === id)) return { at, yes: true, stop: `"${at.title}" uses something a person decides about first${asks}. "--next ${id}" is that person's yes` };
   const since = steps.slice(steps.findLastIndex((s) => s.role === 'person' || s.asked) + 1);
   if (since.filter((s) => s.ok && s.next && s.step === id).length >= TIMES) return { at, stuck: true, stop: `"${at.title}" was done ${TIMES} times and is still not through. Look at the plan before you go on` };
   return { at };
@@ -87,16 +90,28 @@ ${run.task}${run.steps.filter((s) => s.answer).map((s) => `\n\nThe person was as
 
 Your last message is the handover for the next worker, who knows only that: what is done or found, with lines, what you ran and what it printed, and what is open. End it with one last line, exactly one of these:
 ${at.next.map((n) => `Next: ${n.to}${n.when ? `   (${n.when})` : ''}`).join('\n')}
-Ask: <one question>   (only when a person has to decide before anyone can go on)
+Ask: <one question>   (only when a person has to decide before anyone can go on)${reading(run.flow, at, role) ? '' : `\n${NONE}`}
 Write that line without the part in brackets.${said(run.steps)}`;
 // What a person did since the last worker, so nobody goes by a review that is out of date.
 const told = ({ flow, steps }) => steps.slice(steps.findLastIndex((s) => s.role !== 'person') + 1).filter((s) => s.next && !s.answer).map((s) => `\n\nA person was at the step "${flow.steps.find((x) => x.id === s.step)?.title ?? s.step}" and sent the work on to "${s.next}"${s.said ? `, saying: ${s.said}` : ''}.`).join('');
 /** Whether a role only reads at a step. */
 export const reading = (flow, at, role) => at.reads || !flow.roles[role].edits;
 
+// Whether the work is as it was when the task began: no step left a file, and no commit holds another state.
+const untouched = (run) => {
+  const tree = (ref) => { const r = git(run.work, ['rev-parse', '--verify', '-q', `${ref}^{tree}`]); return r.status === 0 ? r.stdout.trim() : null; };
+  const files = git(run.work, ['status', '--porcelain', '--untracked-files=all', '--ignore-submodules=none']);
+  const base = tree(run.base);
+  return base !== null && files.status === 0 && !files.stdout.trim() && ['HEAD', `refs/heads/${run.branch}`].every((ref) => tree(ref) === base);
+};
+// Whoever may change something may also find that nothing has to change. Then there is nothing to read or merge, and the task ends there.
+const NONE = 'No change: <why>   (only when it turns out that nothing has to change, and no file differs from the start. The task ends there)';
+
 // The last line a worker wrote, as one of the ways this step has.
-const way = (at) => (text) => {
+const way = (run, at, reads) => (text) => {
   const line = lastLine(text);
+  const nothing = reads ? undefined : /^no change: *(\S.*)$/i.exec(line)?.[1];
+  if (nothing) return untouched(run) ? { next: 'end', nothing } : { why: 'said that nothing has to change, but the work differs from the start' };
   const ask = /^ask: *(\S.*)$/i.exec(line)?.[1];
   const next = /^next: *([\p{L}\p{N} -]+?)\.?$/iu.exec(line)?.[1].toLowerCase().replace(/ +/g, '-');
   return ask ? { ask } : at.next.some((n) => n.to === next) ? { next } : { why: 'did not say which step comes next' };
@@ -131,17 +146,24 @@ ${text.trim()}
 You are still the ${s.role}, in the same folder and with the same limits: never push, never merge, never put anything live.${reads ? ' You only read here: change no file and commit nothing.' : ''}${said(after)}
 
 If this needs no change${reads ? ' and your verdict stays' : ''}, answer in a few plain sentences and end with one last line, exactly "Only an answer". Otherwise do it. Your last message is then the handover for the next worker, who knows only that, and ends with one last line, exactly one of these:
-${at ? `${at.next.map((n) => `Next: ${n.to}${n.when ? `   (${n.when})` : ''}`).join('\n')}\nAsk: <one question>` : reads ? 'Verdict: ready\nVerdict: not ready' : 'Done'}`;
+${at ? `${at.next.map((n) => `Next: ${n.to}${n.when ? `   (${n.when})` : ''}`).join('\n')}\nAsk: <one question>${reads ? '' : `\n${NONE}`}` : reads ? 'Verdict: ready\nVerdict: not ready' : 'Done'}`;
   const judge = (words, { changed }) => {
     const last = lastLine(words);
     // What changed files was more than an answer, whatever it says.
     if (ONLY.test(last)) return changed ? { next: at?.next[0].to } : { only: true };
-    if (at) return way(at)(words);
+    if (at) return way(run, at, reads)(words);
     const verdict = /^verdict: (ready|not ready)\.?$/i.exec(last)?.[1].toLowerCase();
     return !reads ? {} : verdict ? { verdict } : { why: 'did not say whether its verdict stays' };
   };
   tell({ worker, role: s.role, at });
   return step(run, worker, s.role, { mode: reads ? 'reviewer' : 'builder', text: prompt, judge, session: s.session, more: { step: s.step, reads: s.reads, asked: text.trim() } });
+}
+
+/** Has one step of a task done by a worker, and nothing after it. */
+export function doStep(run, at, worker, more) {
+  const [role] = at.by;
+  const reads = reading(run.flow, at, role);
+  return step(run, worker, role, { mode: reads ? 'reviewer' : 'builder', text: words(run, at, role), judge: way(run, at, reads), more: { step: at.id, reads, ...more } });
 }
 
 /** Goes on until a person is needed, a step fails or the end is reached. `pick(role, reads)` gives the worker, `tell` hears of each step. */
@@ -154,7 +176,7 @@ export async function follow(id, { pick, tell }) {
     const reads = reading(run.flow, to.at, role);
     const worker = pick(role, reads);
     tell({ worker, role, at: to.at });
-    const s = await step(run, worker, role, { mode: reads ? 'reviewer' : 'builder', text: words(run, to.at, role), judge: way(to.at), more: { step: to.at.id, reads } });
+    const s = await doStep(run, to.at, worker);
     tell({ worker, role, at: to.at, done: s });
     if (!s.ok) return { run: load(id), at: to.at, failed: s, reads };
   }

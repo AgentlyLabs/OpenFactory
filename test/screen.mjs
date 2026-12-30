@@ -1,6 +1,5 @@
 // The real screen in a made-up terminal, with stand-in agents, for the tests that press keys.
 import './tmp.mjs';
-import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,6 +8,7 @@ import { AGENTS } from '../src/agents.mjs';
 import { plain } from '../src/draw.mjs';
 import { show } from '../src/open.mjs';
 import { CLI } from './helpers.mjs';
+import { settled, waitFor } from './wait.mjs';
 
 // A try never reaches a program this computer really has: it is found only on the PATH below.
 for (const a of AGENTS) delete a.places;
@@ -31,17 +31,19 @@ const told = fs.readFileSync(0, 'utf8').trim(); fs.appendFileSync(path.join(top,
 // What it starts does not listen when it is asked to end, and says that it is still there.
 if (me === 'claude' && /helper/.test(told)) fs.appendFileSync(path.join(top, 'helpers'), spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); setInterval(() => require('fs').writeFileSync(process.argv[1], String(Date.now())), 40)", path.join(top, 'beat')], { stdio: 'ignore' }).pid + ' ');
 // Asked to end, this one comes to a good end.
-if (/polite/.test(told)) await new Promise((r) => { const t = setInterval(() => {}, 1000); process.on('SIGTERM', () => { clearInterval(t); r(); }); });
-if (/slow/.test(told)) await wait(1200);
-if (me === 'claude' && /hang/.test(told)) { say({ type: 'assistant', message: { content: [{ type: 'text', text: 'Half of it stands.' }, { type: 'tool_use', id: '1', name: 'Bash', input: { command: 'npm test' } }] } }); await wait(30000); }
+if (/polite/.test(told)) await new Promise((r) => { const t = setInterval(() => { if (!fs.existsSync(path.join(top, 'how.json'))) process.exit(1); }, 1000); process.on('SIGTERM', () => { clearInterval(t); r(); }); });
+// A slow one answers when the test says so with over(), never by the clock: a busy computer types slowly. It goes when the test is gone.
+const last = told.split('\\n').at(-1); const said = path.join(top, 'over');
+if (/slow/.test(last)) for (const from = Date.now(); !(fs.existsSync(said) && fs.readFileSync(said, 'utf8').split('\\n').includes(last)); await wait(20)) if (!fs.existsSync(path.join(top, 'how.json')) || Date.now() - from > 120000) process.exit(1);
+if (me === 'claude' && /hang/.test(told)) { say({ type: 'assistant', message: { content: [{ type: 'text', text: 'Half of it stands.' }, { type: 'tool_use', id: '1', name: 'Bash', input: { command: 'npm test' } }] } }); for (const from = Date.now(); fs.existsSync(top) && Date.now() - from < 600000;) await wait(200); process.exit(1); }
 if (/break/.test(told)) { console.error('It broke'); process.exit(1); }
 const text = /ask me/.test(told) ? 'Red or blue?' : 'Done.';
 if (me === 'codex') { say({ type: 'thread.started', thread_id: 't' }); say({ type: 'item.completed', item: { id: 'i', type: 'agent_message', text } }); say({ type: 'turn.completed' }); }
 else { say({ type: 'system', session_id: args[args.findIndex((a) => ['--session-id', '--resume'].includes(a)) + 1] }); say({ type: 'assistant', message: { content: [{ type: 'text', text }] } }); say({ type: 'result', is_error: false, permission_denials: /need/.test(told) ? [{ tool_name: 'Bash', tool_input: { command: 'npm test' } }] : [] }); }
 `;
 
-/** The real screen in a made-up terminal, with an empty home of its own. */
-export async function open(agents, { width = 132, height = 38, fresh = true, at, before } = {}, does) {
+/** The real screen in a made-up terminal, with an empty home of its own. A message with "slow" in its last line is answered after `over(<that line>)`. `lag` is what a busy computer adds to each key, in ms. */
+export async function open(agents, { width = 132, height = 38, fresh = true, at, before, lag = 0 } = {}, does) {
   const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'of-first-')));
   for (const d of ['bin', 'user/my-app', 'home']) fs.mkdirSync(path.join(top, d), { recursive: true });
   fs.writeFileSync(path.join(top, 'package.json'), '{"type":"module"}');
@@ -60,21 +62,24 @@ export async function open(agents, { width = 132, height = 38, fresh = true, at,
     const s = { sent: '' }; Object.assign(s, { done: show([], CLI, { env: { NO_COLOR: '1' }, folder: 'my-app', fresh, wide: at === 'home', here: folder, add() {}, find: () => [], hide() {}, io: { stdin, stdout }, ...more }), stdin,
       text: () => [...rows].sort((a, b) => a[0] - b[0]).map((r) => r[1]).join('\n'),
       size: (w, h) => { stdout.columns = w; stdout.rows = h; rows.clear(); heard.resize(); },
-      async until(what, ms = 9000) { const from = Date.now(); while (!what.test(s.text())) { if (Date.now() - from > ms) assert.fail(`never saw ${what} in\n${s.text()}`); await new Promise((r) => setTimeout(r, 20)); } },
-      async key(k) { s.keys = (s.keys ?? 0) + 1; stdin.write(k); await new Promise((r) => setTimeout(r, k === ESC ? 620 : 170)); },
-      async type(words) { for (const c of words) { stdin.write(c); await new Promise((r) => setTimeout(r, 14)); } await new Promise((r) => setTimeout(r, 60)); } });
+      async until(what) { await waitFor(() => what.test(s.text()), () => `${what} in\n${s.text()}`); },
+      async key(k) { s.keys = (s.keys ?? 0) + 1; stdin.write(k); await new Promise((r) => setTimeout(r, (k === ESC ? 620 : 170) + lag)); },
+      async type(words) { for (const c of words) { stdin.write(c); await new Promise((r) => setTimeout(r, 14 + lag)); } await new Promise((r) => setTimeout(r, 60)); } });
     screens.push(s);
     return s;
   };
+  let went = false; let stuck;
   try {
     before?.(folder);
-    await does(start(), { top, folder, install, start, calls: () => (fs.existsSync(path.join(top, 'calls')) ? fs.readFileSync(path.join(top, 'calls'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []) });
+    await does(start(), { top, folder, install, start, over: (words) => fs.appendFileSync(path.join(top, 'over'), `${words}\n`), calls: () => (fs.existsSync(path.join(top, 'calls')) ? fs.readFileSync(path.join(top, 'calls'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []) });
+    went = true;
   } finally {
-    for (const s of screens) { s.stdin.write('\x03'); await new Promise((r) => setTimeout(r, 50)); s.stdin.write('\x03'); await Promise.race([s.done, new Promise((r) => setTimeout(r, 3000))]); }
+    for (const s of screens) { s.stdin.write('\x03'); await new Promise((r) => setTimeout(r, 50)); s.stdin.write('\x03'); try { await settled(s.done, 'the screen close'); } catch (e) { stuck ??= e; } }
     for (const [k, v] of Object.entries(old)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
     // What a stand-in started ignores a polite end, and would write into the folder while it goes.
     const helpers = path.join(top, 'helpers');
     for (const pid of fs.existsSync(helpers) ? fs.readFileSync(helpers, 'utf8').trim().split(' ').map(Number) : []) try { process.kill(pid, 'SIGKILL'); } catch { /* gone already */ }
     fs.rmSync(top, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    if (went && stuck) throw stuck; // what the test itself found goes first
   }
 }

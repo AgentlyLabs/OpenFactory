@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { CLI, project } from './helpers.mjs';
+import { waitFor } from './wait.mjs';
 
 // The workers here are small Node programs in place of agents.
 const rig = (workers, files = {}) => {
@@ -158,13 +159,12 @@ test('a step that was killed is on record, and the next one goes on', async () =
   const r = build("require('fs').writeFileSync('half.txt','x');setInterval(()=>{},1000)");
   const p = spawn(process.execPath, [CLI, 'run', 'x', '--with', 'one'], { cwd: r.dir, env: { ...process.env, OPENFACTORY_HOME: r.home }, stdio: 'ignore' });
   const half = () => { try { return fs.existsSync(path.join(r.home, 'runs', r.id(), 'work', 'half.txt')); } catch { return false; } };
-  while (!half()) await new Promise((ok) => setTimeout(ok, 50));
+  await waitFor(half, 'half.txt');
   assert.match(r.run('--on', r.id(), '--with', 'two').stderr, /one is still at work/);
   p.kill('SIGKILL');
   await new Promise((ok) => p.on('exit', ok));
   try { process.kill(process.platform === 'win32' ? Number(r.kept('1.pid')) : -Number(r.kept('1.pid')), 'SIGKILL'); } catch { /* gone */ }
-  await new Promise((ok) => setTimeout(ok, 300));
-  assert.match(r.run().stdout, /builder one: was cut off/);
+  await waitFor(() => /builder one: was cut off/.test(r.run().stdout), 'that it was cut off');
   assert.match(r.run('--on', r.id(), '--with', 'two').stdout, /stopped before it was done[\s\S]*builder: done/);
 });
 
@@ -237,7 +237,7 @@ test('a worker that lives on without us keeps others out, and an old process num
   const p = spawn(process.execPath, [CLI, 'run', 'x', '--with', 'one'], { cwd: r.dir, env: { ...process.env, OPENFACTORY_HOME: r.home }, stdio: 'ignore' });
   const at = (f) => path.join(r.home, 'runs', r.id(), f);
   const half = () => { try { return fs.existsSync(at('work/half.txt')); } catch { return false; } };
-  while (!half()) await new Promise((ok) => setTimeout(ok, 50));
+  await waitFor(half, 'half.txt');
   p.kill('SIGKILL');
   await new Promise((ok) => p.on('exit', ok));
   const pid = Number(r.kept('1.pid'));

@@ -16,6 +16,7 @@ import { endOnWindows, lives, wokeAt } from '../src/run.mjs';
 import { choices, frame, others, page, settle, topOf } from '../src/screen.mjs';
 import { mayWords, set, settings } from '../src/who.mjs';
 import { ENTER, ESC, open, posix } from './screen.mjs';
+import { waitFor } from './wait.mjs';
 
 const MIN = 60_000;
 const now = Date.parse('2026-12-26T12:00:00Z');
@@ -162,7 +163,8 @@ test('a quiet agent is said once, is looked at from the list, and another accoun
   age(id, 6);
   await s.until(/Gone quiet, 1[^]*No activity for 6 min\. Last: npm test/);
   await two.until(/● 1 quiet/);
-  await new Promise((r) => setTimeout(r, 900));
+  await waitFor(() => bells(s) + bells(two), 'a bell');
+  await new Promise((r) => setTimeout(r, 900)); // no second one
   assert.equal(bells(s) + bells(two), 1);
   await s.key('g');
   await s.until(/Who goes on with this\?[^]*▸ ⬡ ChatGPT · its usual model · in its sandbox, can't ask[^]*Go on with this[^]*It still runs/);
@@ -185,7 +187,7 @@ test('Esc hands nothing over, x twice in the list stops, and what was written go
   const [{ id }] = chats();
   await s.key('\x07'); await s.until(/It still runs/); await s.key(ENTER); await s.until(/Enter again stops/);
   await s.key(ESC); await s.key(ESC);
-  assert.doesNotMatch(s.text(), /Who goes on/);
+  await s.until(/^(?![^]*Who goes on)/);
   assert.equal(chatOf(id).running, true);
   await s.key('\x14'); await s.until(/At work, 1/);
   await s.key('x'); await s.until(/x again stops hang on/);
@@ -201,18 +203,18 @@ test('Esc hands nothing over, x twice in the list stops, and what was written go
   assert.doesNotMatch(s.text(), /─\s+❯ only the tests/);
 }));
 
-test('the terminal calls for a question on another page, for an end only when that is wanted, and never when it is off', posix, () => open({ claude: 'in' }, { fresh: false }, async (s) => {
-  const go = async (words) => { await s.key('\x14'); await s.until(/Every agent, in your chats/); await s.key('t'); await s.until(/What do you want to do/); await s.type(words); await s.key(ENTER); await s.until(/answers|at work/); await s.key('\x14'); await s.until(/Every agent, in your chats/); await s.until(/nobody at work/); await new Promise((r) => setTimeout(r, 300)); };
+test('the terminal calls for a question on another page, for an end only when that is wanted, and never when it is off', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { over }) => {
+  const go = async (words, rung) => { await s.key('\x14'); await s.until(/Every agent, in your chats/); await s.key('t'); await s.until(/What do you want to do/); await s.type(words); await s.key(ENTER); await s.until(/answers|at work/); await s.key('\x14'); await s.until(/At work, 1/); over(words); await s.until(/nobody at work/); await waitFor(() => bells(s) >= rung, `bell ${rung}`); await new Promise((r) => setTimeout(r, 300)); assert.equal(bells(s), rung); };
   await s.until(/✻ Claude/);
-  await go('slow ask me'); assert.equal(bells(s), 1);
-  await go('slow one'); assert.equal(bells(s), 1);
+  await go('slow ask me', 1);
+  await go('slow one', 1);
   await s.key(','); await s.until(/when an agent needs you/);
   for (let i = 0; i < 6; i++) await s.key('\x1b[B');
   await s.key(ENTER); await s.until(/then, and when one has finished/);
-  await go('slow two'); assert.equal(bells(s), 2);
+  await go('slow two', 2);
   await s.key(','); await s.until(/then, and when/); for (let i = 0; i < 6; i++) await s.key('\x1b[B');
   await s.key(ENTER); await s.until(/calls you +never/);
-  await go('slow ask me again'); assert.equal(bells(s), 2);
+  await go('slow ask me again', 2);
 }));
 
 // Cause A: a handover is one fixed thing.
@@ -272,16 +274,17 @@ test('while the old answer is stopped nothing is queued, and the next one starts
   for (let i = 0; i < 4; i += 1) await s.key('\x7f');
   await s.until(/Not sent, because it waited before you handed this over[^]*for later/);
   await s.key(ENTER);
-  for (let i = 0; i < 40 && calls().length < 3; i += 1) await new Promise((r) => setTimeout(r, 50));
+  await waitFor(() => calls().length >= 3, 'the third call');
   assert.match(calls()[2].told, /for later$/);
 }));
 
-test('an answer that ends well by itself is not handed over, and words come back when it is called off', posix, () => open({ claude: 'in', codex: 'in' }, { fresh: false }, async (s, { calls }) => {
+test('an answer that ends well by itself is not handed over, and words come back when it is called off', posix, () => open({ claude: 'in', codex: 'in' }, { fresh: false }, async (s, { calls, over }) => {
   await s.until(/✻ Claude[^]*⬡ ChatGPT/);
   await s.type('slow one'); await s.key(ENTER); await s.until(/at work/);
   await s.type('and this'); await s.key('\x07'); await s.until(/It still runs/);
+  over('slow one');
   const [{ id }] = chats();
-  for (let i = 0; i < 100 && chatOf(id).running; i += 1) await new Promise((r) => setTimeout(r, 50));
+  await waitFor(() => !chatOf(id).running, 'the end of the answer');
   await s.key(ENTER);
   await s.until(/It finished by itself meanwhile, so nothing was handed over/);
   await s.until(/❯ and this▏/);
@@ -351,7 +354,7 @@ test('on Windows one is ended, gone, or could not be told, and only one that is 
 test('what a stopped answer left holds every message back for 15 seconds, then no more, and is not asked for again', posix, async () => {
   const back = used(room());
   // Its first process is gone and what it started runs on, as in a container where nobody clears away what ended.
-  const leader = spawn('/bin/sh', ['-c', 'sleep 60 & exit 0'], { detached: true, stdio: 'ignore' });
+  const leader = spawn('/bin/sh', ['-c', 'sleep 600 & exit 0'], { detached: true, stdio: 'ignore' });
   await new Promise((r) => leader.on('exit', r));
   try {
     const id = newChatIn(os.tmpdir(), 'Hi'); const dir = path.join(process.env.OPENFACTORY_HOME, 'chats', id);
@@ -378,7 +381,7 @@ test('the screen says once that something may still run, when the next message g
   await s.type('slow'); await s.key(ENTER); await s.until(/at work/);
   const [{ id }] = chats(); const dir = path.join(process.env.OPENFACTORY_HOME, 'chats', id);
   await s.key('\x18'); await s.until(/! You stopped it/);
-  const leader = spawn('/bin/sh', ['-c', 'sleep 60 & exit 0'], { detached: true, stdio: 'ignore', cwd: top });
+  const leader = spawn('/bin/sh', ['-c', 'sleep 600 & exit 0'], { detached: true, stdio: 'ignore', cwd: top });
   await new Promise((r) => leader.on('exit', r));
   try {
     write(path.join(dir, '1.pid'), String(leader.pid)); write(path.join(dir, '1.stop'), '');
@@ -400,19 +403,21 @@ test('one handover goes on at a time, from the list and from a chat', posix, () 
   await s.key('\x14'); await s.until(/Finished lately, 1/); await s.key('t'); await s.until(/What do you want to do/);
   await s.type('hang helper'); await s.key(ENTER); await s.until(/npm test/);
   // Something it started stays for as long as this test looks. It is there before the stop begins, which may be over quickly.
-  const left = spawn('/bin/sh', ['-c', 'sleep 60 & exit 0'], { detached: true, stdio: 'ignore', cwd: top }); await new Promise((r) => left.on('exit', r));
+  const left = spawn('/bin/sh', ['-c', 'sleep 600 & exit 0'], { detached: true, stdio: 'ignore', cwd: top }); await new Promise((r) => left.on('exit', r));
   await s.key('\x07'); await s.until(/It still runs/); await s.key(ENTER); await s.until(/Enter again stops/); await new Promise((r) => setTimeout(r, 300)); await s.key(ENTER);
   await s.until(/wait a hand over is still under way/);
   // Put in place whole: the product never replaces this file, so it may look at any moment.
   const its = path.join(process.env.OPENFACTORY_HOME, 'chats', chats().find((c) => c.title === 'hang helper').id, '1.pid'); write(`${its}.new`, String(left.pid)); fs.renameSync(`${its}.new`, its);
-  await s.key('\x14'); await s.until(/Finished lately, 1/); await s.key('\x1b[B'); await s.until(/▸.*first/);
+  // What is left holds the handover back for 15 seconds from the stop. That time never runs out here, so only its end lets the other one go on.
+  const fresh = setInterval(() => { try { fs.utimesSync(its.replace(/pid$/, 'stop'), new Date(), new Date()); } catch { /* not there yet, or gone with the test */ } }, 500).unref();
+  await s.key('\x14'); await s.until(/Finished lately, 2/); await s.key('\x1b[B'); await s.until(/▸.*first/);
   await s.key('g');
   assert.match(s.text(), /Every agent, in your chats[^]*wait a hand over is still under way/);
   await s.key(ENTER); await s.until(/❯ first +\n/); await s.key('\x07');
   assert.doesNotMatch(s.text(), /Who goes on with this/);
   assert.match(s.text(), /still under way/);
   process.kill(-left.pid, 'SIGKILL');
-  for (let i = 0; i < 160 && calls().length < 3; i += 1) await new Promise((r) => setTimeout(r, 50));
+  await waitFor(() => calls().length >= 3, 'the third call').finally(() => clearInterval(fresh));
   assert.deepEqual(calls().map((c) => c.me), ['claude', 'claude', 'codex']);
   assert.match(calls()[2].told, /hang helper/);
   await s.until(/^(?![^]*still under way)/);
@@ -501,10 +506,10 @@ test('a question waits until it is answered, and what broke off until it was see
   assert.deepEqual(kinds({ done: false, error: 'No room left', seen: true, sign: now - MIN }), ['done']);
 });
 
-test('an error leaves the count once its chat was on the screen', posix, () => open({ claude: 'in' }, { fresh: false }, async (s) => {
+test('an error leaves the count once its chat was on the screen', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { over }) => {
   await s.until(/✻ Claude/);
   await s.type('slow break'); await s.key(ENTER); await s.until(/at work/);
-  await s.key('\x14'); await s.until(/Needs you, 1[^]*It broke off: It broke/); await s.until(/● 1 for you/);
+  await s.key('\x14'); await s.until(/At work, 1/); over('slow break'); await s.until(/Needs you, 1[^]*It broke off: It broke/); await s.until(/● 1 for you/);
   await s.key(ENTER); await s.until(/! It broke/);
   await s.until(/^(?![^]*for you)/);
 }));

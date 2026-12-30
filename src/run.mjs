@@ -77,18 +77,38 @@ function listedWorkers(agents, dir) {
   });
 }
 
-const put = (file, text) => { const fd = fs.openSync(file, 'wx', 0o600); try { fs.writeSync(fd, text); } finally { fs.closeSync(fd); } };
+const put = (file, data, { sure = false } = {}) => {
+  const fd = fs.openSync(file, 'wx', 0o600);
+  try {
+    const bytes = Buffer.from(data);
+    for (let done = 0; done < bytes.length;) { const n = fs.writeSync(fd, bytes, done); if (!n) throw new Error(`${file} could not be written whole`); done += n; }
+    if (sure) fs.fsyncSync(fd);
+  } finally { fs.closeSync(fd); }
+};
+/** Writes a new file that nobody ever finds half written, not even after a power cut: it gets its name once all of it is on the disk. Of several that
+ *  want one name at once one gets it, and the others an error. */
+export function claim(file, text) {
+  const name = `${process.pid}-${Date.now()}-${kept0++}`;
+  const first = path.join(own('writing'), name);
+  try {
+    put(first, text, { sure: true });
+    try { fs.linkSync(first, file); } catch (e) { if (!['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDEV', 'EINVAL', 'UNKNOWN'].includes(e.code)) throw e; put(file, text, { sure: true }); } // a disk without links
+  } finally { try { discard('writing', name); } catch { /* a small file of ours stays */ } }
+}
+// The next step of a task belongs to whoever writes its start. The number comes from what was read before, so nobody goes by an older state.
+const claimStep = (at, n, about) => { try { claim(path.join(at, `${n}.start`), JSON.stringify(about)); } catch (e) { throw e.code === 'EEXIST' ? Object.assign(new Error('Somebody else took the next step of this task a moment ago'), { taken: true }) : e; } };
 // A home folder that begins now says so. One without this mark is of a version before the first start existed.
 function begins() { const at = home(); if (fs.existsSync(at)) return; fs.mkdirSync(at, { recursive: true, mode: 0o700 }); try { put(path.join(at, 'begun'), new Date().toISOString()); } catch { /* another one of ours was first */ } }
 /** Whether nothing of ours was here before the version that has a first start. */
 export const isNew = () => !fs.existsSync(home()) || fs.existsSync(path.join(home(), 'begun'));
 /** A new file of this person's own, under the home folder. It fails when the file is there. */
-export function keepNew(at, name, text) { begins(); fs.mkdirSync(at, { recursive: true, mode: 0o700 }); put(path.join(at, name), text); }
+export function keepNew(at, name, text) { begins(); fs.mkdirSync(at, { recursive: true, mode: 0o700 }); claim(path.join(at, name), text); }
 /** A folder of ours under the home folder. */
 export function own(name) { begins(); const at = path.join(home(), name); fs.mkdirSync(at, { recursive: true, mode: 0o700 }); return at; }
-/** Deletes a chat, the note that a project is hidden, or counts and answers of an account that newer ones replaced. The only place that deletes, and it reaches nothing but these four folders of ours. */
+/** Deletes a chat, the note that a project is hidden, or counts and answers of an account that newer ones replaced, or the first name of
+ *  a file that has its real one. The only place that deletes, and it reaches nothing but these four folders of ours. */
 export function discard(kind, name) {
-  if (!['chats', 'hidden', 'counts'].includes(kind) || !/^[a-z0-9][a-z0-9.-]*$/i.test(name)) throw new Error(`Not one of ours to delete: ${name}`);
+  if (!['chats', 'hidden', 'counts', 'writing'].includes(kind) || !/^[a-z0-9][a-z0-9.-]*$/i.test(name)) throw new Error(`Not one of ours to delete: ${name}`);
   fs.rmSync(path.join(own(kind), name), { recursive: true });
 }
 let kept0 = 0;
@@ -104,7 +124,8 @@ export function newLog() { const file = path.join(own('screen'), `${Date.now()}-
 /** What a program reads, and two new files for what it says. */
 export const channels = (at, n) => [['in', 'r'], ['out', 'wx'], ['err', 'wx']].map(([kind, how]) => { const file = path.join(at, `${n}.${kind}`); return how === 'r' ? fs.openSync(file, 'r') : fs.openSync(file, 'wx', 0o600); });
 const opened = (file, use) => { const fd = fs.openSync(file, 'r'); try { return use(fd); } finally { fs.closeSync(fd); } };
-const part = (file, from, most) => opened(file, (fd) => { const b = Buffer.alloc(Math.max(0, Math.min(fs.fstatSync(fd).size - from, most))); return b.subarray(0, fs.readSync(fd, b, 0, b.length, from)); });
+/** A part of a file as it is, from one place on. */
+export const part = (file, from, most) => opened(file, (fd) => { const b = Buffer.alloc(Math.max(0, Math.min(fs.fstatSync(fd).size - from, most))); return b.subarray(0, fs.readSync(fd, b, 0, b.length, from)); });
 /** How long a file is and when it was written, asked of the open file: Windows is late to say so of one another program still writes. */
 export const written = (file) => opened(file, (fd) => fs.fstatSync(fd));
 /** The beginning of a file, up to `most`. */
@@ -162,7 +183,7 @@ export function pushless(env, dir) {
   return { ...env, GIT_CONFIG_COUNT: String(from + all.length), ...Object.fromEntries(all.flatMap(([k, v], i) => [[`GIT_CONFIG_KEY_${from + i}`, k], [`GIT_CONFIG_VALUE_${from + i}`, v]])) };
 }
 // When this program began, asked once: its own clock stands still while a computer sleeps, and that of the computer does not.
-const BORN = os.uptime() - process.uptime();
+const [BORN, BEGAN] = [os.uptime() - process.uptime(), Date.now() - process.uptime() * 1000];
 export const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 // For how many seconds each process has run, by its number. Empty where there is no `ps`, as on Windows.
 function ages(pids, top) {
@@ -173,6 +194,16 @@ function ages(pids, top) {
 }
 /** When each process started. */
 export const starts = (pids, top) => new Map([...ages(pids, top)].map(([pid, s]) => [pid, Date.now() - s * 1000]));
+/** What a process started and what those started, each with what it takes to know it again. One that cut itself loose before is not found. */
+export function under(pid) {
+  const ps = program('ps', os.homedir());
+  const r = ps ? spawnSync(ps, ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8', timeout: 5000 }) : null;
+  const rows = (r?.stdout ?? '').split('\n').map((l) => l.trim().split(/\s+/).map(Number));
+  const all = new Set([pid]);
+  for (const p of all) for (const [child, parent] of rows) if (parent === p) all.add(child);
+  all.delete(pid);
+  return [...ages([...all], os.homedir())].map(([child, s]) => ({ pid: child, began: new Date(Date.now() - s * 1000).toISOString(), up: os.uptime() - s, slack: 3000 }));
+}
 /** Whether a process, or with a minus its whole group, is still the one that began then. Another program may have the number by now. `up` is how long
  *  the computer had been on, which no change of the clock moves. A Mac counts the age of a process by the clock all the same, so either one will do. */
 export function lives(pid, { began, up, slack = 60_000 }) {
@@ -224,31 +255,54 @@ export function stopRun(pid, { group = false, ...born } = {}) {
   return true;
 }
 
+/** Stops the step a task is at, and nothing else: a place that did it may be at another task by now, so there only the agent of this step is ended. A
+ *  task of the list then waits for the person. */
+export function stopStep(run, s) {
+  if (run.listed) try { keepNew(run.at, `${s.n}.held`, ''); } catch { /* it was held already */ }
+  if (!s.place) return stopRun(s.pid, s.born);
+  const pid = json(path.join(run.at, `${s.n}.pid`));
+  const born = { began: s.began, up: s.up, slack: 300_000 };
+  return pid && lives(-pid, born) ? stopRun(pid, { ...born, group: true }) : true; // before its agent runs, the place looks for the mark itself
+}
+
 export function load(id) {
   const at = path.join(home(), 'runs', NAME.test(id) ? id : stop(`Not a task: ${id}`));
   if (!fs.existsSync(path.join(at, 'task.json'))) stop(`No task called ${id}. "run" alone lists them.`);
-  // Each step starts with <n>.start and ends with <n>.json. Without the second it still runs, or it was cut off with the computer.
-  const steps = fs.readdirSync(at).filter((f) => /^\d+\.start$/.test(f)).map((f) => parseInt(f, 10)).sort((a, b) => a - b).map((n) => {
-    const begun = json(path.join(at, `${n}.start`)) ?? {};
+  const [task, begun] = ['task.json', 'begun.json'].map((f) => { const file = path.join(at, f); return json(file) ?? (fs.existsSync(file) ? stop(`${file} can't be read`) : null); });
+  const last = lastNumber(at); // before the steps are read: whoever goes on by them is told when there is a newer one
+  return { at, ...task, ...begun, work: path.join(at, begun?.work ?? 'work'), last, steps: stepsIn(at) };
+}
+/** The highest number a step here has, also of one that can't be read. */
+export const lastNumber = (at) => Math.max(0, ...fs.readdirSync(at).filter((f) => /^\d+\.start$/.test(f)).map((f) => parseInt(f, 10)));
+/** Who we are, for whoever wants to know later whether we still run. */
+export const self = () => ({ pid: process.pid, up: os.uptime(), own: BORN, was: BEGAN, began: new Date().toISOString() });
+/** When the process began that wrote this down: by the clock of that moment, as the system counts it too, whoever set the clock since. */
+export const bornOf = ({ began, up, own: born, was }) => (born === undefined ? { began, slack: 5000 } : { began: new Date(was ?? Date.parse(began) - (up - born) * 1000).toISOString(), up: born, slack: 5000 });
+/** Each step starts with <n>.start and ends with <n>.json. Without the second it still runs, or it was cut off with the computer. */
+export function stepsIn(at) {
+  return fs.readdirSync(at).filter((f) => /^\d+\.start$/.test(f)).map((f) => parseInt(f, 10)).sort((a, b) => a - b).flatMap((n) => {
+    const begun = json(path.join(at, `${n}.start`));
     const ended = json(path.join(at, `${n}.json`));
-    if (ended) return ended;
+    // One that can't be read says nothing and is passed over, unless somebody may be writing it now, on a disk without links.
+    if (!begun && !ended) return Math.abs(Date.now() - written(path.join(at, `${n}.start`)).mtimeMs) < 10_000 ? [{ n, running: true, ok: false, why: 'is running', handover: '' }] : [];
+    if (ended || begun.role === 'person') return ended ?? begun;
     // We may be gone while the worker lives on, so both count. The runner began before its step, and the worker within moments of it.
     const worker = json(path.join(at, `${n}.pid`));
     const { began, up } = begun;
-    const runner = begun.own === undefined ? { began, slack: 5000 } : { began: new Date(Date.parse(began) - (up - begun.own) * 1000).toISOString(), up: begun.own, slack: 5000 };
-    const [pid, born] = fs.existsSync(path.join(at, `${n}.gone`)) ? [] : [[begun.pid, runner], [worker && (process.platform === 'win32' ? worker : -worker), { began, up, slack: 300_000 }]].find(([p, b]) => lives(p, b)) ?? [];
+    const [pid, born] = fs.existsSync(path.join(at, `${n}.gone`)) ? [] : [[begun.pid, bornOf(begun)], [worker && (process.platform === 'win32' ? worker : -worker), { began, up, slack: 300_000 }]].find(([p, b]) => lives(p, b)) ?? [];
     const late = pid ? null : json(path.join(at, `${n}.json`)); // it may have come to its end while this was asked
     if (late) return late;
-    return { n, ...begun, pid, born, ok: false, running: pid !== undefined, why: pid === undefined ? 'was cut off' : 'is running', handover: '' };
+    return { n, ...begun, pid, born, ok: false, running: pid !== undefined, lost: pid === undefined, why: pid === undefined ? 'was cut off' : 'is running', handover: '' };
   });
-  return { at, work: path.join(at, 'work'), ...JSON.parse(fs.readFileSync(path.join(at, 'task.json'), 'utf8')), steps };
 }
 
-export const list = () => { const runs = path.join(home(), 'runs'); return fs.existsSync(runs) ? fs.readdirSync(runs).filter((d) => fs.existsSync(path.join(runs, d, 'task.json'))).sort().map(load) : []; };
+/** The tasks whose work began, without those that can't be read. */
+export const list = () => { const runs = path.join(home(), 'runs'); return fs.existsSync(runs) ? fs.readdirSync(runs).filter((d) => fs.existsSync(path.join(runs, d, 'task.json'))).sort().flatMap((id) => { try { return [load(id)]; } catch { return []; } }).filter((t) => !t.listed || t.base) : []; };
 
-export function start(dir, task, { now = new Date(), ...more } = {}) {
+/** Writes down a task, and touches nothing of the project yet: its worktree is made when the work begins. */
+export function newTask(dir, task, { now = new Date(), ...more } = {}) {
   const top = out(dir, 'rev-parse', '--show-toplevel');
-  const base = git(top, ['rev-parse', '--verify', '-q', 'HEAD']).stdout.trim() || stop('This project has no commit yet, and a task starts from one');
+  headOf(top);
   let real = home();
   while (!fs.existsSync(real)) real = path.dirname(real);
   const inside = path.relative(fs.realpathSync.native(top), path.join(fs.realpathSync.native(real), path.relative(real, home())));
@@ -263,10 +317,23 @@ export function start(dir, task, { now = new Date(), ...more } = {}) {
     try { fs.mkdirSync(at, { mode: 0o700 }); break; } catch (e) { if (e.code !== 'EEXIST' || n > 99) throw e; }
     [id, at] = [`${first}-${n}`, path.join(runs, `${first}-${n}`)];
   }
-  out(top, 'worktree', 'add', '-q', '-b', `openfactory-${id}`, path.join(at, 'work'), base);
-  put(path.join(at, 'task.json'), JSON.stringify({ id, task, project: top, base, branch: `openfactory-${id}`, folder: out(dir, 'rev-parse', '--show-prefix'), submodules: fs.existsSync(path.join(top, '.gitmodules')), ...more }, null, 2));
-  return { ...load(id), left: out(top, 'status', '--porcelain') !== '' };
+  claim(path.join(at, 'task.json'), JSON.stringify({ id, task, project: top, folder: out(dir, 'rev-parse', '--show-prefix'), submodules: fs.existsSync(path.join(top, '.gitmodules')), ...more }, null, 2));
+  return id;
 }
+const headOf = (top) => git(top, ['rev-parse', '--verify', '-q', 'HEAD']).stdout.trim() || stop('This project has no commit yet, and a task starts from one');
+/** Gives a task its worktree and branch, from the project's commit of now. What one that broke off here left behind is not touched: this takes the next name. */
+export function begin(id) {
+  const { at, project } = load(id);
+  const base = headOf(project);
+  for (let [n, wrong] = [1, 0]; ; n += 1) {
+    const [work, branch] = ['work', `openfactory-${id}`].map((x) => (n < 2 ? x : `${x}-${n}`));
+    if (fs.existsSync(path.join(at, work)) || git(project, ['show-ref', '-q', '--verify', `refs/heads/${branch}`]).status === 0) continue;
+    try { out(project, 'worktree', 'add', '-q', '-b', branch, path.join(at, work), base); } catch (e) { wrong += 1; if (wrong > 2) throw e; continue; }
+    claim(path.join(at, 'begun.json'), JSON.stringify({ base, branch, work }));
+    return load(id);
+  }
+}
+export const start = (dir, task, more) => { const run = begin(newTask(dir, task, more)); return { ...run, left: out(run.project, 'status', '--porcelain') !== '' }; };
 
 const line = (text) => clean(text.split('\n')[0]).slice(0, 200);
 /** The last line a worker wrote, which says how it went, without marks and tabs. */
@@ -274,6 +341,9 @@ export const lastLine = (text) => text.split('\n').at(-1).replace(/\t+/g, ' ').r
 
 /** The steps that say where a task stands: a question somebody only answered, or could not, moves nothing. */
 export const standing = (steps) => steps.slice(0, steps.findLastIndex((s) => !(s.asked && !s.running && (s.only || (!s.ok && s.changed === false)))) + 1);
+/** How often in a row the worker broke off at the step a task is at. Only what somebody did in between begins the count anew. */
+export const breaks = (steps) => steps.slice(steps.findLastIndex((s) => !s.fault && !s.told && !s.lost) + 1).filter((s) => s.fault);
+export const MOST_BREAKS = 5; // after so many the task waits for the person, whatever the others do
 // The newest words of each role, oldest first: a step that broke off takes nothing away from what was said before it.
 // What came of a message of the person stands next to the handover it was about, and one that failed is no handover at all.
 export function said(all) {
@@ -298,8 +368,8 @@ function finish(file, args, options, ms, started) {
   return new Promise((resolve) => {
     const group = process.platform !== 'win32';
     let child;
+    let bad;
     try { child = spawn(file, args, { ...options, detached: group }); } catch (error) { resolve({ error, why: '' }); return; }
-    if (child.pid) started(child.pid);
     const kill = (signal) => { try { if (group) process.kill(-child.pid, signal); else child.kill(signal); } catch { /* gone */ } };
     let why = '';
     let hard;
@@ -308,52 +378,80 @@ function finish(file, args, options, ms, started) {
     const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
     const heard = () => end('you');
     for (const s of signals) process.on(s, heard);
-    const over = (r) => { clearTimeout(timer); clearTimeout(hard); if (child.pid) kill('SIGKILL'); for (const s of signals) process.off(s, heard); resolve({ ...r, why }); };
+    const over = (r) => { clearTimeout(timer); clearTimeout(hard); if (child.pid) kill('SIGKILL'); for (const s of signals) process.off(s, heard); resolve({ ...r, ...(bad ? { error: bad } : {}), why }); };
     child.on('error', (error) => over({ error }));
     child.on('exit', (code, signal) => over({ code, signal }));
+    // Nobody could know of one whose number is not written down, so that one may not go on.
+    if (child.pid) try { if (started(child.pid) === false) end('you'); } catch (error) { bad = error; kill('SIGKILL'); }
   });
 }
 
 /** A step no worker did: what the person said or did themselves. */
 export function note(run, record) {
-  const n = (run.steps.at(-1)?.n ?? 0) + 1;
+  const n = run.last + 1;
   const began = new Date().toISOString();
-  put(path.join(run.at, `${n}.start`), JSON.stringify({ worker: 'you', role: 'person', began, ...record }));
-  put(path.join(run.at, `${n}.json`), JSON.stringify({ n, worker: 'you', role: 'person', ok: true, why: '', began, seconds: 0, handover: '', ...record }, null, 2));
+  const about = { n, worker: 'you', role: 'person', ok: true, why: '', began, seconds: 0, handover: '', ...record };
+  claimStep(run.at, n, about);
+  claim(path.join(run.at, `${n}.json`), JSON.stringify(about, null, 2));
 }
 
 /** Where the program of a worker is. It is asked before anything is kept or made, so a worker that is gone leaves no trace. */
 export const installed = (worker, dirs) => (dirs.every((d) => find(worker.command, d)) ? find(worker.command, dirs[0]) : stop(`${worker.command} is not installed, or is inside the project`));
 
-// `mode` is how the worker starts: one that builds, or one that only reads. In a workflow, `judge` reads its last line.
+// What an agent says when it is the plan that ended, and not the work.
+const LIMIT = /\b(hit|reached|exceeded)\b[^.\n]{0,60}\b(limit|quota)\b|\b(limit|quota) (was |has been |is )?(reached|exceeded|hit)\b|\bout of (credits|quota)\b|\btoo many requests\b/i;
+const SOON = 300; // seconds: an agent that breaks off before that has hardly begun with the task
+
+// `mode` is how the worker starts: one that builds, or one that only reads. In a workflow, `judge` reads its last line. `fault` in what comes back
+// says that the worker, its plan or this computer was in the way, and not the task.
 export async function step(run, worker, role, { mode = role, text = prompt(run, role), judge, more, session } = {}) {
   const busy = run.steps.find((s) => s.running);
   if (busy) stop(`${busy.worker} is still at work on this task, as process ${Math.abs(busy.pid)}. Wait for it, or stop that process`);
   const file = installed(worker, [run.work, run.project]);
-  const n = (run.steps.at(-1)?.n ?? 0) + 1;
+  const n = run.last + 1;
   const at = (end) => path.join(run.at, `${n}.${end}`);
-  const began = Date.now();
-  put(at('start'), JSON.stringify({ worker: worker.name, role, agent: worker.agent, speaks: worker.speaks, ...more, pid: process.pid, up: os.uptime(), own: BORN, began: new Date(began).toISOString() }));
-  const before = state(run.work, at('before'));
-  // A worker started from inside an agent's session is a session of its own.
-  const own = { ...apart(process.env), ...worker.env };
-  const env = worker.push ? own : pushless(own, run.work);
-  const [o, e] = [fs.openSync(at(worker.speaks ? 'out' : 'md'), 'wx', 0o600), fs.openSync(at('log'), 'wx', 0o600)];
-  const r = await finish(file, [...(session ? worker.run.resume : worker.run)[mode], ...(worker.speaks ? worker.run.events : [])].map((a) => (a === '{task}' ? text : a === '{session}' ? session : a)), { cwd: run.work, env, stdio: ['ignore', o, e] }, worker.minutes * 60000, (pid) => put(at('pid'), String(pid)));
-  fs.closeSync(o); fs.closeSync(e);
-  const after = state(run.work, at('after'));
-  const same = before !== null && before === after;
-  const end = (f, size) => lines(tail(f, size).trim());
-  const heard = worker.speaks ? answerOf(worker.speaks, reported(at('out')), run.work) : null;
-  if (heard) put(at('md'), heard.done && !heard.error ? heard.final : ''); // the words of an error are the reason, never a handover
-  const other = !!session && !!heard?.done && heard.session !== session; // it knows nothing of what the one before it did
-  const handover = end(at('md'), 12000);
-  const judged = judge?.(handover, { changed: !same });
-  const verdict = !judge && role === 'reviewer' ? /^verdict: (ready|not ready)\.?$/i.exec(lastLine(handover))?.[1].toLowerCase() : undefined;
-  const why = r.why === 'time' ? `stopped after ${worker.minutes} minutes` : r.why === 'you' ? 'was stopped by you' : r.error ? r.error.message : r.code !== 0 ? `ended with code ${r.code ?? r.signal}${heard?.error ? `: ${line(heard.error)}` : ''}` : heard?.error ? `ended with an error: ${line(heard.error)}` : heard && !heard.done ? 'ended before it was done' : other ? 'answered in another session, so it does not remember this task'
-    : mode === 'reviewer' && !same ? (before && after ? 'the reviewer changed files, so this review does not count' : 'Git could not compare the files, so this review does not count')
-      : !handover ? 'said nothing at the end' : judge ? judged.why ?? '' : role === 'reviewer' && !verdict ? 'the review ended without a verdict' : '';
-  const done = { n, worker: worker.name, role, agent: worker.agent, ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ...more, ok: !why, why, verdict, ...(why ? {} : judged), changed: !same, seconds: Math.round((Date.now() - began) / 1000), began: new Date(began).toISOString(), handover };
-  put(at('json'), JSON.stringify(done, null, 2));
-  return { ...done, log: at('log'), lastWords: end(at('log'), 4000).split('\n').slice(-3).join('\n').slice(-600), branch: git(run.work, ['symbolic-ref', '--short', '-q', 'HEAD']).stdout.trim() || out(run.work, 'rev-parse', 'HEAD'), loose: git(run.work, ['status', '--porcelain']).stdout.trim() !== '' };
+  const [began, clock] = [new Date().toISOString(), performance.now()];
+  const about = { n, worker: worker.name, role, agent: worker.agent, ...more };
+  claimStep(run.at, n, { ...about, speaks: worker.speaks, ...self(), began });
+  const seconds = () => Math.round((performance.now() - clock) / 1000);
+  let done;
+  try { done = { ...about, ...await work(), seconds: seconds(), began }; } catch (e) { done = { ...about, ok: false, why: line(e.message), fault: true, changed: true, seconds: seconds(), began, handover: '' }; }
+  const keepIt = () => { if (fs.existsSync(run.at) && !fs.existsSync(at('json'))) claim(at('json'), JSON.stringify(done, null, 2)); };
+  try { keepIt(); } catch (e) { throw Object.assign(e, { owed: keepIt }); }
+  const end = (f, size) => { try { return lines(tail(f, size).trim()); } catch { return ''; } };
+  const asked = (...args) => { const r = git(run.work, args); return r.status === 0 ? r.stdout.trim() : ''; };
+  return { ...done, log: at('log'), lastWords: end(at('log'), 4000).split('\n').slice(-3).join('\n').slice(-600), branch: asked('symbolic-ref', '--short', '-q', 'HEAD') || asked('rev-parse', 'HEAD'), loose: asked('status', '--porcelain') !== '' };
+
+  async function work() {
+    const before = state(run.work, at('before'));
+    // A worker started from inside an agent's session is a session of its own.
+    const own = { ...apart(process.env), ...worker.env };
+    const env = worker.push ? own : pushless(own, run.work);
+    const held = () => fs.existsSync(at('held'));
+    const [o, e] = [at(worker.speaks ? 'out' : 'md'), at('log')].map((f) => fs.openSync(f, 'wx', 0o600));
+    let r;
+    try {
+      r = await finish(file, [...(session ? worker.run.resume : worker.run)[mode], ...(worker.speaks ? worker.run.events : [])].map((a) => (a === '{task}' ? text : a === '{session}' ? session : a)), { cwd: run.work, env, stdio: ['ignore', o, e] }, worker.minutes * 60000, (pid) => { claim(at('pid'), String(pid)); return !held(); });
+    } finally { fs.closeSync(o); fs.closeSync(e); }
+    if (!r.why && held()) r.why = 'you';
+    const after = state(run.work, at('after'));
+    const same = before !== null && before === after;
+    const end = (f, size) => lines(tail(f, size).trim());
+    const heard = worker.speaks ? answerOf(worker.speaks, reported(at('out')), run.work) : null;
+    if (heard) put(at('md'), heard.done && !heard.error ? heard.final : ''); // the words of an error are the reason, never a handover
+    const other = !!session && !!heard?.done && heard.session !== session; // it knows nothing of what the one before it did
+    const handover = end(at('md'), 12000);
+    const judged = judge?.(handover, { changed: !same });
+    const verdict = !judge && role === 'reviewer' ? /^verdict: (ready|not ready)\.?$/i.exec(lastLine(handover))?.[1].toLowerCase() : undefined;
+    const broke = r.error ? r.error.message : r.code !== 0 ? `ended with code ${r.code ?? r.signal}${heard?.error ? `: ${line(heard.error)}` : ''}` : heard?.error ? `ended with an error: ${line(heard.error)}` : heard && !heard.done ? 'ended before it was done' : '';
+    const why = r.why === 'time' ? `stopped after ${worker.minutes} minutes` : r.why === 'you' ? 'was stopped by you' : broke || (other ? 'answered in another session, so it does not remember this task'
+      : mode === 'reviewer' && !same ? (before && after ? 'the reviewer changed files, so this review does not count' : 'Git could not compare the files, so this review does not count')
+        : !handover ? 'said nothing at the end' : judge ? judged.why ?? '' : role === 'reviewer' && !verdict ? 'the review ended without a verdict' : '');
+    // An agent may write about limits in its handover, so only the words of a program that ended badly or without one count.
+    const limit = (broke || !handover) && LIMIT.test([heard?.error ?? '', end(at('log'), 600), heard ? '' : lastLine(handover).slice(0, 200)].join('\n'));
+    const fault = !!why && !r.why && (((broke || !handover) && seconds() < SOON) || limit);
+    // In the list nobody sees what else it said, so its last words are part of the reason.
+    const words = fault && more?.place && !heard?.error ? line(lastLine(end(at('log'), 600) || handover)).slice(0, 200) : '';
+    return { ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ok: !why, why: words ? `${why}: ${words}` : why, ...(r.why === 'you' ? { told: true } : {}), ...(fault ? { fault } : {}), verdict, ...(why ? {} : judged), changed: !same, handover };
+  }
 }

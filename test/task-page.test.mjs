@@ -17,6 +17,7 @@ import { load, reported, said, standing } from '../src/run.mjs';
 import { choices, frame, readToEnd } from '../src/screen.mjs';
 import { taskLine, taskOf } from '../src/tasks.mjs';
 import { CLI, project } from './helpers.mjs';
+import { waitFor } from './wait.mjs';
 
 const now = Date.parse('2026-12-26T12:00:00Z');
 const began = '2026-12-26T11:50:00Z';
@@ -39,6 +40,16 @@ test('the page of a finished review shows the way, who did it, what changed and 
   shows(state, { width: 80, height: 24 }); shows(state, { width: 60, height: 14 });
   assert.match(shows(at(run(built, passed, did(3, 'build', 'builder', 'claude', { next: 'merge', changed: true })))), /Files changed after this review/);
   assert.match(shows(at(run({ ...built, next: 'merge' }))), /Nobody has reviewed this/);
+});
+
+test('a task that is done without a change says why, and offers no change to look at', () => {
+  const t = taskOf(run({ ...built, next: 'end', changed: false, nothing: 'the date was right', handover: 'Tried it.\nNo change: the date was right' }));
+  const line = taskLine(t);
+  assert.equal(t.state, 'end');
+  assert.deepEqual(line.parts, [['Now', ['Done without a change: the date was right']]]);
+  assert.ok(!line.acts.some((a) => a.diff));
+  const sent = taskOf(run({ ...built, next: 'end', nothing: 'the date was right' }, did(2, 'build', 'person', 'you', { next: 'end' })));
+  assert.equal(sent.nothing, null);
 });
 
 test('Enter has the own agent do it only after its words were read, b sends it back to who built it', () => {
@@ -299,8 +310,7 @@ test('while it works its steps can be read, and nothing can be said to it', { sk
   const r = rig();
   const child = spawn(process.execPath, [CLI, 'run', 'SLEEP'], { cwd: r.dir, env: r.env, stdio: 'ignore' });
   const over = new Promise((done) => child.on('exit', done));
-  let live = null;
-  for (let i = 0; i < 100 && live?.items[0]?.state !== 'done'; i++) { await new Promise((w) => setTimeout(w, 100)); try { live = r.within(() => liveOf(load(r.id()))); } catch { /* not there yet */ } }
+  const live = await waitFor(() => { try { const l = r.within(() => liveOf(load(r.id()))); return l?.items[0]?.state === 'done' && l; } catch { return null; /* not there yet */ } }, 'its first step');
   assert.deepEqual(live.items.map((i) => [i.what, i.state]), [['Read a.txt', 'done']]);
   assert.match(r.go('--on', r.id(), '--say', 'hello').stderr, /can't reach it before it ends/);
   child.kill('SIGTERM');

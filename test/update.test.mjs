@@ -9,6 +9,7 @@ import { endAll } from '../src/factories.mjs';
 import { press } from '../src/open.mjs';
 import { frame } from '../src/screen.mjs';
 import { byNpm, fromTags, kindOf, latest, mayLook, newer, update } from '../src/update.mjs';
+import { waitFor } from './wait.mjs';
 
 const top = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'of-update-')));
 process.env.OPENFACTORY_HOME = path.join(top, 'home');
@@ -63,16 +64,18 @@ test('the look never starts a git or npm that the project brings, and leaving en
   const project = path.join(top, 'project'); const outside = path.join(top, 'tools');
   const put = (dir, name, text) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n${text}\n`, { mode: 0o755 }); };
   for (const dir of [path.join(project, 'bin'), path.join(project, 'node_modules', '.bin')]) for (const name of ['git', 'npm']) put(dir, name, `touch "${path.join(top, 'ran')}"; echo 9.9.9`);
-  put(outside, 'npm', 'echo 1.2.3'); put(outside, 'git', 'exec sleep 30');
+  const its = path.join(top, 'npm.pid'); put(outside, 'npm', `echo $$ > "${its}"; echo 1.2.3`); put(outside, 'git', 'exec sleep 90');
   const [was, wasPath] = [process.cwd(), process.env.PATH];
   try {
     process.chdir(project);
     process.env.PATH = [path.join(project, 'node_modules', '.bin'), path.join(project, 'bin'), outside, '/bin', '/usr/bin'].join(path.delimiter);
-    const began = Date.now();
-    const asked = latest();
-    setTimeout(endAll, 2500);
+    const asked = latest({ ms: 90_000 }); // so only leaving ends the git that hangs in time
+    await waitFor(() => { try { process.kill(Number(fs.readFileSync(its, 'utf8')), 0); return false; } catch (e) { return e.code === 'ESRCH'; } }, 'the end of npm');
+    await new Promise((r) => setTimeout(r, 100)); // what it printed is read by then
+    const left = Date.now();
+    endAll();
     assert.deepEqual(await asked, { version: '1.2.3', from: '@agentlylabs/openfactory@1.2.3' });
-    assert.ok(Date.now() - began < 7000);
+    assert.ok(Date.now() - left < 4500);
     assert.equal(fs.existsSync(path.join(top, 'ran')), false);
-  } finally { process.chdir(was); process.env.PATH = wasPath; }
+  } finally { endAll(); process.chdir(was); process.env.PATH = wasPath; }
 });

@@ -25,7 +25,7 @@ import { wishOf } from './home.mjs';
 import { actOf } from './keymap.mjs';
 import { clean } from './keys.mjs';
 import { choose, chosenFor } from './roles.mjs';
-import { own, apart, home, keepNew, list, load, newLog, stopRun, wokeAt, workers } from './run.mjs';
+import { own, apart, home, keepNew, list, load, newLog, stopStep, wokeAt, workers } from './run.mjs';
 import { OURS, removeChat, canChat, chatOf, chats, changeWait, leaves, newChatIn, send, sendAfter, sendWait, stopChat, takeBack, tellOf, waitIn } from './chats.mjs';
 import { callOf, firstToTell, newestOf } from './pulse.mjs';
 import { chatRoom, canHint, others, roomOf, talkingTo, hasSide, stops, arrange, choices, frame, inside, opening, page, readToEnd, roomIn, settle, TABS, topOf } from './screen.mjs';
@@ -727,11 +727,12 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       }));
     };
     const stopTask = (id, n) => {
-      const { at, steps } = load(id);
+      const run = load(id);
+      const { at, steps } = run;
       const s = steps.at(-1);
       if (n && s?.n !== n) return;
       let ours = true;
-      if (s?.running && s.pid) try { ours = stopRun(s.pid, s.born); } catch { /* it just ended */ }
+      if (s?.running && s.pid) try { ours = stopStep(run, s); } catch { /* it just ended */ }
       if (!ours) { if (ours === false) try { keepNew(at, `${s.n}.gone`, ''); } catch { /* another screen was first */ } tasksAt = 0; state = { ...state, note: notStopped(ours) }; return; }
       state = { ...state, sent: { id: `task:${id}`, steps: load(id).steps.length, says: 'Stopping …' } };
       soon = Date.now() + 6000;

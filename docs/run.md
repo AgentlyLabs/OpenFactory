@@ -31,6 +31,9 @@ step, and ends by saying where the work goes next: on, or back when a review fou
   it do that step, and `--on <id> --next <step>` goes on after it. `--next end` closes the task. Add `--answer "..."` to say what
   the next one should know, like why it failed when it was live.
 - **A question stops it too.** `--on <id> --answer "..."` replies. The one who asked goes on, and everyone after sees what you decided.
+- **Nothing had to change?** When a bug turns out to be none, whoever builds ends its last message with `No change: <why>`. The task is then done
+  without a change, with that reason, and nobody reviews an empty one. It counts only when no file differs from the start of the task. Otherwise
+  the step stops and says so. A step that only reads can't end a task this way.
 - **A step that uses something you decide about first,** an extension with `asks: yes`, waits for `--next <step>`, whoever does it. Any other `Asks`
   line is told to the agent, which then asks where it applies.
 - **It follows the pages as they were last committed,** because the agents work in a copy that holds only that.
@@ -52,6 +55,47 @@ The agent that did the newest step goes on in its own session, in the same folde
 - **A change moves on from that step,** like after any other. Where your workflow has a review next, it is reviewed again, and whoever goes on knows what you said.
 - **Nothing reaches an agent while it works.** Wait until it ended, or stop it.
 - It works with Claude Code and Codex, started the way we start them. A worker with its own `run` line keeps no session we know of.
+
+## A list of tasks, and places that work on it
+
+```bash
+openfactory task "Refuse an empty note" --workflow bug
+openfactory start builder --count 2 --with claude
+openfactory start reviewer --with codex
+openfactory tasks
+```
+
+A **place** is a process that keeps running when the terminal closes. It takes the next task its role can do, has one step of it done by a fresh agent,
+just as [`run`](#follow-a-whole-workflow) does, and takes the next. With nothing to do it waits, and asks no AI anything. Places are called `builder-1`, `builder-2` and so on.
+
+| Command | What it does |
+|---|---|
+| `task "<task>"` | Puts a task on the list. `--workflow <name>` can be left out when there is only one |
+| `task --first <id>`, `task --back <id>` | Puts one before the others, or takes it off the list, until it is begun. `--first` also puts one on again |
+| `tasks` | The list, and what each task waits for. `--json` for a program. `--at-once <n>` says how many tasks of a project may be in work |
+| `agents` | Every place in every project, and the task and step it is on. `--json` for a program |
+| `look <name>` | What its agents say, step after step. Ctrl-C ends only the looking |
+| `stop <name>` | Ends the place and the step it is on, with all it started. Another place can do that step again. One that is down already stays stopped. A role or `all` works too, in every project |
+| `restart <name>` | Starts it again. A role or `all` starts only the places that went down by themselves, like after a restart of the computer |
+
+- **A task waits for you where `run` stops:** at a question, at a step of a role that neither edits nor reviews, like merging, before something you decide
+  about first, and when a step ended without a usable result. `tasks` says which, with the command that goes on: `run --on <id> --answer "..."` or `--next <step>`. A place does the rest.
+- **One step is only ever done by one place.** When a place is cut off, its step is done again from the last handover, but only once its agent is
+  surely gone too. That agent has no time limit any more, and `stop <name>` ends it. A step that was cut off twice waits for you.
+- **A fault doesn't end a place.** Something wrong with one task, like a folder that is gone, makes that task wait for you, with the command that repairs or drops it. What was not committed in such a folder is gone.
+  Something wrong with the project or your `workers.json` makes the place wait and say so in `agents`, until it is right again.
+- **A worker that breaks off costs no task.** When a step ends with an error in its first five minutes, or its program says that a limit is reached, the task stays on the
+  list and the place waits 1, 5, 15 and then 30 minutes. A task waits for you when that happened three times while another went well with the same worker, and in any case after five times in a row.
+- **At most 3 tasks of a project are in work at once.** `openfactory tasks --at-once 5` changes that, for you and every project on this computer. A task that waits for
+  you doesn't count, and asks for room again after your answer or `--say`. Work that is begun goes before new work.
+- **An overloaded computer gets no new step.** That is when its processors are more than 95% busy. A place looks before each step. Steps that run go on.
+- **A place works with one account and never changes to another.** When that isn't signed in or its plan is nearly used up, it waits, says so in `agents`,
+  and asks again every five minutes.
+- The way of a task is the one its page had when you put it on the list. Its folder and branch are made from the last commit when it is begun.
+- **A finished task opens again when you go on with it,** like with `run --on <id> --say "..."`.
+- What an agent cut loose from itself is not found when you stop its place.
+- The list is in `~/.openfactory/order/`, the places are in `~/.openfactory/agents/`. Nothing cleans up for you, and the name of a place is not given twice.
+- On Windows `start` refuses. A server that ends all your programs when you sign out ends places too: on Linux with systemd, `loginctl enable-linger` prevents that.
 
 ## Choose an AI for each role
 
@@ -123,7 +167,7 @@ turn tokens into money. A missing or invalid file supplies no counts. Built-in a
 - **Only in a project you trust.** The agent runs the project's checks, which is its code, and Claude Code also runs the hooks in its settings.
 - **What the agent may do is up to its own permissions.** Claude Code starts in auto mode and Codex in its sandbox, both without the MCP tools you
   connected for yourself. Staying in its folder is told to it, and not enforced by us. Your own `run` line changes how it starts.
-- **Pushing is locked in Git,** for every agent that `run` starts, only while it works: an address leads nowhere when something is pushed there.
+- **Pushing is locked in Git,** for every agent that `run` or a place starts, only while it works: an address leads nowhere when something is pushed there.
   Fetching goes on. In Claude Code, started our way, `gh pr merge`, `gh release` and `npm publish` are refused too.
 - **The lock stops an agent that forgets, not one that sets out to get around it.** It needs Git 2.31, and 2.46 for a remote with a push address of its
   own. With a `pushInsteadOf` rule in your own settings, it holds for the remotes the project had at the start, not for an address the agent makes up.

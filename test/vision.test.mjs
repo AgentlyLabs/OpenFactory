@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { answerOf, newChatIn, send } from '../src/chats.mjs';
+import { answerOf, chatOf, newChatIn, send } from '../src/chats.mjs';
 import { projectFolder } from '../src/base.mjs';
 import { plain, size } from '../src/draw.mjs';
 import { NOTHING } from '../src/factories.mjs';
@@ -15,6 +15,7 @@ import { linesOf } from '../src/lines.mjs';
 import { changesOf } from '../src/change.mjs';
 import { folderFrom, press } from '../src/open.mjs';
 import { choices, frame, settle, talkingTo } from '../src/screen.mjs';
+import { waitFor } from './wait.mjs';
 
 const dims = { width: 132, height: 44 };
 const text = (state, d = dims) => frame(state, d).map(plain).join('\n');
@@ -143,7 +144,7 @@ test('what was allowed holds in its chat only, and working by itself until it is
   fs.writeFileSync(file, `#!${process.execPath}\nimport fs from 'node:fs';fs.readFileSync(0);fs.appendFileSync(${JSON.stringify(path.join(top, 'calls'))}, JSON.stringify(process.argv.slice(2)) + '\\n');console.log(JSON.stringify({ type: 'result', is_error: false }));`, { mode: 0o755 });
   const who = { name: 'claude-code', agent: 'claude-code', title: 'Claude Code', env: {} };
   const calls = () => (fs.existsSync(path.join(top, 'calls')) ? fs.readFileSync(path.join(top, 'calls'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
-  const go = async (id, more) => { const n = calls().length; send(id, who, 'hi', { file, env: process.env, ...more }); for (let i = 0; i < 200 && calls().length === n; i += 1) await new Promise((r) => setTimeout(r, 40)); await new Promise((r) => setTimeout(r, 150)); return calls().at(-1); };
+  const go = async (id, more) => { send(id, who, 'hi', { file, env: process.env, ...more }); await waitFor(() => { const c = chatOf(id); return c.turns.at(-1).done && !c.running; }, 'the end of the answer'); return calls().at(-1); };
   const after = (a, k) => { const i = a.indexOf(k); return i < 0 ? [] : a.slice(i + 1); };
   const id = newChatIn(top, 'one');
   assert.deepEqual(after(await go(id), '--allowedTools'), []);

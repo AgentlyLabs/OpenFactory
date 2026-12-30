@@ -87,6 +87,35 @@ test('a way the page does not have, a reader that writes and a worker that fails
   }
 });
 
+test('when nothing has to change, whoever builds ends the task with the reason, and nobody reviews it', () => {
+  const r = rig("console.log(told.includes('No change: <why>')?'Tried it\\n**No change: the page is right.**':'Next: read')", '');
+  const x = r.run('x', '--workflow', 'page');
+  assert.equal(x.status, 0, x.stdout + x.stderr);
+  assert.deepEqual(r.steps(), [['write', 'writer', 'end']]);
+  assert.match(x.stdout, /Done without a change: the page is right\.\nIts folder is/);
+  assert.match(r.run().stdout, /writer w: done without a change/);
+  assert.match(r.run('--on', r.id()).stdout, /Done without a change/);
+  // The person can still send it on, and then it is no longer done without a change.
+  assert.match(r.run('--on', r.id(), '--next', 'publish').stdout, /"Publish" is for lead/);
+});
+
+test('work that changed something is never done without a change, and a reader cannot say so', () => {
+  const none = "console.log('No change: all is well')";
+  const git = (...a) => `require('child_process').execFileSync('git',${JSON.stringify(['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a])});`;
+  const commit = `fs.writeFileSync('page.txt','x');${git('add', '-A')}${git('commit', '-qm', 'two')}`;
+  for (const made of ["fs.writeFileSync('page.txt','x');", "fs.appendFileSync('factory/factory.json',' ');", commit, `${commit}${git('checkout', '-q', '--detach', 'HEAD~1')}`]) {
+    const x = rig(made + none, '').run('x', '--workflow', 'page');
+    assert.equal(x.status, 1);
+    assert.match(x.stdout, /"Write" stopped: said that nothing has to change, but the work differs from the start/);
+  }
+  // What an earlier step left counts too, and what was taken back does not.
+  const later = rig(`if(fs.existsSync('page.txt')){${none}}else{${WRITE}}`, "console.log('Next: write')").run('x', '--workflow', 'page');
+  assert.match(later.stdout, /the work differs from the start/);
+  assert.equal(rig(`${commit}${git('revert', '--no-edit', 'HEAD')}${none}`, '').run('x', '--workflow', 'page').status, 0);
+  assert.match(rig(WRITE, `console.log(told.includes('No change: <why>'));${none}`).run('x', '--workflow', 'page').stdout, /^false[\s\S]*did not say which step comes next/);
+  assert.match(rig("console.log('No change:')", '').run('x', '--workflow', 'page').stdout, /did not say which step comes next/);
+});
+
 test('a worker that rewrites the pages does not change its own way', () => {
   const r = rig("fs.writeFileSync('factory/workflows/page.md','');fs.writeFileSync('factory/roles/lead.md','edits: yes');console.log('Next: read')", "console.log('Next: publish')");
   assert.match(r.run('x', '--workflow', 'page').stdout, /"Publish" is for lead/);

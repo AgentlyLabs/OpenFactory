@@ -1,5 +1,6 @@
 name: release
 # A version tag prepares the package on npm. It is public only after a maintainer approves it there, with their second factor.
+# The version's page under "Releases" gets its text from CHANGELOG.md.
 on:
   push:
     tags: ['v*']
@@ -10,6 +11,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    outputs:
+      notes: ${{ steps.notes.outputs.notes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,6 +26,12 @@ jobs:
           [ "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")" ]
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/development
+      - name: The changelog has a part for this version
+        id: notes
+        run: |
+          node scripts/release-notes.mjs > "$RUNNER_TEMP/notes.md"
+          end="end-$(openssl rand -hex 16)"
+          { echo "notes<<$end"; cat "$RUNNER_TEMP/notes.md"; echo "$end"; } >> "$GITHUB_OUTPUT"
       - run: npm test
   # Only this job can speak to npm, and it runs none of our code.
   npm:
@@ -42,3 +51,23 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
       - run: npx --yes npm@11.21.3 stage publish --ignore-scripts
+  # Only this job can write to the repo, which a release needs, and it runs none of our code: the text comes from the first job.
+  github:
+    needs: [test, npm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: The release page has the text of the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NOTES: ${{ needs.test.outputs.notes }}
+        run: |
+          # There already when a maintainer made the page first, or when this job runs again.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --notes "$NOTES"
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "$NOTES"
+          fi
