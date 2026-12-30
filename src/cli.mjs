@@ -30,6 +30,7 @@ import { addTask, flowFor, move, taskId, needs, tasks as listed } from './list.m
 import { answer as answerTo, goesNow, need, noteFor, toNeed, toNeeds } from './needs.mjs';
 import { byPerson, doerOf, flowOf, follow as goAlong, talk, teamOf as rolesOf, whereTo, before as earlier } from './flow.mjs';
 import { assign, whoDoes, chosenFor } from './roles.mjs';
+import { allow, allowed, inShort, roomOf, TERMS } from './standin.mjs';
 import { greets, set, withPresets } from './who.mjs';
 import { goals, toGoals } from './goals.mjs';
 import { save, saved, teamIn, teamOf } from './teams.mjs';
@@ -51,7 +52,7 @@ const JOBS = {
 
 const HELP = `${COMMAND} ${pkg.version}
 Sets up a project for coding agents, and tests it against the OpenFactory standard. Sends nothing.
-"new" and "setup" add the building blocks that are missing, as new files. "run", "start" and "restart" start agents of yours. "task", "answer" and "note" write down what you say. All the others only read.
+"new" and "setup" add the building blocks that are missing, as new files. "run", "start" and "restart" start agents of yours. "task", "answer", "note" and "allow" write down what you say. All the others only read.
 
   ${COMMAND} new               start a project in an empty folder
   ${COMMAND} setup [folder]    set up a project that has code (--plan shows the files and writes none)
@@ -97,6 +98,8 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
                               words for a task that runs or waits its turn: the next step reads them, once
   ${COMMAND} start <role>      start a place: it keeps running when this terminal closes, and has one step after another of that role
                               done by a fresh agent. --count <n> starts several, --with <worker> says which AI. macOS and Linux
+  ${COMMAND} allow <worker>    let it stand in, in every project, when the worker of a place has no room. Several names at once are fine
+                              Alone it lists who may, and how much room each has. --not <worker> takes one back
   ${COMMAND} agents            every place, and which task and step it is on (--json)
   ${COMMAND} look <name>       what its agents say, until it ends or you press Ctrl-C. The place goes on
   ${COMMAND} stop <name>       end a place and the step it is on. The task stays, for another place. A role or "all" works too, in every project
@@ -289,6 +292,30 @@ async function runCrew(command, argv) {
   } catch (e) { return say(clean(e.message)); }
 }
 
+// Which accounts may stand in when the worker of a place has no room: only what the person says here or on the screen, for every project.
+async function tellAllow(argv) {
+  const back = argv[0] === '--not' && !!argv.shift();
+  const wrong = argv.find((a) => a.startsWith('-'));
+  if (wrong) return fail(`Unknown option ${wrong}`);
+  if (back && !argv.length) return fail('allow --not takes the name of a worker');
+  if (fs.existsSync('allow') && fs.statSync('allow').isDirectory()) console.error(`There is a folder called allow here too. To look at it as a project: ${COMMAND} ./allow\n`);
+  try {
+    const all = withPresets(workers(AGENTS, '.'));
+    const known = all.map((w) => w.name);
+    if (argv.length) {
+      const first = allow(argv, known, !back);
+      return console.log(back ? `Taken back: ${argv.join(', ')}. A step that is done right now goes to its end.` : `Allowed, in every project: ${argv.join(', ')}. A place takes it when its own worker has no room.${first ? `\n${TERMS}` : ''}`);
+    }
+    const names = allowed();
+    if (!names.length) return console.log(`No account may stand in, so a place waits when its worker has no room.\nTo allow one: ${COMMAND} allow <worker>. There are: ${known.join(', ') || 'none'}`);
+    // It can take seconds. Only a person who looks at it is told, and no program that reads it.
+    if (process.stdout.isTTY && process.stderr.isTTY) console.error('Asking the accounts how much room they have. This can take a few seconds.');
+    const rooms = await Promise.all(names.map(async (n) => { const w = all.find((x) => x.name === n); return inShort(w ? await roomOf(w) : { why: 'away' }); }));
+    const width = Math.max(...names.map((n) => n.length));
+    return console.log(lines(`These may stand in when the worker of a place has no room:\n${names.map((n, i) => `  ${n.padEnd(width)}  ${rooms[i]}`).join('\n')}`));
+  } catch (e) { return say(clean(e.message)); }
+}
+
 // What waits for the person, their answer to it, and words for a task that goes on. None of these starts an agent.
 function tellNeeds(command, argv) {
   leaveHook();
@@ -473,6 +500,7 @@ const paint = (s, colour) => (process.stdout.isTTY && !process.env.NO_COLOR ? `\
 async function main(argv) {
   if (argv[0] === 'run' && !argv.includes('--help')) return runTask(argv.slice(1));
   if (['task', 'tasks', 'start', 'agents', 'look', 'stop', 'restart'].includes(argv[0]) && !argv.includes('--help')) return runCrew(argv[0], argv.slice(1));
+  if (argv[0] === 'allow' && !argv.includes('--help')) return tellAllow(argv.slice(1));
   if (['needs', 'answer', 'note'].includes(argv[0]) && !argv.includes('--help')) return tellNeeds(argv[0], argv.slice(1));
   // A person who starts it plainly gets the screen. An agent has no terminal, and gets the audit.
   if (!argv.length && atTerminal()) return openAll([]);

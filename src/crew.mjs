@@ -5,23 +5,23 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { accounts, askAccount, FULL, usable } from './accounts.mjs';
 import { ago } from './doing.mjs';
 import { answerOf } from './events.mjs';
-import { doStep, factoryOf } from './flow.mjs';
+import { doStep, factoryOf, reading, whereTo } from './flow.mjs';
 import { cut, whole } from './draw.mjs';
 import { clean, cleanLines, seen } from './keys.mjs';
 import { taker } from './list.mjs';
-import { claim, home, installed, keepNew, lastNumber, list, lives, own, part, self, stepsIn, stopRun, under, wokeAt, written } from './run.mjs';
+import { claim, home, installed, keepNew, lastNumber, list, lives, load, own, part, self, stepsIn, stopRun, under, wokeAt, written } from './run.mjs';
+import { doneBy } from './roles.mjs';
 import { git } from './read.mjs';
 import { lastOf, pulseOf, quietFor } from './pulse.mjs';
+import { allowed, ASK, brokeAtLimit, whoHasRoom } from './standin.mjs';
 import { KINDS, plain } from './tasks.mjs';
 import { atOnce, settings } from './who.mjs';
 
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url));
 const RECENT = 200_000; // of a report: what "look" begins with
 const MOST = 8_000_000;
-const ASK = 300_000; // what an account said about its plan holds for this long
 const PAUSES = [1, 5, 15, 30]; // minutes, after a worker broke off once, twice and so on
 const clock = () => performance.now(); // nobody can set this one back
 const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
@@ -79,28 +79,30 @@ export async function stay(name, workers) {
   };
   const work = taker(p);
   const owed = []; // what could not be written yet, like on a full disk
-  let [limit, limitAt, askedAt, sound, broke] = [3, -Infinity, -Infinity, '', 0];
+  let [limit, limitAt, sound] = [3, -Infinity, ''];
+  const broke = new Map(); // how often in a row each worker broke off here
+  let [after, rest] = [0, null]; // when its own worker broke off last, and how long it would rest if nobody else were allowed
   let faulty = null; // the pages of a commit that have a mistake
+
+  /** Whether the next step of a task only reads, and what was done before it. */
+  const kindOf = (id) => { const run = load(id); const { at } = whereTo(run); return { steps: run.steps, reads: !!at && !!run.flow.roles[p.role] && reading(run.flow, at, p.role) }; };
 
   /** Does one thing, and says for how long to wait then. */
   async function round() {
     while (owed.length) { owed[0](); owed.shift(); }
     if (!fs.existsSync(p.project)) throw new Error(`The folder of the project is not here: ${p.project}`);
     if (clock() - limitAt > 5000) [limit, limitAt] = [atOnce(), clock()];
-    if (!work.next(limit)) { tell(''); return 1500; }
+    const t0 = work.next(limit);
+    if (!t0) { tell(''); return 1500; }
     if (await overloaded()) { tell('this computer is overloaded, so no new step starts. Its processors have no pause'); return 5000; }
-    const worker = workers(p.project).find((w) => w.name === p.worker);
-    if (!worker) throw new Error(`The worker ${p.worker} is not here any more`);
-    if (clock() - askedAt > ASK) {
-      const a = accounts().find((x) => x.name === (worker.of ?? worker.name));
-      const now = a && await askAccount(a);
-      // A model can have a limit of its own.
-      const own = worker.model && now?.limits.find((l) => l.used >= FULL && l.title.toLowerCase().includes(worker.model.toLowerCase()));
-      if (now && (own || !usable(now))) { tell(now.state === 'out' ? `${p.worker} is not signed in` : now.state === 'gone' ? `${p.worker} is not installed` : `the plan of ${p.worker} is nearly used up`, ASK); return ASK; }
-      askedAt = clock();
-    }
+    const spare = allowed().some((n) => n !== p.worker);
+    const pause = (why, ms) => { work.leave(t0.id); tell(why, ms); return ms; };
+    if (!spare && rest && clock() < rest.at) return pause(rest.why, rest.at - clock());
+    const { worker, stands, none, until } = await whoHasRoom({ name: p.worker, all: workers(p.project), project: p.project, after, ...(spare ? kindOf(t0.id) : {}) });
+    if (none) return pause(none, Math.max(60_000, Math.min(ASK, until - Date.now())));
+    if (stands && !allowed().includes(worker.name)) return 0; // taken back while the others were asked
     const next = work.next(limit); // only now: other places took work in the seconds that passed
-    if (!next) return 200;
+    if (!next || (spare && (next.id !== t0.id || next.last !== t0.last))) return 200;
     // Work that was begun goes its way. Something new starts from the pages of now, so they have to be right.
     const head = next.begins ? git(p.project, ['rev-parse', '-q', '--verify', 'HEAD']).stdout.trim() : sound;
     if (next.begins && (!head || head !== sound)) {
@@ -109,24 +111,28 @@ export async function stay(name, workers) {
     }
     let [s, id] = [null, next.id];
     try {
-      const t = work.take(limit);
+      const t = work.take(limit, spare ? next.id : undefined);
       if (!t) return 200;
       id = t.run.id;
       tell('');
       working = true;
-      s = await doStep(t.run, t.at, worker, { place: name });
+      s = await doStep(t.run, t.at, worker, { place: name, spare, ...(stands ? { stands } : {}) });
     } catch (e) {
       if (e.taken) return 0;
       if (e.owed) owed.push(e.owed);
       [s, id] = [{ fault: true, why: clean(e.message) }, e.id ?? id];
     } finally { working = false; if (ending) process.exit(0); }
-    if (!s.fault) { if (s.ok) broke = 0; return 0; }
+    if (!s.fault) { if (s.ok) broke.delete(worker.name); return 0; }
     if (work.damaged(id)) return 0;
-    askedAt = -Infinity;
-    const ms = PAUSES[Math.min(broke, PAUSES.length - 1)] * 60_000;
-    broke += 1;
-    work.blame(id, p.worker);
-    tell(`${p.worker} broke off: ${clean(s.why)}`, ms);
+    const times = broke.get(worker.name) ?? 0;
+    const ms = PAUSES[Math.min(times, PAUSES.length - 1)] * 60_000;
+    const why = `${worker.name} broke off: ${clean(s.why)}`;
+    broke.set(worker.name, times + 1);
+    if (worker.name === p.worker) after = Date.now();
+    // At a limit another account does the step again at once.
+    if (s.passes) { rest = worker.name === p.worker ? { why, at: clock() + ms } : null; brokeAtLimit(worker, Math.max(ASK, ms)); return 0; }
+    work.blame(id, worker.name);
+    tell(why, ms);
     return ms;
   }
   while (isHere()) {
@@ -217,19 +223,19 @@ export function states({ now = Date.now(), set = settings(), awake = wokeAt() } 
     const stop = path.join(p.at, `${p.last}.stop`);
     const [state, since] = s?.running ? (!at ? ['waiting', null] : quietFor(sign, { now, set, awake }) ? ['quiet', sign] : ['working', Date.parse(at.s.began)])
       : isStopped(p) ? ['stopped', written(stop).mtimeMs] : ['lost', null];
-    return { name: p.name, role: p.role, worker: p.worker, project: p.project, state, since: since && new Date(since).toISOString(), ...(at ? { task: at.run.id, words: at.run.task, step: plain(at.run.flow.steps.find((x) => x.id === at.s.step)?.title ?? at.s.step) } : {}), why: says.why ?? '', ...(says.until ? { until: says.until } : {}), last };
+    return { name: p.name, role: p.role, worker: p.worker, project: p.project, state, since: since && new Date(since).toISOString(), ...(at?.s.stands ? { stands: at.s.stands, by: doneBy(at.s) } : {}), ...(at ? { task: at.run.id, words: at.run.task, step: plain(at.run.flow.steps.find((x) => x.id === at.s.step)?.title ?? at.s.step) } : {}), why: says.why ?? '', ...(says.until ? { until: says.until } : {}), last };
   });
 }
 
 const SAYS = { working: 'working, began', quiet: 'quiet, last sign', waiting: 'waiting for work', stopped: 'stopped', lost: 'lost: cut off from outside' };
 const soon = (iso) => { const m = Math.ceil((Date.parse(iso) - Date.now()) / 60_000); return m > 1 ? `in ${m} min` : 'within a minute'; };
-const reason = (s) => `${short(s.why, 160).replace(/[.]$/, '')}${s.until ? `. Tries again ${soon(s.until)}` : ''}`;
+const reason = (s) => `${short(s.why, 300).replace(/[.]$/, '')}${s.until ? `. Tries again ${soon(s.until)}` : ''}`;
 const BACK = 'To start it again: openfactory restart all';
 const short = (t, n) => { const l = seen(clean(t.split('\n')[0])); return l.length > n ? `${l.slice(0, n - 1)}…` : l; };
 const when = (s) => (s.since ? ago({ at: Date.parse(s.since) }, Date.now()) : '');
 const table = (rows) => { const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length))); return rows.map((r) => `  ${r.map((x, i) => (i < r.length - 1 ? x.padEnd(w[i]) : x)).join('  ')}`.trimEnd()).join('\n'); };
 const byProject = (all, lines) => [...new Set(all.map((x) => x.project))].map((p) => `${p}\n${lines(all.filter((x) => x.project === p))}`).join('\n\n');
-export const toPlaces = (all) => byProject(all, (some) => table(some.map((s) => [s.name, s.worker, s.state === 'waiting' && s.why ? 'waiting' : `${SAYS[s.state]} ${when(s)}`.trimEnd(), s.task ? `${s.step}: "${short(s.words, 40)}"${s.last ? `  ${short(s.last, 60)}` : ''}` : s.why ? reason(s) : s.state === 'lost' ? BACK : ''])));
+export const toPlaces = (all) => byProject(all, (some) => table(some.map((s) => [s.name, s.by ?? s.worker, s.state === 'waiting' && s.why ? 'waiting' : `${SAYS[s.state]} ${when(s)}`.trimEnd(), s.task ? `${s.step}: "${short(s.words, 40)}"${s.last ? `  ${short(s.last, 60)}` : ''}` : s.why ? reason(s) : s.state === 'lost' ? BACK : ''])));
 const placesFor = (t, places) => places.filter((p) => p.role === t.role && p.project === t.project && ['working', 'quiet', 'waiting'].includes(p.state));
 /** Whether a place will do the next step of a task by itself, and nothing is in its way. */
 export const goesOn = (t, places) => t.state === 'next' && placesFor(t, places).some((p) => !p.why);
@@ -239,7 +245,7 @@ const behind = (words) => whole(seen(clean(words)), process.stdout.isTTY ? Math.
  *  own words, for the middle of a sentence. */
 export function waitsFor(t, places, { brief = false } = {}) {
   const rows = (...all) => (brief ? all[0].replace(/(\. \S+)?:$/, '') : all.join(`\n${' '.repeat(13)}`));
-  if (t.state === 'working') return `${t.step}, ${t.place ?? t.worker ?? 'somebody'}, began ${when(t)}`;
+  if (t.state === 'working') return `${t.step}, ${t.place ?? t.worker ?? 'somebody'}${t.by ? ` (${t.by})` : ''}, began ${when(t)}`;
   if (t.state === 'needs you') return rows(KINDS[t.kind], ...behind(t.why), ...(t.repair ? [`To get it back: ${t.repair}`, `To drop it: openfactory task --back ${t.short}`] : [`Then: openfactory ${t.go}`]));
   if (t.state === 'done') return `done, on the branch ${t.branch}`;
   const there = placesFor(t, places);

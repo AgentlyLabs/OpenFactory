@@ -107,9 +107,9 @@ export function keepNew(at, name, text) { begins(); fs.mkdirSync(at, { recursive
 /** A folder of ours under the home folder. */
 export function own(name) { begins(); const at = path.join(home(), name); fs.mkdirSync(at, { recursive: true, mode: 0o700 }); return at; }
 /** Deletes a chat, the note that a project is hidden, or counts and answers of an account that newer ones replaced, or the first name of
- *  a file that has its real one. The only place that deletes, and it reaches nothing but these four folders of ours. */
+ *  a file that has its real one. The only place that deletes, and it reaches nothing but these five folders of ours. */
 export function discard(kind, name) {
-  if (!['chats', 'hidden', 'counts', 'writing'].includes(kind) || !/^[a-z0-9][a-z0-9.-]*$/i.test(name)) throw new Error(`Not one of ours to delete: ${name}`);
+  if (!['chats', 'hidden', 'counts', 'heard', 'writing'].includes(kind) || !/^[a-z0-9][a-z0-9.-]*$/i.test(name)) throw new Error(`Not one of ours to delete: ${name}`);
   fs.rmSync(path.join(own(kind), name), { recursive: true });
 }
 let kept0 = 0;
@@ -301,7 +301,7 @@ export function stepsIn(at) {
     const ended = json(path.join(at, `${n}.json`));
     // One that can't be read says nothing and is passed over, unless somebody may be writing it now, on a disk without links.
     if (!begun && !ended) return Math.abs(Date.now() - written(path.join(at, `${n}.start`)).mtimeMs) < 10_000 ? [{ n, running: true, ok: false, why: 'is running', handover: '' }] : [];
-    if (ended || begun.role === 'person') return ended ?? begun;
+    if (ended || begun.role === 'person') return ended?.passes && fs.existsSync(path.join(at, `${n}.waits`)) ? { ...ended, passes: false } : ended ?? begun;
     // We may be gone while the worker lives on, so both count. The runner began before its step, and the worker within moments of it.
     const worker = json(path.join(at, `${n}.pid`));
     const { began, up } = begun;
@@ -357,9 +357,14 @@ export const lastLine = (text) => text.split('\n').at(-1).replace(/\t+/g, ' ').r
 
 /** The steps that say where a task stands: a question somebody only answered, or could not, moves nothing. */
 export const standing = (steps) => steps.slice(0, steps.findLastIndex((s) => !(s.asked && !s.running && (s.only || (!s.ok && s.changed === false)))) + 1);
-/** How often in a row the worker broke off at the step a task is at. Only what somebody did in between begins the count anew. */
-export const breaks = (steps) => steps.slice(steps.findLastIndex((s) => !s.fault && !s.told && !s.lost) + 1).filter((s) => s.fault);
+const inARow = (steps) => steps.slice(steps.findLastIndex((s) => !s.fault && !s.told && !s.lost) + 1).filter((s) => s.fault);
+/** How often in a row the worker broke off at the step a task is at. Only what somebody did in between begins the count anew. One that broke off at a limit and
+ *  `passes` the step on to another account counts only once nobody could take it. */
+export const breaks = (steps) => inARow(steps).filter((s) => !s.passes);
+/** The breaks in a row at a limit that were passed on to another account. */
+export const passedOn = (steps) => inARow(steps).filter((s) => s.passes);
 export const MOST_BREAKS = 5; // after so many the task waits for the person, whatever the others do
+export const MOST_TURNS = 10; // and after so many that were passed on: more than five, because one long step can meet several limits
 // The newest words of each role, oldest first: a step that broke off takes nothing away from what was said before it.
 // What came of a message of the person stands next to the handover it was about, and one that failed is no handover at all.
 export function said(all) {
@@ -419,8 +424,8 @@ const LIMIT = /\b(hit|reached|exceeded)\b[^.\n]{0,60}\b(limit|quota)\b|\b(limit|
 const SOON = 300; // seconds: an agent that breaks off before that has hardly begun with the task
 
 // `mode` is how the worker starts: one that builds, or one that only reads. In a workflow, `judge` reads its last line. `fault` in what comes back
-// says that the worker, its plan or this computer was in the way, and not the task.
-export async function step(run, worker, role, { mode = role, text = prompt(run, role), judge, more, session } = {}) {
+// says that the worker, its plan or this computer was in the way, and not the task. `spare` says that another account may take over at a limit.
+export async function step(run, worker, role, { mode = role, text = prompt(run, role), judge, more, session, spare } = {}) {
   const busy = run.steps.find((s) => s.running);
   if (busy) stop(`${busy.worker} is still at work on this task, as process ${Math.abs(busy.pid)}. Wait for it, or stop that process`);
   const file = installed(worker, [run.work, run.project]);
@@ -469,6 +474,6 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
     const fault = !!why && !r.why && (((broke || !handover) && seconds() < SOON) || limit);
     // In the list nobody sees what else it said, so its last words are part of the reason.
     const words = fault && more?.place && !heard?.error ? line(lastLine(end(at('log'), 600) || handover)).slice(0, 200) : '';
-    return { ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ok: !why, why: words ? `${why}: ${words}` : why, ...(r.why === 'you' ? { told: true } : {}), ...(fault ? { fault } : {}), verdict, ...(why ? {} : judged), changed: !same, handover };
+    return { ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ok: !why, why: words ? `${why}: ${words}` : why, ...(r.why === 'you' ? { told: true } : {}), ...(fault ? { fault, ...(limit && spare ? { passes: true } : {}) } : {}), verdict, ...(why ? {} : judged), changed: !same, handover };
   }
 }

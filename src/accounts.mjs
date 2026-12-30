@@ -1,5 +1,5 @@
 // The sign-ins of a person that can do work: what each has left, who is busy, and one more when they want it. Every agent signs in by itself,
-// in a folder of its own. We never open that folder's keys, and never move work to another account without the person.
+// in a folder of its own. We never open that folder's keys, and never move work to an account the person did not name or allow for it.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.27.0
+
+- **Work goes on when a plan runs out.** Allow other accounts once with `openfactory allow <worker>`. When the worker of a place is nearly used up, signed out or not installed, or breaks off at a limit half way, one of them does the step, with the same files and words. Nothing is allowed until you do it. [How it works](docs/run.md#when-a-plan-runs-out).
+- **Accounts don't take turns without end.** After ten breaks at a limit in a row, with nothing finished in between, the task waits for you.
+- **You see who stood in.** The step keeps it, and `agents`, `tasks`, `needs <id>` and the Work page say it: "claude-work for claude, whose plan is used up".
+- **When nobody has room,** a place says which accounts it asked, and when the first one has room again, where the account tells that.
+- **`y` on the page of your accounts** lets one stand in, or takes that back.
+- **Places share what an account said about its plan,** so each account is asked once in five minutes and not by every place.
+- **`allow` is a command now.** For a folder called like that, write `openfactory ./allow`.
+
 ## 1.26.0
 
 - **One list of everything that waits for you.** `openfactory needs` shows it over all your projects, the longest wait first: a question, a yes to go on, or stuck work, and what exactly is asked. `openfactory needs <id>` shows one of them whole, with the last handover, how to see the change, and the ways to go on. [How it works](docs/run.md#what-needs-you).

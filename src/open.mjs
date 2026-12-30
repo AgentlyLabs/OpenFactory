@@ -19,6 +19,7 @@ import { byRow, edit, nameOf, put } from './edit.mjs';
 import { ask, cleanEnv, endAll, NOTHING, statusOf, withTasks, copyOf, isIn } from './factories.mjs';
 import { finds, spot } from './find.mjs';
 import { doing } from './doing.mjs';
+import { allow as letStandIn, allowed, TERMS } from './standin.mjs';
 import { flowsOf } from './flow.mjs';
 import { withModels, fill, formOf, labelForm, newAccountForm, newFactory, newChat, newRole, newTask, presetForm, setForm } from './form.mjs';
 import { wishOf } from './home.mjs';
@@ -110,6 +111,7 @@ export function press({ sure, ...state }, key, { high = 20, long = Infinity, top
     case 'chats': return state.view === 'chats' ? state : go({ view: 'chats' });
     case 'accounts': return state.view === 'accounts' ? state : go({ view: 'accounts' });
     case 'factories': return go({ view: undefined, at: 0 });
+    case 'allow': return state.view === 'accounts' && !state.meet && here?.allow ? { ...state, act: { allow: here.allow } } : state;
     case 'settings': return state.view === 'settings' ? state : go({ view: 'settings' });
     case 'help': return { ...state, help: state.meet && state.view === 'accounts' ? 'connect' : 'page' };
     case 'new': return ['chats', 'home'].includes(state.view) ? start() : { ...state, act: { form: { kind: state.view === 'settings' ? 'preset' : state.view ? 'account' : state.at ? 'new' : 'factory' } } };
@@ -169,7 +171,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
   setDepth(depthOf(env));
   const calm = depthOf(env) === 0;
   return new Promise((resolve, reject) => {
-    const kept = () => ({ presets: presets(), set: settings() });
+    const kept = () => ({ presets: presets(), set: settings(), standIns: allowed() });
     let state = { factories, ...kept(), ...(first ? { view: first } : fresh ? { view: 'accounts', meet: true } : { view: 'home' }), writing: true, wish: {}, missing: [], high: inside(stdout.rows), beside: hasSide(stdout.columns), at: 0, tab: 0, from: 0, status: {}, tick: 0, awake: wokeAt() };
     let began = calm || first || state.set.opening === false ? 0 : Date.now();
     let last = [];
@@ -953,6 +955,10 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
         try { return act.signIn ? signIn(state.accounts.find((x) => x.name === act.signIn)) : signIn(newAccount(act.another, readyName(act.another, brandName(act.another)), { later: true }), true); } catch (e) { return wrong(clean(e.message)); }
       }
       if (act?.note) return wrong(act.note);
+      if (act?.allow) {
+        const on = allowed().includes(act.allow);
+        try { const first = letStandIn([act.allow], [act.allow], !on); state = settle({ ...state, ...kept(), note: `· ${act.allow} ${on ? 'does not stand in any more. A step it does now goes to its end' : `may stand in now, in every project, when the worker of a place has no room${first ? `. ${TERMS}` : ''}`}` }); } catch (e) { return wrong(clean(e.message)); }
+      }
       if (act?.toggle) { set(act.toggle, state.set[act.toggle] === false); state = { ...state, ...kept() }; }
       if (act?.turn) { set(act.turn, turnedOn(state.set, act.turn)); state = { ...state, ...kept() }; }
       if (act?.hand) { try { openHand(act.hand); } catch (e) { return wrong(clean(e.message)); } }

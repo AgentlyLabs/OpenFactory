@@ -154,9 +154,9 @@ export function fromTasks(tasks, folder, odd = []) {
   const mine = tasks.filter((t) => isIn(t, folder)).map((t) => ({ ...taskOf(t), ...pulseOf(t) }));
   return clean({
     tasks: mine,
-    working: mine.filter((t) => t.state === 'running').map((t) => ({ task: t.id, who: `${t.steps.at(-1).role}, ${t.steps.at(-1).worker}`, what: t.task, since: t.since })),
+    working: mine.filter((t) => t.state === 'running').map((t) => ({ task: t.id, who: `${t.steps.at(-1).role}, ${t.steps.at(-1).worker}`, what: t.task, since: t.since, instead: t.steps.at(-1).instead })),
     needs: [...odd.filter((t) => isIn({ project: t.project }, folder)).map((t) => ({ short: t.short, who: '', what: `${t.task}: ${t.why}`, since: t.since, closed: true, repair: t.repair, begins: !t.damaged })),
-      ...mine.filter((t) => ['failed', 'asks', 'waits'].includes(t.state) && !odd.some((o) => o.id === t.id)).map((t) => ({ task: t.id, short: t.short, who: t.person ? t.flow : t.worker, what: `${t.task}: ${t.state === 'failed' ? t.why : t.stop}`, since: t.ended }))],
+      ...mine.filter((t) => ['failed', 'asks', 'waits'].includes(t.state) && !odd.some((o) => o.id === t.id)).map((t) => ({ task: t.id, short: t.short, who: t.person ? t.flow : t.worker, what: `${t.task}: ${t.state === 'failed' ? t.why : t.stop}`, since: t.ended, instead: t.steps.at(-1)?.instead }))],
   });
 }
 // The longest wait first, like in `openfactory needs`. What doesn't say since when it waits comes after those.
