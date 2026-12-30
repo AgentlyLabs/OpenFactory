@@ -8,6 +8,7 @@ import { goals } from './goals.mjs';
 import { agents, projectOf, running as live } from './live.mjs';
 import { program, readInside, within } from './read.mjs';
 import { chosenFor } from './roles.mjs';
+import { oddOnes } from './list.mjs';
 import { discard, home, keepNew, list } from './run.mjs';
 import { pulseOf } from './pulse.mjs';
 import { taskOf } from './tasks.mjs';
@@ -138,16 +139,17 @@ export const ask = (command, args, cwd, { ms = 60_000, says = (l) => l.at(-1), r
 const items = (v) => (Array.isArray(v) ? v : []).filter((x) => text(x?.what)).map((x) => ({ who: text(x.who) ? x.who : '', what: x.what, since: Number.isFinite(Date.parse(x.since)) ? x.since : null, ...(text(x.why) ? { why: x.why } : {}), ...(/^https:\/\/\S+$/.test(x.link ?? '') ? { link: x.link } : {}), ...(x.closed === true ? { closed: true } : {}) }));
 
 /** What the tasks of `openfactory run` say about one folder: who is at work, what waits for a person, and what is through. */
-export function fromTasks(tasks, folder) {
+export function fromTasks(tasks, folder, odd = []) {
   const mine = tasks.filter((t) => isIn(t, folder)).map((t) => ({ ...taskOf(t), ...pulseOf(t) }));
   return clean({
     tasks: mine,
     working: mine.filter((t) => t.state === 'running').map((t) => ({ task: t.id, who: `${t.steps.at(-1).role}, ${t.steps.at(-1).worker}`, what: t.task, since: t.since })),
-    needs: mine.filter((t) => ['failed', 'asks', 'waits'].includes(t.state)).map((t) => ({ task: t.id, who: t.person ? t.flow : t.worker, what: `${t.task}: ${t.state === 'failed' ? t.why : t.stop}`, since: t.since })),
+    needs: [...odd.filter((t) => isIn({ project: t.project }, folder)).map((t) => ({ short: t.short, who: '', what: `${t.task}: ${t.why}`, since: t.since, closed: true, repair: t.repair, begins: !t.damaged })),
+      ...mine.filter((t) => ['failed', 'asks', 'waits'].includes(t.state) && !odd.some((o) => o.id === t.id)).map((t) => ({ task: t.id, short: t.short, who: t.person ? t.flow : t.worker, what: `${t.task}: ${t.state === 'failed' ? t.why : t.stop}`, since: t.since }))],
   });
 }
 /** A factory with its tasks as they are now. They are cheap to read, so the screen does it every few seconds. */
-export const withTasks = (s, tasks, folder) => { const own = fromTasks(tasks, folder); return { ...s, tasks: own.tasks, working: [...s.apart.working, ...own.working], needs: [...s.apart.needs, ...own.needs], live: s.apart.live || own.working.length > 0 }; };
+export const withTasks = (s, tasks, folder, odd) => { const own = fromTasks(tasks, folder, odd); return { ...s, tasks: own.tasks, working: [...s.apart.working, ...own.working], needs: [...s.apart.needs, ...own.needs], live: s.apart.live || own.working.length > 0 }; };
 
 /** How one factory is doing now. What could not be read says why, and never counts as fine. */
 export async function statusOf(factory, cli, now = () => Date.now()) {
@@ -165,8 +167,8 @@ export async function statusOf(factory, cli, now = () => Date.now()) {
   if (flow.error) lost('history', `Its history could not be read: ${flow.error}`);
   const lists = new Map((flow.value?.departments ?? []).map((d) => [d.id, d.pace]));
   for (const [id, p] of lists) if (p.partial) lost('history', `Some lines of ${p.branch} can't be read, so what "${id}" finished is counted too low`);
-  let tasks = [];
-  try { tasks = list(); } catch (e) { lost('tasks', `The tasks could not be read: ${e.message}`); }
+  let [tasks, odd] = [[], []];
+  try { [tasks, odd] = [list(), oddOnes()]; } catch (e) { lost('tasks', `The tasks could not be read: ${e.message}`); }
   let limits = {};
   try { limits = JSON.parse(readInside(factory.folder, '.openfactory.json')).watch ?? {}; } catch { if (fs.existsSync(path.join(factory.folder, '.openfactory.json'))) lost('limits', "Its .openfactory.json can't be read, so nobody knows its limits"); }
   const wrong = Object.entries(limits).filter(([, l]) => limitProblem(l));
@@ -188,5 +190,5 @@ export async function statusOf(factory, cli, now = () => Date.now()) {
     // Without a job that measures, the limits stand there unmeasured, which is what the person should see.
     numbers: watch(Object.fromEntries(Object.entries(limits).filter(([, l]) => !limitProblem(l))), [...(Array.isArray(told.value?.facts) ? told.value.facts : []).filter((f) => !limits[f?.id]?.from), ...counted(limits, flow.value?.pace, now())], now()),
     problems, unread, goals: big,
-  }), tasks, factory.folder);
+  }), tasks, factory.folder, odd);
 }

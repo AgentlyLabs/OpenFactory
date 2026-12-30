@@ -65,7 +65,7 @@ You run this because of a link, on a project you care about. What holds each pro
 |---|---|---|
 | Runs none of your code | Apart from `run`, `start`, `restart`, an agent, a chat or a sign-in you start from the screen, the agents that say how much of your plan is used, and a status command you wrote down in your home folder for `open`, it starts one program, `git` (and for `open` and the places you started also `ps`, to see which are alive and what they started, on a Mac `sysctl` once, to know when it last woke up, on Windows PowerShell when you stop an agent, to be sure that it is that one, and `git` and `npm` to look for a newer version, from outside every project), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
 | Sends nothing | There is no network code in the source. The screen asks `git` and `npm` for the public list of versions, and says nothing about you; `OPENFACTORY_NO_UPDATE_CHECK=1` turns that off | `the package runs nothing on install and depends on nothing` |
-| The audit writes nothing | Only `new` and `setup` make files in a project. `run`, `task`, `start` and `open` keep their notes in your home folder, and the work of a task is in a worktree there. No code renames anything. Deleted are only a chat or the note of a hidden project, when a person asks, old counts, and the first name of a note that has its real one | `the package runs nothing on install and depends on nothing` |
+| The audit writes nothing | Only `new` and `setup` make files in a project. `run`, `task`, `answer`, `note`, `start` and `open` keep their notes in your home folder, and the work of a task is in a worktree there. No code renames anything. Deleted are only a chat or the note of a hidden project, when a person asks, old counts, and the first name of a note that has its real one | `the package runs nothing on install and depends on nothing` |
 | A setup changes no file of yours | It opens each file as a new one, which fails when one is there, and follows no link out of the project | `the building blocks never replace a file or leave the project` |
 | Stays in the folder | Every path is resolved before it is read | `nothing outside the project is read, and nothing endless` |
 | Shows no keys it recognises | Values are hidden in every output, JSON too | `a key is never printed, wherever it stands` |
@@ -73,14 +73,14 @@ You run this because of a link, on a project you care about. What holds each pro
 | Brings nothing along | No dependencies, no install scripts | `the package runs nothing on install and depends on nothing` |
 
 In a terminal, an audit that fails offers to open your coding agent, and so do `new`, `setup` and `fix`. That happens only when you pick one.
-[`run`](run.md) starts the agent you name, and says what it may do. [`start`](run.md#a-list-of-tasks-and-places-that-work-on-it) keeps a place running, which starts your agent for one step after another of the tasks you put on the list. The screen starts one only when you open a line and press its number: your
+[`run`](run.md) starts the agent you name, and says what it may do. [`start`](run.md#a-list-of-tasks-and-places-that-work-on-it) keeps a place running, which starts your agent for one step after another of the tasks you put on the list. [`answer` and `note`](run.md#what-needs-you) only write down what you say, and start no agent. The screen starts one only when you open a line and press its number: your
 own agent, in this terminal, with the words you see there and by its usual rules.
 
 One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a project you don't trust, run it from another folder and add the path.
 
 ## The source
 
-Under 8,400 lines of plain JavaScript, with no build step.
+Under 8,600 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -97,6 +97,7 @@ Under 8,400 lines of plain JavaScript, with no build step.
 | [`src/crew.mjs`](../src/crew.mjs) | Places, which keep running and have the steps of one role done: start, list, look, stop and restart |
 | [`src/list.mjs`](../src/list.mjs) | The list of tasks: what comes next, who has it, and how many are in work at once |
 | [`src/flow.mjs`](../src/flow.mjs) | Takes a task along the steps of a workflow, until a person is needed |
+| [`src/needs.mjs`](../src/needs.mjs) | What waits for you in every project, your answer to it, and words for a task that goes on |
 | [`src/events.mjs`](../src/events.mjs) | What an agent reports while it works, in one form for all of them |
 | [`src/roles.mjs`](../src/roles.mjs) | Which AI you chose for each role, and the one rule for who does each |
 | [`src/change.mjs`](../src/change.mjs) | What a task changed: the files and every line, from one reading |

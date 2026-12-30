@@ -25,7 +25,8 @@ import { wishOf } from './home.mjs';
 import { actOf } from './keymap.mjs';
 import { clean } from './keys.mjs';
 import { choose, chosenFor } from './roles.mjs';
-import { own, apart, home, keepNew, list, load, newLog, stopStep, wokeAt, workers } from './run.mjs';
+import { oddOnes } from './list.mjs';
+import { own, apart, home, keepNew, list, load, newLog, standing as stepsOf, stopStep, wokeAt, workers } from './run.mjs';
 import { OURS, removeChat, canChat, chatOf, chats, changeWait, leaves, newChatIn, send, sendAfter, sendWait, stopChat, takeBack, tellOf, waitIn } from './chats.mjs';
 import { callOf, firstToTell, newestOf } from './pulse.mjs';
 import { chatRoom, canHint, others, roomOf, talkingTo, hasSide, stops, arrange, choices, frame, inside, opening, page, readToEnd, roomIn, settle, TABS, topOf } from './screen.mjs';
@@ -252,11 +253,11 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       const t = Date.now();
       if (away || t - tasksAt < (t < soon ? 300 : TASKS_MS)) return;
       tasksAt = t;
-      let tasks;
-      try { tasks = list(); } catch { return; } // the slower reading says why
+      let tasks; let odd;
+      try { [tasks, odd] = [list(), oddOnes()]; } catch { return; } // the slower reading says why
       state = { ...state, ...kept(), work: workOf(tasks, t, state.presets) };
       const status = { ...state.status };
-      for (const [f, s] of Object.entries(status)) if (s?.apart) status[f] = withTasks(s, tasks, f);
+      for (const [f, s] of Object.entries(status)) if (s?.apart) status[f] = withTasks(s, tasks, f, odd);
       state = { ...state, status };
       const { expect } = state;
       const came = expect && tasks.find((x) => isIn(x, expect.folder) && !expect.known.includes(x.id));
@@ -891,6 +892,8 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
             const { stamp } = state.changed;
             if (stamp !== was.stamp) { state = { ...state, form: { ...was, stamp } }; return wrong('Files changed since you opened this, so nothing was sent. Esc goes back to look, Enter sends it as it is now'); }
           }
+          // An answer is for the question the person read, and not for one that came meanwhile.
+          if (['answer', 'go'].includes(form.kind) && form.n !== undefined && (stepsOf(load(form.task).steps).at(-1)?.n ?? 0) !== form.n) { tasksAt = 0; return wrong('This was answered or went on in another window meanwhile, so nothing was sent. This is how it stands now'); }
           if (form.kind === 'role') { try { choose(at.folder, ...args); } catch (e) { return wrong(clean(e.message)); } state = settle({ ...state, status: { ...state.status, [at.folder]: { ...state.status[at.folder], ai: chosenFor(at.folder) } } }); return draw(); }
           state = { ...state, note: undefined, ...(form.kind === 'new' ? { open: null, tab: TABS.indexOf('Work'), expect: { folder: at.folder, known: list().map((t) => t.id) } } : { sent: { id: `task:${form.task}`, steps: load(form.task).steps.length, says: 'It goes on …' } }) };
           if (!begin(args, at)) state = { ...state, form: was };
@@ -958,7 +961,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       if (act?.drop) { dropPreset(act.drop); state = settle({ ...state, ...kept(), on: undefined }); }
       if (state.view === 'usage' && view.view !== 'usage') readOwn();
       if (['accounts', 'usage'].includes(state.view) && view.view !== state.view) readAccounts();
-      if (act?.run) { state = { ...state, note: undefined, sent: { id: state.open.id, steps: state.open.steps.length, says: 'It goes on …' } }; begin(act.run, at); }
+      if (act?.run) { state = { ...state, note: undefined, sent: { id: state.open.id, steps: state.open.steps?.length ?? 0, says: 'It goes on …' } }; begin(act.run, at); }
       if (more) { try { take(add()); state = settle({ ...state, canAdd: undefined, at: state.factories.findIndex((f) => f.folder === folderHere) + 1, tab: TABS.indexOf('Setup'), line: 0, on: undefined }); read(); } catch (e) { wrong(clean(e.message)); } }
       if (state.quit) return quit(k);
       if (gone) { take(hide(gone)); state = settle({ ...state, at: 0, line: 0, on: undefined }); }

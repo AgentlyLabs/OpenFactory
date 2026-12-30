@@ -33,7 +33,7 @@ test('a task is built apart from the project, and the next worker gets the hando
   const read = r.run('--on', r.id(), '--as', 'reviewer', '--with', 'two');
   assert.equal(read.status, 0, read.stderr);
   for (const part of ['You are the reviewer', 'make it two', 'Done: a.txt says two', 'Verdict: ready']) assert.ok(read.stdout.includes(part), part);
-  assert.match(r.run().stdout, /Workers: one, two\nTasks:\n {2}\d+-make-it-two\n {4}builder one: done · reviewer two: ready/);
+  assert.match(r.run().stdout, /Workers: one, two\nTasks:\n {2}\w{4} {2}\d+-make-it-two\n {4}builder one: done · reviewer two: ready/);
 });
 
 test('code in a handover keeps its tabs, for the next worker and in what is printed, and a key behind a tab stays hidden', () => {

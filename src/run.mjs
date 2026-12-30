@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { answerOf, canRead } from './events.mjs';
 import { clean, cleanLines as lines } from './keys.mjs';
@@ -265,12 +266,25 @@ export function stopStep(run, s) {
   return pid && lives(-pid, born) ? stopRun(pid, { ...born, group: true }) : true; // before its agent runs, the place looks for the mark itself
 }
 
+const SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'; // none that is taken for another one
+/** Four signs that stand for a task. They are made from its long name alone, so they are the same everywhere and for good. */
+export const shortOf = (id) => [...createHash('sha256').update(String(id)).digest().subarray(0, 4)].map((b) => SIGNS[b % SIGNS.length]).join('');
+/** What a person left for the next step, each in a file of its own beside the steps, so it never gets in the way of one that runs. */
+const notesIn = (at) => fs.readdirSync(at).filter((f) => /^note-\d+\.json$/.test(f)).map((f) => json(path.join(at, f))).filter((x) => typeof x?.words === 'string').sort((a, b) => a.n - b.n);
+export function leave(run, words) {
+  for (let n = 1; ; n += 1) try { keepNew(run.at, `note-${n}.json`, JSON.stringify({ n, words, at: new Date().toISOString() })); return n; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+}
+/** The notes no step has had. One that broke off is done again, so whoever does that gets them too. */
+export const unread = ({ notes = [], steps }) => notes.filter((x) => !steps.some((s) => s.notes?.includes(x.n) && (s.running || s.ok)));
+/** Those notes in the words the next agent gets. */
+export const toldNow = (run) => { const all = unread(run); return all.length ? `\n\nWhile the work went on, the person left these words for whoever does this step. They count like the task itself:${all.map((x) => `\n\n${x.words}`).join('')}` : ''; };
+
 export function load(id) {
   const at = path.join(home(), 'runs', NAME.test(id) ? id : stop(`Not a task: ${id}`));
   if (!fs.existsSync(path.join(at, 'task.json'))) stop(`No task called ${id}. "run" alone lists them.`);
-  const [task, begun] = ['task.json', 'begun.json'].map((f) => { const file = path.join(at, f); return json(file) ?? (fs.existsSync(file) ? stop(`${file} can't be read`) : null); });
+  const [task, begun, onList] = ['task.json', 'begun.json', 'listed.json'].map((f) => { const file = path.join(at, f); return json(file) ?? (fs.existsSync(file) ? stop(`${file} can't be read`) : null); });
   const last = lastNumber(at); // before the steps are read: whoever goes on by them is told when there is a newer one
-  return { at, ...task, ...begun, work: path.join(at, begun?.work ?? 'work'), last, steps: stepsIn(at) };
+  return { at, ...task, ...begun, ...onList, work: path.join(at, begun?.work ?? 'work'), last, steps: stepsIn(at), notes: notesIn(at) };
 }
 /** The highest number a step here has, also of one that can't be read. */
 export const lastNumber = (at) => Math.max(0, ...fs.readdirSync(at).filter((f) => /^\d+\.start$/.test(f)).map((f) => parseInt(f, 10)));
@@ -359,8 +373,8 @@ export const place = (run) => `This folder is a worktree of its own, on the bran
 
 export function prompt(run, role) {
   return role === 'reviewer'
-    ? `You are the reviewer, and you didn't write this change. Read the project's instructions, and the page on your role if there is one, in factory/roles/, .factory/roles/ or docs/roles.md. ${place(run)}\n\nThe task was:\n\n${run.task}\n\nReview everything that changed since that commit, changes without a commit and new files too. Change no file, commit nothing, push nothing, merge nothing. Give each finding its line and a case where it fails. End with one last line, exactly "Verdict: ready" or "Verdict: not ready".${said(run.steps)}`
-    : `You are the builder. Read the project's instructions, and the page on your role if there is one, in factory/roles/, .factory/roles/ or docs/roles.md. ${place(run)} Stay in this folder. Never push, merge or change another branch. Commit there if you can; if that is refused, leave the files as they are.\n\nThe task:\n\n${run.task}\n\nYour last message is the handover for the next worker, who knows only that. Say what is done, what you ran and what it printed, what is still open, and the next step.${said(run.steps)}`;
+    ? `You are the reviewer, and you didn't write this change. Read the project's instructions, and the page on your role if there is one, in factory/roles/, .factory/roles/ or docs/roles.md. ${place(run)}\n\nThe task was:\n\n${run.task}${toldNow(run)}\n\nReview everything that changed since that commit, changes without a commit and new files too. Change no file, commit nothing, push nothing, merge nothing. Give each finding its line and a case where it fails. End with one last line, exactly "Verdict: ready" or "Verdict: not ready".${said(run.steps)}`
+    : `You are the builder. Read the project's instructions, and the page on your role if there is one, in factory/roles/, .factory/roles/ or docs/roles.md. ${place(run)} Stay in this folder. Never push, merge or change another branch. Commit there if you can; if that is refused, leave the files as they are.\n\nThe task:\n\n${run.task}${toldNow(run)}\n\nYour last message is the handover for the next worker, who knows only that. Say what is done, what you ran and what it printed, what is still open, and the next step.${said(run.steps)}`;
 }
 
 // Runs one program to its end or its time, and stops what it started too. A signal to us is passed on, so the step still gets its record.
@@ -411,7 +425,8 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
   const n = run.last + 1;
   const at = (end) => path.join(run.at, `${n}.${end}`);
   const [began, clock] = [new Date().toISOString(), performance.now()];
-  const about = { n, worker: worker.name, role, agent: worker.agent, ...more };
+  const notes = session ? [] : unread(run).map((x) => x.n); // written down with the start of the step, so nobody gets them twice
+  const about = { n, worker: worker.name, role, agent: worker.agent, ...(notes.length ? { notes } : {}), ...more };
   claimStep(run.at, n, { ...about, speaks: worker.speaks, ...self(), began });
   const seconds = () => Math.round((performance.now() - clock) / 1000);
   let done;

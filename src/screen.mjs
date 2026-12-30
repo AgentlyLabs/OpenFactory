@@ -40,12 +40,13 @@ const MARK = { over: ['✗', 'bad'], old: ['?', 'warn'], few: ['?', 'warn'], non
 const ORDER = Object.keys(MARK);
 const entry = (mark, words, end, width) => ends(`${mark} ${cut(words, width - 3 - size(end))}`, dim(end), width);
 const more = (list, most, page) => (list.length > most ? [...list.slice(0, most), dim(`  ${list.length - most} more on ${page}`)] : list);
+const whoIn = (x) => [x.short, x.who].filter(Boolean).join(' ');
 const people = (list, sign, now, width, sel, quiet = () => 0) => {
-  const names = Math.min(Math.floor(width * 0.35), Math.max(0, ...list.map((x) => size(x.who ?? '')))); // one column, so the work lines up
+  const names = Math.min(Math.floor(width * 0.35), Math.max(0, ...list.map((x) => size(whoIn(x))))); // one column, so the work lines up
   return list.map((x) => {
     const min = quiet(x);
     const end = min ? `quiet ${since(new Date(now - min * 60_000).toISOString(), now)}` : since(x.since, now);
-    return pick(sel === x, ends(`${min ? ink('○', 'warn') : sign} ${names ? `${bold(pad(cut(x.who ?? '', names), names))}  ` : ''}${cut(x.what, Math.max(4, width - (names ? names + 5 : 3) - size(end)))}`, min ? ink(end, 'warn') : dim(end), width));
+    return pick(sel === x, ends(`${min ? ink('○', 'warn') : sign} ${names ? `${bold(pad(cut(whoIn(x), names), names))}  ` : ''}${cut(x.what, Math.max(4, width - (names ? names + 5 : 3) - size(end)))}`, min ? ink(end, 'warn') : dim(end), width));
   });
 };
 // Less time is better, more shipped is better.
@@ -123,7 +124,7 @@ const PAGES = {
     pick(sel === g, ends(`${g.look.length || g.ask.length ? ink('✗', 'warn') : ink('✓', 'good')} ${bold(cut(g.title, w - 16))}`, dim(g.owner ? `tried ${g.tries}×` : ''), w)),
     ...[...g.ask.map((x) => `for you: ${x}`), ...g.look, ...g.alone].map((x) => dim(cut(`    ${x}`, w)))])) }) : []), ...beside(width, { title: `Needs you, ${s.needs.length}`, tone: s.needs.length ? 'warn' : 'dim', lines: (w) => (s.needs.length ? people(s.needs, ink('!', 'warn'), now, w, sel) : [dim('Nothing waits for you')]) }),
     ...beside(width, { title: `At work, ${s.working.length}`, lines: (w) => (s.working.length ? people(s.working, spinner(tick), now, w, sel, quiet) : [dim('Nobody works right now'), `${pill('n', 'pink')}  give work to an agent`]) }),
-    ...(through(s).length ? beside(width, { title: 'Through', lines: (w) => through(s).map((t) => pick(sel === t, ends(`${t.state === 'end' ? ink('✓', 'good') : ink('·', 'pink')} ${cut(t.task, w - 34)}`, dim(cut(t.state === 'end' ? `${t.nothing ? 'no change' : 'done'} · ${since(t.since, now)}` : t.state === 'paused' ? 'paused between two steps' : 'in its own branch', 26)), w))) }) : [])],
+    ...(through(s).length ? beside(width, { title: 'Through', lines: (w) => through(s).map((t) => pick(sel === t, ends(`${t.state === 'end' ? ink('✓', 'good') : ink('·', 'pink')} ${dim(t.short)} ${cut(t.task, w - 39)}`, dim(cut(t.state === 'end' ? `${t.nothing ? 'no change' : 'done'} · ${since(t.since, now)}` : t.state === 'paused' ? 'paused between two steps' : 'in its own branch', 26)), w))) }) : [])],
   Numbers: (s, { width, grow, sel }) => (s.numbers.length ? grid(numbersOf(s).map((n) => numberCard(n, grow, sel)), width) : card('', [dim('No limits yet. They go under "watch" in .openfactory.json')], width)),
   Setup(s, { width, sel }) {
     const open = s.rows.filter(isOpen);
@@ -244,11 +245,11 @@ function way(x, w, now, tick) {
     const mark = s.running ? ink(spinner(tick), 'pink') : s.role === 'person' ? ink('›', 'pink') : !s.ok ? ink('✗', 'bad') : ink('✓', 'good');
     const time = s.running ? took((now - Date.parse(s.began)) / 1000) : s.role === 'person' || s.seconds === null ? '' : took(s.seconds);
     const who = s.role === 'person' ? 'you' : `${s.role}, ${s.worker}`;
-    const asked = s.asked ? whole(s.asked.join(' '), w - 4).map((l) => `${ink('▎', 'pink')} ${l}`) : [];
+    const asked = [...(s.notes ?? []), ...(s.asked ? [s.asked.join(' ')] : [])].flatMap((t) => whole(t, w - 4)).map((l) => `${ink('▎', 'pink')} ${l}`);
     const words = i === last ? s.said.flatMap((l) => whole(l, w - 4)) : wrap(s.said[0] ?? '', w - 4, 2).filter(Boolean);
     return [...asked, ends(`${mark} ${bold(cut(s.title, 30))}  ${dim(cut(who, Math.max(4, w - 48)))}`, dim(time), w), ...(s.why ? [`    ${ink(cut(s.why, w - 4), 'bad')}`] : []), ...words.map((l) => `    ${i === last ? l : dim(l)}`), ...(s.ask ? whole(`Asked: ${s.ask}`, w - 4).map((l) => `    ${ink(l, 'warn')}`) : []),
       ...(s.next ? [`    ${s.back ? ink(cut(`↩ sent back to ${s.next}`, w - 4), 'warn') : dim(cut(`→ ${s.next}`, w - 4))}`] : [])];
-  }), ...x.ahead.map((s) => dim(cut(`· ${s.title}  ${s.by}`, w)))];
+  }), ...(x.notes?.length ? [...x.notes.flatMap((t) => whole(t, w - 4)).map((l) => `${ink('▎', 'pink')} ${l}`), dim('  Your words for the next step an agent does')] : []), ...x.ahead.map((s) => dim(cut(`· ${s.title}  ${s.by}`, w)))];
 }
 // The files of a setup come in one after the other, and the rows with them.
 function arrived(b, w, tick) {
@@ -302,13 +303,13 @@ const own = (x, w) => (x.acts ?? []).map((a) => `${pill(a.key, 'pink')}  ${bold(
 /** One line, opened: all of it, why it matters, and what a person can do. `helpers` are the agents here that can take it on. */
 function opened(x, { width, now, tick, helpers = [], note, sure, sent, changed, live, diff, set, awake }) {
   const min = x.now === 'running' ? quietFor(x.sign, { now, set, awake }) : 0;
-  const title = { title: '', lines: (w) => [...whole(x.title, w).map((l) => bold(l)), ...(x.since ? [dim(`${since(x.since, now)} ago`)] : []),
+  const title = { title: '', lines: (w) => [...whole(x.title, w).map((l) => bold(l)), ...(x.short ? [dim(x.short)] : []), ...(x.since ? [dim(`${since(x.since, now)} ago`)] : []),
     ...x.parts.flatMap(([head, lines]) => ['', bold(ink(head, 'dim')), ...lines.flatMap((l) => whole(l, w))])] };
   const start = x.task ? helpers.map((h, i) => `${pill(String(i + 1), 'pink')}  ${bold(x.verb)} with ${h.name}`) : [];
   const told = x.task ? beside(width, { title: 'What your agent is told', lines: (w) => whole(x.task, w) }) : [];
   const opens = 'It opens right here with those words, and works by your usual rules. When you leave it, you are back on this page.';
   if (x.missing) return [...noted(note, width), ...beside(Math.min(width, CONNECT_WIDTH), { title: '', tone: 'pink', lines: (w) => installPage(x.missing, w) })];
-  if (x.approve && !(sent && sent.id === x.id)) return [...noted(note, width), ...theChange(diff, changed, width), ...beside(width, { title: '', lines: (w) => { const [first, ...rest] = whole(x.title, w - 16); return [ends(bold(first), pill('! Your call', 'warn'), w), ...rest.map(bold), ...(x.stuck ? ['', ...whole(`! ${x.stuck}`, w).map((l) => ink(l, 'warn'))] : []), ...(x.asks.length ? ['', ...whole(`You decide here: ${x.asks.join('; ')}`, w)] : []), '', ...trail(x, w)]; } }), ...approval(x, { width, changed, helpers }),
+  if (x.approve && !(sent && sent.id === x.id)) return [...noted(note, width), ...theChange(diff, changed, width), ...beside(width, { title: '', lines: (w) => { const [first, ...rest] = whole(x.title, w - 16); return [ends(bold(first), pill('! Your call', 'warn'), w), ...rest.map(bold), dim(x.short), ...(x.stuck ? ['', ...whole(`! ${x.stuck}`, w).map((l) => ink(l, 'warn'))] : []), ...(x.asks.length ? ['', ...whole(`You decide here: ${x.asks.join('; ')}`, w)] : []), '', ...trail(x, w)]; } }), ...approval(x, { width, changed, helpers }),
     ...beside(width, { title: 'The way so far', lines: (w) => way(x, w, now, tick) }), ...told];
   if (x.steps || x.built || (x.acts && !x.task)) {
     const waits = sent && sent.id === x.id;

@@ -9,7 +9,8 @@ import { accounts, askAccount, FULL, usable } from './accounts.mjs';
 import { ago } from './doing.mjs';
 import { answerOf } from './events.mjs';
 import { doStep, factoryOf } from './flow.mjs';
-import { clean, cleanLines } from './keys.mjs';
+import { whole } from './draw.mjs';
+import { clean, cleanLines, seen } from './keys.mjs';
 import { taker } from './list.mjs';
 import { claim, home, installed, keepNew, lastNumber, list, lives, own, part, self, stepsIn, stopRun, under, wokeAt, written } from './run.mjs';
 import { git } from './read.mjs';
@@ -224,7 +225,7 @@ const SAYS = { working: 'working, began', quiet: 'quiet, last sign', waiting: 'w
 const soon = (iso) => { const m = Math.ceil((Date.parse(iso) - Date.now()) / 60_000); return m > 1 ? `in ${m} min` : 'within a minute'; };
 const reason = (s) => `${short(s.why, 160).replace(/[.]$/, '')}${s.until ? `. Tries again ${soon(s.until)}` : ''}`;
 const BACK = 'To start it again: openfactory restart all';
-const short = (t, n) => { const l = clean(t.split('\n')[0]); return l.length > n ? `${l.slice(0, n - 1)}…` : l; };
+const short = (t, n) => { const l = seen(clean(t.split('\n')[0])); return l.length > n ? `${l.slice(0, n - 1)}…` : l; };
 const when = (s) => (s.since ? ago({ at: Date.parse(s.since) }, Date.now()) : '');
 const table = (rows) => { const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length))); return rows.map((r) => `  ${r.map((x, i) => (i < r.length - 1 ? x.padEnd(w[i]) : x)).join('  ')}`.trimEnd()).join('\n'); };
 const byProject = (all, lines) => [...new Set(all.map((x) => x.project))].map((p) => `${p}\n${lines(all.filter((x) => x.project === p))}`).join('\n\n');
@@ -235,7 +236,8 @@ export const goesOn = (t, places) => t.state === 'next' && placesFor(t, places).
 /** What a task waits for, in words, with the command that goes on. `places` says whether anybody is there for the next step. */
 export function waitsFor(t, places) {
   if (t.state === 'working') return `${t.step}, ${t.place ?? t.worker ?? 'somebody'}, began ${when(t)}`;
-  if (t.state === 'needs you') return `${t.why.replace(/[.]$/, '')}. ${t.repair ? `To get it back: ${t.repair}\n${' '.repeat(13)}To drop it: openfactory task --back ${t.id}` : `Then: openfactory ${t.go}`}`;
+  // The words of an agent end before the edge of the window, and a command of ours has a line of its own.
+  if (t.state === 'needs you') return [...whole(seen(t.why), process.stdout.isTTY ? Math.max(30, process.stdout.columns - 20) : Infinity), ...(t.repair ? [`To get it back: ${t.repair}`, `To drop it: openfactory task --back ${t.short}`] : [`Then: openfactory ${t.go}`])].join(`\n${' '.repeat(13)}`);
   if (t.state === 'done') return `on the branch ${t.branch}`;
   const there = placesFor(t, places);
   const still = there.length && there.every((p) => p.why) ? `. No ${t.role} goes on now. ${there[0].name}: ${reason(there[0])}` : '';
@@ -245,7 +247,7 @@ export function waitsFor(t, places) {
 export function toTasks(all, places) {
   const some = all.filter((t) => !['taken back', 'done'].includes(t.state));
   const done = all.filter((t) => t.state === 'done').length;
-  return [byProject(some, (its) => its.map((t) => `  ${t.state.padEnd(9)}  ${short(t.task, 70)}\n${' '.repeat(13)}${t.id}: ${waitsFor(t, places)}`).join('\n')), done ? `Done: ${done}. "openfactory tasks --json" has them too` : ''].filter(Boolean).join('\n\n');
+  return [byProject(some, (its) => its.map((t) => `  ${t.state.padEnd(9)}  ${short(t.task, 70)}\n${' '.repeat(13)}${t.short}: ${waitsFor(t, places)}`).join('\n')), done ? `Done: ${done}. "openfactory tasks --json" has them too` : ''].filter(Boolean).join('\n\n');
 }
 
 // What the agent of a step says, in words and in whole lines, each thing once. `over` when nothing comes after it.

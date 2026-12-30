@@ -22,11 +22,12 @@ import { usagePage } from './usage-page.mjs';
 import { counted, paces, toPace, verdict } from './pace.mjs';
 import { toPage } from './page.mjs';
 import { toBoard, toDiff, toText } from './report.mjs';
-import { installed, list, load, standing, start, step, workers } from './run.mjs';
+import { installed, list, load, shortOf, standing, start, step, workers } from './run.mjs';
 import { auditInTime } from './limit.mjs';
 import { limitProblem, toWatch, watch } from './watch.mjs';
-import { goesOn, inWords, look, meant, restartPlace, roleOf, startPlaces, states, stay, stopPlace, toPlaces, toRestart, toTasks, waitsFor } from './crew.mjs';
-import { addTask, flowFor, move, taskOnList, tasks as listed } from './list.mjs';
+import { inWords, look, meant, restartPlace, roleOf, startPlaces, states, stay, stopPlace, toPlaces, toRestart, toTasks } from './crew.mjs';
+import { addTask, flowFor, move, taskId, tasks as listed } from './list.mjs';
+import { answer as answerTo, goesNow, need, needs, noteFor, toNeed, toNeeds } from './needs.mjs';
 import { byPerson, doerOf, flowOf, follow as goAlong, talk, teamOf as rolesOf, whereTo, before as earlier } from './flow.mjs';
 import { assign, whoDoes, chosenFor } from './roles.mjs';
 import { greets, set, withPresets } from './who.mjs';
@@ -50,7 +51,7 @@ const JOBS = {
 
 const HELP = `${COMMAND} ${pkg.version}
 Sets up a project for coding agents, and tests it against the OpenFactory standard. Sends nothing.
-"new" and "setup" add the building blocks that are missing, as new files. "run", "start" and "restart" start agents of yours, and "task" writes one down. All the others only read.
+"new" and "setup" add the building blocks that are missing, as new files. "run", "start" and "restart" start agents of yours. "task", "answer" and "note" write down what you say. All the others only read.
 
   ${COMMAND} new               start a project in an empty folder
   ${COMMAND} setup [folder]    set up a project that has code (--plan shows the files and writes none)
@@ -87,6 +88,13 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
   ${COMMAND} task "<task>"     put a task on the list of this project, and places work on it (--workflow <name>)
                               --first <id> puts one before the others, --back <id> takes one off before it is begun
   ${COMMAND} tasks             the list: what waits, what is in work, what needs you (--json). --at-once <n> says how many of a project may be in work
+  ${COMMAND} needs [id]        what waits for you in every project, the longest wait first. With an id: all of it, and the ways to go on (--json)
+  ${COMMAND} answer <id> "<text>"
+                              answer a question, or tell the agent that does a stuck step again. The task goes back on the list
+      --next <step>           go on after a step that was yours, also with a text for whoever comes next. "end" closes the task
+      --at <n>                only when it still stands at step n, as "needs <id>" writes it
+  ${COMMAND} note <id> "<words>"
+                              words for a task that runs or waits its turn: the next step reads them, once
   ${COMMAND} start <role>      start a place: it keeps running when this terminal closes, and has one step after another of that role
                               done by a fresh agent. --count <n> starts several, --with <worker> says which AI. macOS and Linux
   ${COMMAND} agents            every place, and which task and step it is on (--json)
@@ -234,7 +242,7 @@ async function runCrew(command, argv) {
   leaveHook();
   const all = (dir) => withPresets(workers(AGENTS, dir));
   const value = (of, flag) => { const i = command === of ? argv.indexOf(flag) : -1; return i < 0 ? undefined : argv.splice(i, 2)[1] ?? ''; };
-  const [who, many, name, flow, first, back, most] = [['start', '--with'], ['start', '--count'], ['start', '--stay'], ['task', '--workflow'], ['task', '--first'], ['task', '--back'], ['tasks', '--at-once']].map(([of, flag]) => value(of, flag));
+  let [who, many, name, flow, first, back, most] = [['start', '--with'], ['start', '--count'], ['start', '--stay'], ['task', '--workflow'], ['task', '--first'], ['task', '--back'], ['tasks', '--at-once']].map(([of, flag]) => value(of, flag));
   const lists = ['agents', 'tasks'].includes(command);
   const asJson = lists && argv[0] === '--json' && !!argv.shift();
   const print = (kind, now, text) => console.log(asJson ? JSON.stringify({ version: 1, tool: pkg.version, [kind]: clean(now) }, null, 2) : lines(text));
@@ -247,14 +255,16 @@ async function runCrew(command, argv) {
   if (name === undefined && fs.existsSync(command) && fs.statSync(command).isDirectory()) console.error(`There is a folder called ${command} here too. To look at it as a project: ${COMMAND} ./${command}\n`);
   const top = () => git('.', ['rev-parse', '--show-toplevel']).stdout.trim() || '.';
   try {
+    [first, back] = [first, back].map((x) => (x === undefined ? x : taskId(x)));
     if (name !== undefined) return await stay(name, all);
     if (command === 'agents') { const now = states(); return print('places', now, now.length ? toPlaces(now) : `No place was started yet. In a project with a factory: ${COMMAND} start <role>`); }
     if (most !== undefined) { set('atOnce', Number(most)); return console.log(`At most ${most} ${most === '1' ? 'task' : 'tasks'} of a project will be in work at once, from now on.`); }
     if (command === 'tasks') { const now = listed(); return print('tasks', now, toTasks(now, states()) || `The list is empty. In a project with a factory: ${COMMAND} task "<task>" --workflow <name>`); }
     if (command === 'task') {
-      if (first ?? back) { move(first ?? back, first === undefined ? 'back' : 'first'); return console.log(first === undefined ? `Taken off the list. To put it on again: ${COMMAND} task --first ${back}` : 'It comes first now.'); }
+      if (first ?? back) { move(first ?? back, first === undefined ? 'back' : 'first'); return console.log(first === undefined ? `Taken off the list. To put it on again: ${COMMAND} task --first ${shortOf(back)}` : 'It comes first now.'); }
       if (!argv[0].trim()) return say('The task is empty');
-      return console.log(`On the list: ${addTask('.', argv[0], flowFor(top(), flow))}`);
+      const id = addTask('.', argv[0], flowFor(top(), flow));
+      return console.log(`On the list as ${shortOf(id)}: ${id}`);
     }
     if (command === 'start') {
       const role = roleOf(top(), argv[0]);
@@ -279,11 +289,37 @@ async function runCrew(command, argv) {
   } catch (e) { return say(clean(e.message)); }
 }
 
+// What waits for the person, their answer to it, and words for a task that goes on. None of these starts an agent.
+function tellNeeds(command, argv) {
+  leaveHook();
+  // After "--" everything is words, also what looks like an option.
+  const end = argv.indexOf('--');
+  const words = end < 0 ? [] : argv.splice(end).slice(1);
+  const value = (flag) => { const i = command === 'answer' ? argv.indexOf(flag) : -1; return i < 0 ? undefined : argv.splice(i, 2)[1] ?? ''; };
+  const [next, at] = ['--next', '--at'].map(value);
+  const json = command === 'needs' ? argv.indexOf('--json') : -1;
+  if (json >= 0) argv.splice(json, 1);
+  const wrong = argv.find((a) => /^--?[a-z][a-z-]*$/i.test(a));
+  if (wrong) return fail(`Unknown option ${wrong}`);
+  if (at !== undefined && !/^\d{1,6}$/.test(at)) return fail('--at takes the number of a step');
+  const [id, text, ...more] = [...argv, ...words];
+  if (command === 'needs' ? text !== undefined : more.length) return fail(command === 'needs' ? 'needs takes one id, or none' : 'Put your words in quotes, as one text');
+  if (command !== 'needs' && (!id || (command === 'note' && text === undefined))) return fail(command === 'note' ? 'note takes the id of a task and your words, in quotes' : 'answer takes the id of what waits: "openfactory needs" lists it');
+  if (fs.existsSync(command) && fs.statSync(command).isDirectory()) console.error(`There is a folder called ${command} here too. To look at it as a project: ${COMMAND} ./${command}\n`);
+  const width = process.stdout.isTTY ? Math.max(40, Math.min(120, (process.stdout.columns ?? 100) - 1)) : 100;
+  try {
+    if (command === 'answer') return console.log(lines(answerTo(id, { text, next, at: at === undefined ? undefined : Number(at) })));
+    if (command === 'note') return console.log(clean(noteFor(id, text)));
+    const now = id === undefined ? needs() : need(id);
+    return console.log(json >= 0 ? JSON.stringify({ version: 1, tool: pkg.version, [id === undefined ? 'needs' : 'need']: clean(now) }, null, 2) : id === undefined ? toNeeds(now, width) : toNeed(now, width));
+  } catch (e) { return say(clean(e.message)); }
+}
+
 // One step of a task: one worker, one role. Which worker comes next is for the lead or the person to say.
 async function runTask(argv) {
   leaveHook();
   const value = (flag) => { const i = argv.indexOf(flag); return i < 0 ? undefined : argv.splice(i, 2)[1] ?? ''; };
-  const [who, as, id, name, reader, answer, next, say, to] = ['--with', '--as', '--on', '--workflow', '--review-with', '--answer', '--next', '--say', '--to'].map(value);
+  const [who, as, given0, name, reader, answer, next, say, to] = ['--with', '--as', '--on', '--workflow', '--review-with', '--answer', '--next', '--say', '--to'].map(value);
   const role = as ?? 'builder';
   const wrong = argv.find((a) => a.startsWith('-'));
   if (wrong) return fail(`Unknown option ${wrong}`);
@@ -291,15 +327,16 @@ async function runTask(argv) {
   if (argv.length > 1) return fail('Put the task in quotes, as one text');
   if (argv.length && !argv[0].trim()) return fail('The task is empty');
   try {
-    if (say === undefined ? to !== undefined : id === undefined || [who, as, reader, answer, next].some((x) => x !== undefined)) return fail('--say goes with --on <id>, and --to <step> with it. The agent of that step answers');
+    if (say === undefined ? to !== undefined : given0 === undefined || [who, as, reader, answer, next].some((x) => x !== undefined)) return fail('--say goes with --on <id>, and --to <step> with it. The agent of that step answers');
     const real = workers(AGENTS, '.');
     const all = withPresets(real);
-    if (!argv.length && id === undefined) {
-      const tasks = list().map((t) => `  ${t.id}\n    ${t.steps.map((s) => `${s.role} ${s.worker}: ${s.ok ? s.verdict ?? (s.ask ? `asks: ${s.ask}` : s.nothing ? 'done without a change' : 'done') : s.why}`).join(' · ') || 'no step ended yet'}${t.flow && t.steps.length && whereTo(t).stop ? `\n    waits: ${whereTo(t).stop}` : ''}`);
+    if (!argv.length && given0 === undefined) {
+      const tasks = list().map((t) => `  ${shortOf(t.id)}  ${t.id}\n    ${t.steps.map((s) => `${s.role} ${s.worker}: ${s.ok ? s.verdict ?? (s.ask ? `asks: ${s.ask}` : s.nothing ? 'done without a change' : 'done') : s.why}`).join(' · ') || 'no step ended yet'}${t.flow && t.steps.length && whereTo(t).stop ? `\n    waits: ${whereTo(t).stop}` : ''}`);
       return console.log(lines(`Workers: ${all.map((w) => w.name).join(', ') || 'none found'}\nTasks:${tasks.length ? `\n${tasks.join('\n')}` : ' none yet'}`));
     }
-    if (id !== undefined && argv.length) return fail('--on goes on with the task it has, so give no new one');
-    if (id === undefined && role === 'reviewer') return fail('A review needs --on <id>: the task to read');
+    if (given0 !== undefined && argv.length) return fail('--on goes on with the task it has, so give no new one');
+    if (given0 === undefined && role === 'reviewer') return fail('A review needs --on <id>: the task to read');
+    const id = given0 === undefined ? undefined : taskId(given0);
     const before = id === undefined ? null : load(id);
     if (before?.listed && !before.base) return fail(`${id} is on the list and was not begun yet. A place begins it: ${COMMAND} tasks`);
     if (name !== undefined && before) return fail('--on goes on with the workflow the task has');
@@ -310,8 +347,7 @@ async function runTask(argv) {
     // A place does the next step, so a word from the person is all it needs.
     if (before?.listed && who === undefined && reader === undefined && (answer !== undefined || next !== undefined)) {
       byPerson(before, { answer, next });
-      const [t, places] = [taskOnList(id), states()];
-      return console.log(lines(`Written down. ${goesOn(t, places) ? `A place goes on with it: ${COMMAND} tasks` : t.state === 'done' ? 'The task is done.' : waitsFor(t, places)}`));
+      return console.log(lines(`Written down. ${goesNow(id)}`));
     }
     // Who does a role is settled when a task begins and kept with it, so a later choice changes nothing. One that is named now wins, then who did
     // this role in the task. A task of an older version kept only who was named, and there who built goes on building.
@@ -437,6 +473,7 @@ const paint = (s, colour) => (process.stdout.isTTY && !process.env.NO_COLOR ? `\
 async function main(argv) {
   if (argv[0] === 'run' && !argv.includes('--help')) return runTask(argv.slice(1));
   if (['task', 'tasks', 'start', 'agents', 'look', 'stop', 'restart'].includes(argv[0]) && !argv.includes('--help')) return runCrew(argv[0], argv.slice(1));
+  if (['needs', 'answer', 'note'].includes(argv[0]) && !argv.includes('--help')) return tellNeeds(argv[0], argv.slice(1));
   // A person who starts it plainly gets the screen. An agent has no terminal, and gets the audit.
   if (!argv.length && atTerminal()) return openAll([]);
   if (argv[0] === 'open' && !argv.includes('--help')) return openAll(argv.slice(1));

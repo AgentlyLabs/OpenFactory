@@ -37,7 +37,7 @@ export function doing({ chats = [], factories = [], status = {}, accounts = [], 
       const t = tasks.get(x.task);
       const id = t ? `task:${t.id}` : x.id ? `tab:${x.id}` : `${f.folder} ${idOf(kind === 'needs' ? 'need' : 'work', x)}`;
       const e = { id, place: f.name, go: { view: undefined, at: i + 1, tab: 2, ...(t ? { open: { id, live: true, parts: [], title: '' } } : kind === 'done' ? { line: -1 } : { to: idOf(kind === 'needs' ? 'need' : 'work', x) }) } };
-      if (!t) return add({ ...e, kind, agent: x.agent, who: { name: x.who }, what: x.what, last: x.why ?? '', at: time(x.since), from: time(x.since) });
+      if (!t) return add({ ...e, kind, agent: x.agent, who: { name: x.who || x.short }, what: x.what, last: x.why ?? '', at: time(x.since), from: time(x.since) });
       const step = t.steps.findLast((y) => y.role !== 'person') ?? t.steps.at(-1);
       const min = kind === 'work' ? quietFor(t.sign, on) : 0;
       const at = kind === 'work' ? t.sign ?? time(t.since) : time(t.since) + (t.steps.at(-1)?.seconds ?? 0) * 1000;

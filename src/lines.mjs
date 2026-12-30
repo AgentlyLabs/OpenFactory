@@ -49,9 +49,10 @@ const number = (n) => {
   ...(n.state === 'over' ? { verb: 'Look into it', task: `One of our numbers is past its limit: "${short(n.title, 300)}" is ${value}, and the limit is ${limit}. It matters because ${ended(short(n.why))} Find out what drives it. Show me the causes with numbers, the largest first, and the smallest fix for each. Change nothing before I say yes.` } : {}) };
 };
 /** The name of a line that is no task. */
-export const idOf = (kind, x) => `${kind}:${x.who}|${x.what}`;
+export const idOf = (kind, x) => `${kind}:${x.short ? `${x.short} ` : ''}${x.who}|${x.what}`;
 const need = (x) => ({ id: idOf('need', x), of: x, title: x.what, state: 'warn', since: x.since, parts: [
-  ...(x.who ? [['Who asks', [x.who]]] : []), ...(x.why ? [['Behind it', [x.why]]] : []), ...(x.link ? [['Where to answer', [x.link]]] : [])],
+  ...(x.who ? [['Who asks', [x.who]]] : []), ...(x.why ? [['Behind it', [x.why]]] : []), ...(x.link ? [['Where to answer', [x.link]]] : []), ...(x.short ? [['Its short id', [x.short]]] : []), ...(x.repair ? [['To get it back, in a terminal', [x.repair]]] : [])],
+...(x.short ? { acts: [...(x.begins ? [{ key: 'g', say: 'Try it again', run: ['task', '--first', x.short] }] : []), { key: 'o', say: 'Take it off the list', run: ['task', '--back', x.short] }] } : {}),
 ...(x.closed ? {} : { verb: 'Talk it through', task: `This waits for me: "${short(x.what)}".${x.who ? ` ${short(x.who, 100)} asks.` : ''}${x.why ? ` Behind it: ${ended(short(x.why))}` : ''} Find out what exactly I have to decide, or whether it still needs me at all. Then explain it in plain words, with the choices and your advice. Do nothing before I answer.` }) });
 const work = (x) => ({ id: idOf('work', x), of: x, title: x.what, state: 'good', since: x.since, parts: [['Who works on it', [x.who || 'an agent']], ['What to do', ['Nothing. To talk to it, go to the window it runs in.']]] });
 const goal = (g) => ({ id: `goal:${g.title}`, of: g, title: g.title, state: g.look.length || g.ask.length ? 'warn' : 'good', parts: [...(g.owner ? [['Who leads it', [g.owner]]] : []), ...(g.ask.length ? [['For you', g.ask]] : []), ...(g.look.length ? [['Needs a look', g.look]] : []), ...(g.alone.length ? [['Lands alone', g.alone]] : [])] });

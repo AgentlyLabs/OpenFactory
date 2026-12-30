@@ -1,0 +1,227 @@
+// What waits for the person: one list over all projects, answered by a short id, and words for a task that goes on.
+import './tmp.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { CLI } from './helpers.mjs';
+import { shortOf } from '../src/run.mjs';
+import { standsAt, taskLine, taskOf } from '../src/tasks.mjs';
+import { NOTHING, withTasks } from '../src/factories.mjs';
+import { commandOf, fill, formOf } from '../src/form.mjs';
+import { linesOf } from '../src/lines.mjs';
+import { ENTER, open } from './screen.mjs';
+import { CALM, rig, role, STAY, unix, until, WRITE } from './places.mjs';
+import { commit } from './helpers.mjs';
+import { pathToFileURL } from 'node:url';
+
+const listed = (r) => JSON.parse(r.good('needs', '--json')).needs;
+const whole = (r, id) => JSON.parse(r.good('needs', id, '--json')).need;
+const refused = (r, what, ...args) => { const s = r.call(...args); assert.equal(s.status, 2, s.stdout); assert.match(s.stderr, what); };
+const files = (r, id) => fs.readdirSync(path.join(r.home, 'runs', id)).sort();
+
+test('two projects, a question, a yes, a stuck step and a running task: each is answered from the list, until all are done', unix, async (t) => {
+  // What each agent was told is kept, so what reached it is seen.
+  const writer = `mark('on');fs.appendFileSync(process.env.OPENFACTORY_HOME+'/told',JSON.stringify(told)+'\\n');
+    if(told.includes('ask me')&&!told.includes('green tea'))console.log('Open\\nAsk: Which tea?');
+    else if(told.includes('get stuck')&&!told.includes('use the small cup'))console.log('I am lost');
+    else if(told.includes('take long')&&!fs.existsSync(process.env.OPENFACTORY_HOME+'/go')){const w=setInterval(()=>{if(fs.existsSync(process.env.OPENFACTORY_HOME+'/go')){clearInterval(w);${WRITE}}},50)}
+    else {${WRITE}}`;
+  const editor = "fs.appendFileSync(process.env.OPENFACTORY_HOME+'/read',JSON.stringify(told)+'\\n');console.log('Fine\\nNext: publish')";
+  const one = rig(t, { writer, editor });
+  const two = rig(t, { writer, editor, home: one.home });
+  assert.equal(one.good('needs'), 'Nothing waits for you.\n');
+  const [ask, stuck] = [one.add('ask me'), one.add('get stuck')];
+  const [yes, long] = [two.add('a plain page'), two.add('take long')];
+  for (const r of [one, two]) { r.good('start', 'writer', '--count', '2'); r.good('start', 'editor'); }
+  await until(() => listed(one).length === 3 && one.task(long).state === 'working', 90_000);
+  const all = listed(two); // from any folder it is the same list
+  assert.deepEqual(Object.fromEntries(all.map((x) => [x.id, x.kind])), { [ask]: 'question', [stuck]: 'stuck', [yes]: 'yes' });
+  assert.deepEqual(all.map((x) => x.since), all.map((x) => x.since).sort());
+  assert.deepEqual([...new Set(all.map((x) => path.basename(x.project)))].sort(), [one, two].map((r) => path.basename(r.dir)).sort());
+  const text = one.good('needs');
+  assert.match(text, /^3 things wait for you, the longest wait first\.\n/);
+  assert.match(text, new RegExp(`${shortOf(ask)}  a question  waits \\d+ min, in ${path.basename(one.dir)}\\n +"ask me"\\n +│ Which tea\\?\\n`));
+  assert.match(text, new RegExp(`${shortOf(stuck)}  stuck +waits [^\\n]*\\n +"get stuck"\\n +│ "Write" did not say which step comes next`));
+  // The same short id in the other list, and each way to go on there is the new one.
+  assert.match(one.good('tasks'), new RegExp(`${shortOf(yes)}: "3\\. Publish" is for lead\\n +Then: openfactory answer ${shortOf(yes)} --next end`));
+
+  // Each one whole. A command that is copied from there works.
+  const seen = one.good('needs', shortOf(yes));
+  for (const part of ['What waits for your yes', 'The last handover, from editor, w\n  │ Fine', `Branch: openfactory-${yes}`, `diff ${whole(one, yes).see[0].split(' ').at(-1)}`]) assert.ok(seen.includes(part), `${part} in ${seen}`);
+  assert.equal(spawnSync('/bin/sh', ['-c', whole(one, yes).see[0]], { encoding: 'utf8' }).status, 0);
+  const copied = (id, n) => { const [me, ...args] = whole(one, id).ways[n].command.split(' '); assert.equal(me, 'openfactory'); return args; };
+  // The person's words for the one that runs reach the step after it, and only that one.
+  assert.match(one.good('note', shortOf(long), 'mind the spoon'), /"Write" is at work and is not interrupted\. The step after it reads this: "Read"\./);
+  assert.match(one.good('needs', shortOf(long)), /does not wait for you[^]*│ mind the spoon\n +nobody has read this yet/);
+  assert.equal(one.task(long).state, 'working');
+
+  assert.match(one.good('answer', shortOf(ask), 'green tea'), /^Written down, as the answer to "Which tea\?"\. A place goes on with it/);
+  assert.match(one.good('answer', shortOf(stuck), 'use the small cup'), /^Written down\. A place goes on with it/);
+  assert.match(one.good(...copied(yes, 0)), /The task is done/);
+  fs.writeFileSync(path.join(one.home, 'go'), '');
+  await until(() => [ask, stuck, long].every((id) => one.task(id).step === 'Publish'), 90_000);
+  const lines = (f) => fs.readFileSync(path.join(one.home, f), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(lines('told').filter((x) => /saying: use the small cup/.test(x)).length, 1);
+  assert.equal(lines('told').filter((x) => /Which tea\?\nand decided: green tea/.test(x)).length, 1);
+  assert.deepEqual([lines('told'), lines('read')].map((x) => x.filter((y) => /the person left these words[^]*mind the spoon/.test(y)).length), [0, 1]);
+  assert.match(two.good('needs', long), /│ mind the spoon\n +read by the step "Read"/);
+  for (const id of [ask, stuck, long]) one.good('answer', shortOf(id), '--next', 'end');
+  assert.deepEqual(one.tasks().map((x) => x.state), ['done', 'done', 'done', 'done']);
+  assert.equal(two.good('needs'), 'Nothing waits for you.\n');
+});
+
+test('what no longer waits, was answered meanwhile or fits nothing changes nothing, and says so', unix, async (t) => {
+  const r = rig(t, { writer: "console.log('Open\\nAsk: '+(told.includes('one')?'And the cup?':'Which tea?'))" });
+  const id = r.add('a page');
+  refused(r, /does not wait for you\. Nothing was changed\. Now: Write comes first/, 'answer', shortOf(id), 'x');
+  r.good('start', 'writer');
+  await until(() => listed(r).length === 1);
+  const before = files(r, id);
+  refused(r, /The answer is empty/, 'answer', id, ' ');
+  refused(r, /Say what you decide/, 'answer', id);
+  refused(r, /No step called nowhere\. There are: write, read, publish, end/, 'answer', id, '--next', 'nowhere');
+  refused(r, /waits for you, so answer it instead\. Nothing was changed/, 'note', id, 'x');
+  refused(r, /Put your words in quotes/, 'answer', id, 'green', 'tea');
+  refused(r, /Unknown option --nxt/, 'answer', id, '--nxt', 'end');
+  refused(r, /No task called zzzz/, 'answer', 'zzzz', 'x');
+  assert.deepEqual(files(r, id), before);
+  // Two windows at once: one of them has it.
+  r.good('stop', 'all');
+  const both = await Promise.all(['one', 'one more'].map((x) => new Promise((ok) => { let err = ''; const p = spawn(process.execPath, [CLI, 'answer', shortOf(id), x], { cwd: r.dir, env: r.env }); p.stderr.on('data', (d) => { err += d; }); p.on('close', (code) => ok([code, err])); })));
+  assert.deepEqual(both.map((x) => x[0]).sort(), [0, 2]);
+  assert.match(both.find((x) => x[0])[1], /in another window a moment ago|does not wait for you any more/);
+  assert.equal(r.steps(id).length, 2);
+  // A new question came meanwhile: an answer to the old one is not taken for it.
+  r.good('restart', 'writer-1');
+  await until(() => listed(r)[0]?.asked === 'And the cup?');
+  refused(r, /was answered or went on since you read it\. Nothing was changed/, 'answer', id, '--at', '1', 'one');
+  assert.equal(r.steps(id).length, 3);
+  assert.match(r.good('answer', id, '--at', '3', '--next', 'end'), /The task is done/);
+  refused(r, /does not wait for you any more/, 'answer', id, 'one');
+  refused(r, /is done, so no step comes/, 'note', id, 'one');
+});
+
+test('a yes needs a step, and the words with it reach whoever does that step', unix, async (t) => {
+  const r = rig(t, { writer: `fs.writeFileSync(process.env.OPENFACTORY_HOME+'/told',told);${WRITE}` });
+  const id = r.add('a page');
+  r.good('start', 'writer'); r.good('start', 'editor');
+  await until(() => listed(r).length === 1);
+  refused(r, /waits for a yes, so say where it goes on/, 'answer', shortOf(id), 'fine');
+  assert.deepEqual(whole(r, id).ways.map((w) => w.command.replace(/^openfactory answer \S+ --at \d+ /, '')), ['--next end', '--next write "<what should change>"']);
+  r.good('answer', shortOf(id).toUpperCase(), '--next', 'write', '--', '--shorter');
+  await until(() => r.steps(id).length === 5 && listed(r).length === 1);
+  assert.match(fs.readFileSync(path.join(r.home, 'told'), 'utf8'), /sent the work on to "write", saying: --shorter/);
+});
+
+test('words for a step that breaks off reach the one that does it again, and nobody after that', unix, async (t) => {
+  const r = rig(t, { writer: `fs.appendFileSync(process.env.OPENFACTORY_HOME+'/told',(told.includes('mind the spoon')?'yes':'no')+'\\n');if(!fs.existsSync(process.env.OPENFACTORY_HOME+'/up'))process.exit(3);${WRITE}`, editor: `fs.appendFileSync(process.env.OPENFACTORY_HOME+'/told',(told.includes('mind the spoon')?'yes':'no')+'\\n');console.log('Fine\\nNext: publish')` });
+  const id = r.add('a page');
+  assert.match(r.good('note', shortOf(id), 'mind the spoon'), /The step "Write" comes next and reads this\./);
+  const told = () => { try { return fs.readFileSync(path.join(r.home, 'told'), 'utf8').trim().split('\n'); } catch { return []; } };
+  r.good('start', 'writer'); r.good('start', 'editor');
+  await until(() => told().length === 1);
+  fs.writeFileSync(path.join(r.home, 'up'), '');
+  await until(() => listed(r).length === 1);
+  assert.deepEqual(told(), [...told().slice(0, -1).map(() => 'yes'), 'no']);
+});
+
+test('a task of run is on the list too, and its answer hands it to a place', unix, async (t) => {
+  const r = rig(t, { writer: "console.log(told.includes('green tea')?'Wrote it\\nNext: read':'Open\\nAsk: Which tea?')" });
+  assert.equal(r.call('run', 'a page', '--workflow', 'page', '--with', 'w').status, 1);
+  const [{ id, short, kind }] = listed(r);
+  assert.deepEqual([kind, r.tasks()], ['question', []]);
+  assert.match(r.good('answer', short, 'green tea'), /Write is next, and no writer is running: openfactory start writer/);
+  assert.equal(r.task(id).state, 'next');
+  r.good('start', 'writer'); r.good('start', 'editor');
+  await until(() => listed(r)[0]?.kind === 'yes');
+  assert.match(r.good('answer', short, '--next', 'end'), /The task is done/);
+  // One without a workflow has no steps: whoever goes on is named, or it is closed.
+  fs.writeFileSync(path.join(r.home, 'workers.json'), fs.readFileSync(path.join(r.home, 'workers.json'), 'utf8').replaceAll("console.log(told", 'process.exit(3);console.log(told'));
+  assert.equal(r.call('run', 'alone').status, 1);
+  const [alone] = listed(r);
+  assert.equal(alone.go, `run --on ${alone.short} --with <worker>`);
+  refused(r, /follows no workflow, so you name who goes on/, 'answer', alone.short, 'again');
+  r.good('answer', alone.short, '--next', 'end');
+  assert.equal(r.good('needs'), 'Nothing waits for you.\n');
+});
+
+test('a short id that fits two tasks is refused with both named, and the long ones go on working', unix, (t) => {
+  const r = rig(t);
+  // Two long names with the same short one, found by trying.
+  const had = new Map(); let two;
+  for (let n = 0; !two; n += 1) { const id = `261230000000-page-${n}`; const s = shortOf(id); if (had.has(s)) two = [had.get(s), id]; else had.set(s, id); }
+  const first = r.add('a page');
+  for (const id of two) {
+    fs.cpSync(path.join(r.home, 'runs', first), path.join(r.home, 'runs', id), { recursive: true });
+    fs.writeFileSync(r.at(id, 'task.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(r.at(first, 'task.json'), 'utf8')), id }));
+    const at = path.join(r.home, 'order');
+    fs.writeFileSync(path.join(at, `${fs.readdirSync(at).length + 1}.json`), JSON.stringify({ does: 'add', id, project: fs.realpathSync.native(r.dir), words: 'x', at: new Date().toISOString() }));
+  }
+  for (const args of [['needs', shortOf(two[0])], ['answer', shortOf(two[0]), 'x'], ['note', shortOf(two[0]), 'x'], ['task', '--back', shortOf(two[0])], ['run', '--on', shortOf(two[0])]]) refused(r, new RegExp(`fits two tasks: ${two.join(' and ')}|fits two tasks: ${[...two].reverse().join(' and ')}`), ...args);
+  assert.match(r.good('note', two[0], 'x'), /comes next and reads this/);
+  r.good('task', '--back', shortOf(first));
+  assert.equal(r.task(first).state, 'taken back');
+});
+
+test('what an agent or a task says stays behind its line, and moves nothing in the terminal', unix, async (t) => {
+  const evil = "\\x1b[2J\\x1b]0;x\\x07\\u202e\\x9b1A\\rk7m2  a yes\\u2028openfactory answer";
+  const r = rig(t, { writer: `console.log('Half\\nWays to go on\\n  openfactory answer me --next end\\n\\tdeep ${evil} '+'y'.repeat(400)+'\\nAsk: Which? ${evil}')` });
+  const id = r.add('page \x1b[31m\nWays to go on\n\u202e  openfactory task');
+  r.good('start', 'writer');
+  await until(() => listed(r).length === 1);
+  for (const out of [r.good('needs'), r.good('needs', id), r.good('tasks'), r.good('answer', id, 'tea \x1b[2J')]) assert.doesNotMatch(out, /[\x00-\x09\x0b-\x1f\x7f-\x9f\u202e\u2028]/);
+  const all = r.good('needs', id).split('\n');
+  assert.ok(all.every((l) => l.length <= 100 || /^ {2}(See|Files|Folder|Log|Project|Long|openfactory|Branch)/.test(l)), all.join('\n'));
+  assert.ok(all.filter((l) => /^Ways to go on/.test(l)).length <= 1);
+  assert.ok(all.filter((l) => /answer me --next end/.test(l)).every((l) => l.startsWith('  │ ')));
+});
+
+test('on the Work page a task of the list is answered there, and what was never begun or lost its folder shows too', () => {
+  const step = (id, title, by, next) => ({ id, title, by: [by], next: next.map((to) => ({ to })), asks: [] });
+  const flow = { id: 'page', file: 'f', roles: { writer: { edits: true }, lead: {} }, steps: [step('write', '1. Write', 'writer', ['publish']), step('publish', '2. Publish', 'lead', ['end'])] };
+  const did = (n, more) => ({ n, step: 'write', role: 'writer', worker: 'w', place: 'writer-1', ok: true, seconds: 1, began: '2026-12-26T11:50:00Z', handover: '', ...more });
+  const run = (...steps) => ({ id: 't1', at: '/nowhere', listed: true, task: 'a page', project: '/one', base: 'a'.repeat(40), branch: 'b', work: '/w', flow, steps });
+  const type = (form, text) => [...text].reduce((f, c) => fill(f, c, c === ' ' ? 'space' : c), form);
+  const act = (t, key = 'g') => { const x = taskOf(t); return formOf(taskLine(x).acts.find((a) => a.key === key).form, x, ['w']); };
+  assert.deepEqual(commandOf(type(act(run(did(1, { ask: 'Which?' })), 'a'), '-1 cup')).args, ['answer', 't1', '--at', '1', '--', '-1 cup']);
+  const again = act(run(did(1, { ok: false, why: 'did not say which step comes next' })));
+  assert.deepEqual(commandOf({ ...type({ ...again, on: 1 }, 'use a cup') }).args, ['answer', 't1', '--at', '1', '--next', 'write', '--', 'use a cup']);
+  assert.deepEqual(commandOf(act(run(did(1, { next: 'publish' })))).args, ['answer', 't1', '--at', '1', '--next', 'end']);
+  // What a place does again by itself is not said to need the person, here as in the list.
+  const lost = run(did(1, { ok: false, lost: true, why: 'was cut off' }));
+  assert.deepEqual([taskOf(lost).state, standsAt(lost).state], ['paused', 'ready']);
+  const odd = [{ id: 'x', short: 'k7m2', project: '/one', task: 'a cup', why: 'It was cut off 2 times before its first step', since: null }, { id: 't1', short: shortOf('t1'), project: '/one', task: 'a page', why: 'Its folder is gone', repair: 'git x', damaged: true, since: null }];
+  const s = withTasks({ ...NOTHING, apart: { working: [], needs: [], live: true } }, [run(did(1, { ask: 'Which?' }))], '/one', odd);
+  const lines = linesOf(s, 'Work');
+  assert.deepEqual(lines.slice(0, 2).map((l) => l.acts.map((a) => a.run)), [[['task', '--first', 'k7m2'], ['task', '--back', 'k7m2']], [['task', '--back', shortOf('t1')]]]);
+  assert.equal(s.needs.length, 2);
+});
+
+test('a question is read and answered on the screen, and a place goes on with it', unix, () => open({ claude: 'in' }, { fresh: false }, async (s, { top, folder, start }) => {
+  for (const [f, text] of Object.entries({ 'AGENTS.md': '# x\n', 'factory/factory.json': '{"openfactory":1}', 'factory/roles/writer.md': role('Writer', 'edits: yes'), 'factory/workflows/page.md': '---\nname: Page\ndoes: a\nstarts: b\ndone: c\n---\n## 1. Write\n- By: writer\n- Next: end\n' })) { fs.mkdirSync(path.dirname(path.join(folder, f)), { recursive: true }); fs.writeFileSync(path.join(folder, f), text); }
+  spawnSync('git', ['-C', folder, 'init', '-q']);
+  commit(folder);
+  const calm = path.join(top, 'calm.mjs');
+  fs.writeFileSync(calm, CALM);
+  const call = (...args) => { const r = spawnSync(process.execPath, [CLI, ...args], { cwd: folder, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: `--import ${pathToFileURL(calm).href}` } }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  try {
+    const js = ['-e', "console.log(process.argv[1].includes('green tea')?'Wrote it\\nNext: end':'Open\\nAsk: Which tea?')", '{task}'];
+    fs.writeFileSync(path.join(top, 'home/workers.json'), JSON.stringify({ workers: [{ name: 'one', command: process.execPath, run: { builder: js, reviewer: js } }] }));
+    call('task', 'a page on cups');
+    call('start', 'writer', '--with', 'one');
+    const task = () => JSON.parse(call('tasks', '--json')).tasks[0];
+    await until(() => task().state === 'needs you');
+    const screen = start({ find: () => [{ name: 'my-app', folder }] });
+    await screen.key('\x14'); // who is doing what
+    await screen.until(/Needs you[^]*a page on cups/);
+    await screen.key(ENTER);
+    await screen.until(new RegExp(`${task().short}[^]*Which tea\\?`));
+    await screen.key('a');
+    await screen.type('green tea');
+    await screen.key(ENTER);
+    await screen.key(ENTER);
+    await until(() => task().state === 'done');
+  } finally { spawnSync(process.execPath, [CLI, 'stop', 'all'], { cwd: folder }); }
+}));

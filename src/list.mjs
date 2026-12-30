@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { factoryOf, flowOf, whereTo } from './flow.mjs';
 import { clean } from './keys.mjs';
-import { begin, bornOf, breaks, claim, home, keepNew, list, lives, load, MOST_BREAKS, newTask, own, self, standing } from './run.mjs';
-import { plain } from './tasks.mjs';
+import { begin, bornOf, breaks, claim, home, keepNew, list, lives, load, MOST_BREAKS, newTask, own, self, shortOf } from './run.mjs';
+import { LOST, plain, standsAt } from './tasks.mjs';
 
 const json = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 const known = new Map();
@@ -29,33 +29,8 @@ function decide(choose) {
   }
 }
 
-const LOST = 2; // how often the same step may be cut off before a person has to look
 const TRIES = 3; // how often a worker may break off at a task while others go well with it
 
-/** What a task that was begun needs next. */
-function standsAt(run) {
-  const title = (id) => plain(run.flow.steps.find((s) => s.id === id)?.title ?? id);
-  const now = run.steps.at(-1);
-  if (now?.running) return { state: 'working', step: title(now.step), role: now.role, worker: now.worker, place: now.place, since: now.began };
-  const last = standing(run.steps).at(-1);
-  const since = last ? new Date(Date.parse(last.began) + (last.seconds ?? 0) * 1000).toISOString() : null;
-  const you = (why, go) => ({ state: 'needs you', step: last && title(last.step), role: last?.role, why: clean(why), go: `run --on ${run.id} ${go}`, since });
-  const bad = breaks(run.steps);
-  if (last && !last.ok) {
-    const again = `--next ${last.step}`;
-    const lost = run.steps.slice(run.steps.findLastIndex((s) => !s.told && !(s.lost && s.step === last.step)) + 1).filter((s) => s.lost).length;
-    if (lost >= LOST) return you(`"${title(last.step)}" was cut off ${lost} times`, again);
-    // Stopped by hand on the screen, or in the terminal of whoever did the step without a place.
-    const held = fs.existsSync(path.join(run.at, `${last.n}.held`)) || (last.told && !last.place);
-    if (last.fault && bad.length >= MOST_BREAKS) return you(`"${title(last.step)}" broke off ${bad.length} times in a row: ${last.why}`, again);
-    if (held && last.fault) return you(`"${title(last.step)}" broke off ${bad.length} times, while other tasks went well: ${last.why}`, again);
-    if (held || !(last.lost || last.told || (last.fault && last.place))) return you(`"${title(last.step)}" ${last.why}`, again);
-  }
-  const to = whereTo(run);
-  if (to.end) return { state: 'done', since };
-  if (to.stop) return { ...you(to.stop.replace(/\. "--next[^]*$/, ''), last?.ask ? '--answer "..."' : `--next ${to.yes || to.stuck ? to.at.id : to.at.next[0].to}`), step: plain(to.at.title), role: to.at.by.join(', ') };
-  return { state: 'ready', step: plain(to.at.title), role: to.at.by[0], since, tries: bad.length, why: bad.length ? clean(last.why) : '' };
-}
 // A task keeps its room among those in work until somebody other than a place did something, or its worker broke off. Then it asks for room again.
 const hasRoom = (run, entries) => { const o = entries.findLast((e) => e.does === 'open'); return !!o && !run.steps.some((s) => s.n > (o.steps ?? 0) && (!s.place || s.fault)); };
 // A task is over as long as nothing came after the last step that was there when this was written down.
@@ -73,24 +48,25 @@ function read(t) {
     if (!fs.existsSync(path.join(run.work, '.git'))) return { ...its, state: 'needs you', damaged: true, why: `Its folder ${run.work} is gone, and with it what was not committed`, repair: `git -C "${run.project}" worktree add -f "${run.work}" ${run.branch}`, since: last.at };
     return { ...its, ...standsAt(run), room: hasRoom(run, entries), last: run.last };
   }
-  if (last.does === 'stuck') return { ...about, state: 'needs you', why: last.why, go: `task --first ${id}`, since: last.at };
+  if (last.does === 'stuck') return { ...about, state: 'needs you', why: last.why, go: `task --first ${shortOf(id)}`, since: last.at };
   const tries = entries.slice(entries.findLastIndex((e) => !['open', 'failed'].includes(e.does)) + 1);
   const failed = tries.filter((e) => e.does === 'failed').length;
-  if (last.does === 'failed' && failed >= MOST_BREAKS) return { ...about, state: 'needs you', why: `${last.why}. That happened ${failed} times in a row`, go: `task --first ${id}`, since: last.at };
+  if (last.does === 'failed' && failed >= MOST_BREAKS) return { ...about, state: 'needs you', why: `${last.why}. That happened ${failed} times in a row`, go: `task --first ${shortOf(id)}`, since: last.at };
   if (last.does === 'failed') return { ...about, state: 'ready', ...first(), begins: true, tries: failed, why: last.why, since: last.at };
   if (last.does !== 'open') return { ...about, state: 'waiting', ...first(), begins: true, since: last.at };
   if (lives(last.pid, bornOf(last))) return { ...about, state: 'working', ...first(), place: last.place, since: last.at };
-  if (tries.length - 2 * failed >= LOST) return { ...about, state: 'needs you', why: `It was cut off ${LOST} times before its first step`, go: `task --first ${id}`, since: last.at };
+  if (tries.length - 2 * failed >= LOST) return { ...about, state: 'needs you', why: `It was cut off ${LOST} times before its first step`, go: `task --first ${shortOf(id)}`, since: last.at };
   return { ...about, state: 'ready', ...first(), begins: true, room: true, since: last.at };
 }
 // Whatever is wrong with one task is said at that task, and holds up no other.
 function statusOf(t) {
-  const known = { id: t.id, project: t.project };
-  try { return { ...known, ...read(t) }; } catch (e) {
+  const known = { id: t.id, short: shortOf(t.id), project: t.project };
+  try { const is = read(t); return { ...known, ...(is.state === 'needs you' && !is.kind ? { kind: 'stuck', asked: is.why } : {}), ...is }; } catch (e) {
     const last = t.entries.at(-1);
     if (last.does === 'back') return { ...known, task: t.words, state: 'taken back', since: last.at };
-    const gone = !fs.existsSync(path.join(home(), 'runs', t.id));
-    return { ...known, task: t.words, state: 'needs you', damaged: true, why: gone ? `Its folder ${path.join(home(), 'runs', t.id)} is gone` : clean(e.message), go: `task --back ${t.id}`, since: last.at };
+    const at = path.join(home(), 'runs', t.id);
+    const why = fs.existsSync(at) ? clean(e.message) : `Its folder ${at} is gone`;
+    return { ...known, task: t.words, state: 'needs you', kind: 'stuck', damaged: true, why, asked: why, go: `task --back ${known.short}`, since: last.at };
   }
 }
 // Those in work first, in the order they were begun, then those that wait: what was put first, the newest such word before the others.
@@ -104,6 +80,23 @@ const shown = ({ entries, words, first, open, begins, room, last, ...t }) => ({ 
 /** Every task that was put on the list, in the order the places go by. */
 export const tasks = () => tasksOf(order(), statusOf).map(shown);
 export const taskOnList = (id) => tasksOf(order().filter((e) => e.id === id), statusOf).map(shown)[0];
+
+/** Those that wait for the person and have no step to show: never begun, or their folder is gone. */
+export const oddOnes = () => tasksOf(order(), statusOf, ({ id }) => { const at = path.join(home(), 'runs', id); return !fs.existsSync(path.join(at, 'begun.json')) || !fs.existsSync(path.join(at, json(path.join(at, 'begun.json'))?.work ?? 'work', '.git')); }).filter((t) => t.state === 'needs you').map(shown);
+/** The long name of a task, from its short or its long one. What is neither comes back as it is, for whoever asked to refuse. */
+export function taskId(word) {
+  const at = path.join(home(), 'runs');
+  const all = [...new Set([...(fs.existsSync(at) ? fs.readdirSync(at) : []).filter((f) => fs.existsSync(path.join(at, f, 'task.json'))), ...order().map((e) => e.id)])];
+  if (all.includes(word)) return word;
+  const some = all.filter((id) => shortOf(id) === word.toLowerCase());
+  if (some.length > 1) throw new Error(`${word} fits ${some.length === 2 ? 'two' : some.length} tasks: ${some.join(' and ')}. Nothing was changed. Use the long one`);
+  return some[0] ?? word;
+}
+/** Puts a task that `run` began on the list too, so a place goes on with it. */
+export function enlist({ at, id, project, task }) {
+  decide((all) => (all.some((e) => e.id === id) ? null : { does: 'add', id, project, words: task.slice(0, 200) }));
+  try { claim(path.join(at, 'listed.json'), '{"listed":true}'); } catch (e) { if (e.code !== 'EEXIST') throw e; }
+}
 
 /** Puts a task on the list. It is only written down: a place begins it. */
 export function addTask(dir, words, flow) {

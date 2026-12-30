@@ -2,7 +2,7 @@
 // something. A step of anyone else, like merging or putting it live, is where it stops: that is for the person, or the agent that called us.
 import { HOMES, isFactory, readFactory } from './factory.mjs';
 import { git, readInside } from './read.mjs';
-import { lastLine, load, note, place, said, standing, step } from './run.mjs';
+import { lastLine, load, note, place, said, standing, step, toldNow } from './run.mjs';
 
 const TIMES = 3; // the same step for one task: more of it means the plan is wrong, and not the work
 // One role for a step. With several, the page doesn't say whether each of them does it or any one, so a person starts those.
@@ -65,6 +65,7 @@ export function whereTo({ flow, steps: all }) {
 /** Puts on record what a person did or answered, so whoever goes on starts from there, also after a step that broke off. */
 export function byPerson(run, { answer, next }) {
   const last = standing(run.steps).at(-1);
+  if (!run.flow) { if (next !== 'end' || last?.running) throw new Error('This task follows no workflow, so it can only be closed, with --next end, once nobody is at work on it'); return note(run, { next, ...(answer === undefined ? {} : { said: answer }) }); }
   const to = whereTo(run);
   if (last?.running) throw new Error(`${last.worker} is still at work on this task`);
   if (answer !== undefined) {
@@ -86,14 +87,14 @@ const words = (run, at, role) => `You are the ${role}. Read the project's instru
 
 The task:
 
-${run.task}${run.steps.filter((s) => s.answer).map((s) => `\n\nThe person was asked: ${s.question}\nand decided: ${s.answer}`).join('')}${run.steps.filter((s) => s.asked && !s.only).map((s) => `\n\nThe person told the ${s.role}: ${s.asked}`).join('')}${told(run)}${at.asks.length ? `\n\nIn this step a person decides: ${at.asks.join('; ')}. Where that applies and nothing above settles it, ask before you act.` : ''}${before(run.flow).length && (at.id === run.flow.steps[before(run.flow).length].id || !run.steps.some((s) => s.role !== 'person' && s.ok && s.next)) ? `\n\nWhoever gave you this task did what comes before this step: ${before(run.flow).join('. ')}. Where the task needs such a decision and nothing above says it was made, ask before you act.` : ''}
+${run.task}${run.steps.filter((s) => s.answer).map((s) => `\n\nThe person was asked: ${s.question}\nand decided: ${s.answer}`).join('')}${run.steps.filter((s) => s.asked && !s.only).map((s) => `\n\nThe person told the ${s.role}: ${s.asked}`).join('')}${told(run)}${toldNow(run)}${at.asks.length ? `\n\nIn this step a person decides: ${at.asks.join('; ')}. Where that applies and nothing above settles it, ask before you act.` : ''}${before(run.flow).length && (at.id === run.flow.steps[before(run.flow).length].id || !run.steps.some((s) => s.role !== 'person' && s.ok && s.next)) ? `\n\nWhoever gave you this task did what comes before this step: ${before(run.flow).join('. ')}. Where the task needs such a decision and nothing above says it was made, ask before you act.` : ''}
 
 Your last message is the handover for the next worker, who knows only that: what is done or found, with lines, what you ran and what it printed, and what is open. End it with one last line, exactly one of these:
 ${at.next.map((n) => `Next: ${n.to}${n.when ? `   (${n.when})` : ''}`).join('\n')}
 Ask: <one question>   (only when a person has to decide before anyone can go on)${reading(run.flow, at, role) ? '' : `\n${NONE}`}
 Write that line without the part in brackets.${said(run.steps)}`;
-// What a person did since the last worker, so nobody goes by a review that is out of date.
-const told = ({ flow, steps }) => steps.slice(steps.findLastIndex((s) => s.role !== 'person') + 1).filter((s) => s.next && !s.answer).map((s) => `\n\nA person was at the step "${flow.steps.find((x) => x.id === s.step)?.title ?? s.step}" and sent the work on to "${s.next}"${s.said ? `, saying: ${s.said}` : ''}.`).join('');
+// What a person did since the last step that was done, so nobody goes by a review that is out of date, and their words outlive a step that breaks off.
+const told = ({ flow, steps }) => steps.slice(steps.findLastIndex((s) => s.role !== 'person' && s.ok && !s.only) + 1).filter((s) => s.next && !s.answer).map((s) => `\n\nA person was at the step "${flow.steps.find((x) => x.id === s.step)?.title ?? s.step}" and sent the work on to "${s.next}"${s.said ? `, saying: ${s.said}` : ''}.`).join('');
 /** Whether a role only reads at a step. */
 export const reading = (flow, at, role) => at.reads || !flow.roles[role].edits;
 
