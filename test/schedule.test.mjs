@@ -209,6 +209,8 @@ test('each way a run can end, and the count of three', () => set('every: day 01:
   const bad = [
     [[{ ok: false, why: 'said nothing at the end' }, close], /you closed it before it was through/],
     [[{ ask: 'Which?' }, close], /closed it before/],
+    [[{ ok: false, why: 'said nothing at the end' }, { role: 'lead', leads: true, leaves: 'a key is missing', handover: 'Leave: a key is missing' }, close], /you closed it before it was through/],
+    [[{ ok: false, why: 'said nothing at the end' }, { role: 'lead', leads: true, ok: false, changed: true, why: 'broke off' }, { next: 'end', handover: 'Next: end' }], /and not why/],
     [[{ next: 'end', handover: 'Next: end' }], /and not why/],
     [[{ ok: false, over: true, why: 'ran out of time' }], /^out of time$/],
   ];
@@ -220,7 +222,7 @@ test('each way a run can end, and the count of three', () => set('every: day 01:
     assert.ok(!g.none && !g.open, g.why); assert.match(g.why, says);
   }
   assert.equal(s.now().none, undefined);
-  await run(...bad[3][0]);
+  await run(...bad.at(-1)[0]);
   // One that is stuck is none at once, and keeps the next ones out.
   const stuck = await run({ ok: false, why: 'did not say which step comes next' });
   assert.ok(stuck.none); assert.match(stuck.why, /got stuck: .*did not say which step/);
@@ -243,7 +245,7 @@ test('each way a run can end, and the count of three', () => set('every: day 01:
   // It came to a result after all, so there are no three in a row any more.
   close(waits.id);
   assert.equal(s.now().none, undefined);
-  for (let i = 0; i < 3; i += 1) await run(...bad[3][0]);
+  for (let i = 0; i < 3; i += 1) await run(...bad.at(-1)[0]);
   assert.equal(s.now().none.length, 3);
   assert.equal(await s.begin(), null);
   // While it is paused its time stays due, and the places look every moment: they read no more than the newest runs, however many there are.

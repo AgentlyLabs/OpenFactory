@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AGENTS, AGENTS_DIR } from './agents.mjs';
 import { ANSWERS_FILE } from './audit.mjs';
@@ -23,17 +23,18 @@ import { usagePage } from './usage-page.mjs';
 import { counted, paces, toPace, verdict } from './pace.mjs';
 import { toPage } from './page.mjs';
 import { toBoard, toDiff, toText } from './report.mjs';
-import { installed, list, load, shortOf, standing, start, step, workers } from './run.mjs';
+import { installed, leadChat, list, load, shortOf, standing, start, step, worked, workers } from './run.mjs';
 import { auditInTime } from './limit.mjs';
 import { limitProblem, toWatch, watch } from './watch.mjs';
 import { inWords, look, meant, restartPlace, roleOf, startPlaces, states, stay, stopPlace, toPlaces, toRestart, toTasks } from './crew.mjs';
 import { addTask, flowFor, move, ofBoard, schedules, taskId, needs, tasks as listed, waitingSchedules } from './list.mjs';
 import { answer as answerTo, goesNow, need, noteFor, toNeed, toNeeds } from './needs.mjs';
-import { byPerson, doerOf, flowOf, follow as goAlong, talk, teamOf as rolesOf, whereTo, before as earlier } from './flow.mjs';
+import { byPerson, doerOf, factoryOf, flowOf, leadOf, follow as goAlong, talk, teamOf as rolesOf, whereTo, before as earlier } from './flow.mjs';
 import { assign, whoDoes, chosenFor } from './roles.mjs';
 import { allow, allowed, inShort, roomOf, TERMS } from './standin.mjs';
 import { agreeTime, termsOf, toSchedule, toWaiting } from './schedule.mjs';
 import { greets, set, withPresets } from './who.mjs';
+import { asBefore, lastWith, opening, refusal, remember as openedWith, wayIn } from './lead.mjs';
 import { goals, toGoals } from './goals.mjs';
 import { planRules, toChange, toRules } from './rules.mjs';
 import { save, saved, teamIn, teamOf } from './teams.mjs';
@@ -55,7 +56,7 @@ const JOBS = {
 
 const HELP = `${COMMAND} ${pkg.version}
 Sets up a project for coding agents, and tests it against the OpenFactory standard. Sends nothing.
-"new" and "setup" add the building blocks that are missing, as new files. "rules --write" adds a line to the settings of an AI. "run", "start" and "restart" start agents of yours. "task", "answer", "note", "allow", "board" and "schedule" write down what you say, and a board you turned on is asked with its own commands. All the others only read.
+"new" and "setup" add the building blocks that are missing, as new files. "rules --write" adds a line to the settings of an AI. "lead", "run", "start" and "restart" start agents of yours. "task", "answer", "note", "allow", "board" and "schedule" write down what you say, and a board you turned on is asked with its own commands. All the others only read.
 
   ${COMMAND} new               start a project in an empty folder
   ${COMMAND} setup [folder]    set up a project that has code (--plan shows the files and writes none)
@@ -79,6 +80,9 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
 
   ${COMMAND} accounts          your AI plans in one place, and what is left of each. Needs no factory (--json: asked once, no screen)
   ${COMMAND} usage             what is used of each plan, and by what (--days 30, --json)
+
+  ${COMMAND} lead [role]       talk with the one who leads: your own AI, in this terminal, knowing the list, the places and what needs you. It puts work on the
+                              list and follows it. --with <worker> says which AI. Without a terminal it prints what that chat begins with
 
   ${COMMAND} run "<task>"      give a task to an agent, in a worktree of its own. For projects you trust
       --with <worker>         which one, from ~/.openfactory/workers.json or the agents found here
@@ -105,7 +109,7 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
   ${COMMAND} schedule          the workflows of this project that have a time: when each comes next, and how the last runs ended
                               "on <workflow>" agrees to exactly this time and its limits, on this computer. "off <workflow>" takes that back
   ${COMMAND} start <role>      start a place: it keeps running when this terminal closes, and has one step after another of that role
-                              done by a fresh agent. --count <n> starts several, --with <worker> says which AI. macOS and Linux
+                              done by a fresh agent. One for the role that leads looks at stuck tasks. --count <n> starts several, --with <worker> says which AI. macOS and Linux
   ${COMMAND} allow <worker>    let it stand in, in every project, when the worker of a place has no room. Several names at once are fine
                               Alone it lists who may, and how much room each has. --not <worker> takes one back
   ${COMMAND} agents            every place, and which task and step it is on (--json)
@@ -176,7 +180,7 @@ function build(r, dir, job, dry, asJson, team) {
   console.log(done.length ? `The building blocks are in place. New files, nothing changed or committed:\n${list(done)}` : files.length ? 'No file could be added.' : 'This project has a setup already. Nothing was added or changed: the steps below say what to repair.');
   if (stays) console.log(stays);
   if (refused.length) console.log(`Refused here, so write these yourself:\n\n${refused.map((f) => `=== ${f.file} (${f.error})\n${f.text}`).join('\n')}`);
-  console.log(`This is the base: rules an agent can follow. What stands in angle brackets is open, and no check of this project was run yet.\nRows that pass: ${r.met} of ${r.rows.length} before, ${now.met} now.${before ? ` The result before is in ${before}` : ''}\n`);
+  console.log(`This is the base: rules an agent can follow. What stands in angle brackets is open, and no check of this project was run yet.\nRows that pass: ${r.met} of ${r.rows.length} before, ${now.met} now.${before ? ` The result before is in ${before}` : ''}\nOnce these files are committed, the person begins with: ${RUN}#v${pkg.version} lead\n`);
   return undefined;
 }
 
@@ -323,6 +327,48 @@ async function runCrew(command, argv) {
   } catch (e) { return say(clean(e.message)); }
 }
 
+// The chat with whoever leads: the person's own AI in this terminal. Without a terminal there is nobody to talk to, so what it would begin with is printed.
+async function openLead(argv) {
+  leaveHook();
+  const i = argv.indexOf('--with');
+  const who = i < 0 ? undefined : argv.splice(i, 2)[1] ?? '';
+  const wrong = argv.find((a) => a.startsWith('-'));
+  if (wrong) return fail(`Unknown option ${wrong}`);
+  if (argv.length > 1) return fail('lead takes the name of one role, or nothing. For a folder called lead: ./lead');
+  if (fs.existsSync('lead') && fs.statSync('lead').isDirectory()) console.error(`There is a folder called lead here too. To look at it as a project: ${COMMAND} ./lead\n`);
+  try {
+    const dir = git('.', ['rev-parse', '--show-toplevel']).stdout.trim() || '.';
+    const factory = factoryOf(dir);
+    const role = leadOf(factory.roles, argv[0]);
+    const real = workers(AGENTS, dir);
+    const all = withPresets(real);
+    if (!atTerminal()) return console.log(await opening(dir, role, { factory, workers: real, asks: leadChat() ? !!leadChat().asks : undefined }));
+    const last = lastWith(dir, role.id);
+    console.error('Reading how everything stands, and asking the accounts how much room they have …');
+    // What an account answers here holds for the opening text too, so nobody waits for it twice. One that can't be opened from here is no first choice.
+    const name = who ?? chosenFor(dir)[role.id] ?? (all.some((w) => w.name === last) ? last : (await Promise.all(real.map(async (w) => ((await roomOf(w).catch(() => ({}))).why || !wayIn(w, dir) ? null : w.name)))).find(Boolean) ?? real[0]?.name);
+    const worker = all.find((w) => w.name === name);
+    if (!worker) return say(`No worker ${name ?? 'found'}. There are: ${all.map((w) => w.name).join(', ') || 'none'}`);
+    const way = wayIn(worker, dir);
+    if (!way) return say(`${worker.name} can't be opened with a role from here, and we know no way to give it a first message. Open it yourself in ${dir}, and tell it: Run "${COMMAND} lead" and follow what it prints`);
+    if (way.plain) console.error(`${way.name} can't be opened with a role, so it gets the same words as your first message.`);
+    if (!way.asks) console.error(`${way.name} does not ask you before a command that is yours to say, like an answer. So those are refused in the chat, and you type them in another terminal.`);
+    const at = new Date(Date.now() - 1000).toISOString(); // how long a step took is kept in whole seconds, and nothing may fall in between
+    const { file, args, env } = way.start(await opening(dir, role, { factory, workers: real, asks: way.asks }), role.id);
+    const code = await new Promise((ok, no) => {
+      for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { /* the chat hears it too, and ends by itself */ });
+      const child = spawn(file, args, { cwd: dir, stdio: 'inherit', env });
+      // One that ends at once with an error was no chat, so nothing counts as seen.
+      let seen = false;
+      const mark = () => { if (!seen) try { openedWith(dir, role.id, worker.name, at); seen = true; } catch { /* a full disk: next time it shows the same again */ } };
+      const late = setTimeout(mark, 5000);
+      child.on('error', (e) => { clearTimeout(late); no(e); }).on('exit', (c) => { clearTimeout(late); if (c === 0) mark(); ok(c ?? 1); });
+    });
+    process.exitCode = code;
+    return undefined;
+  } catch (e) { return say(clean(e.message)); }
+}
+
 // Which accounts may stand in when the worker of a place has no room: only what the person says here or on the screen, for every project.
 async function tellAllow(argv) {
   const back = argv[0] === '--not' && !!argv.shift();
@@ -454,7 +500,7 @@ async function runTask(argv) {
     // Who does a role is settled when a task begins and kept with it, so a later choice changes nothing. One that is named now wins, then who did
     // this role in the task. A task of an older version kept only who was named, and there who built goes on building.
     const chosen = before ? {} : chosenFor('.');
-    const did = before?.steps.filter((s) => s.role !== 'person') ?? [];
+    const did = before?.steps.filter(worked) ?? [];
     const given = before?.given ?? [];
     let does = before?.does ?? {};
     const nameFor = (by, reads) => whoDoes({ by, reads, flowing, who, reader, did, does, given, workers: before?.workers ?? undefined }) ?? all[0]?.name;
@@ -573,6 +619,10 @@ const COLOURS = { green: 32, red: 31, yellow: 33, violet: 35, dim: 90 };
 const paint = (s, colour) => (process.stdout.isTTY && !process.env.NO_COLOR ? `\x1b[${COLOURS[colour]}m${s}\x1b[0m` : s);
 
 async function main(argv) {
+  asBefore();
+  const no = refusal(argv);
+  if (no) return say(clean(no));
+  if (argv[0] === 'lead' && !argv.includes('--help')) return openLead(argv.slice(1));
   if (argv[0] === 'run' && !argv.includes('--help')) return runTask(argv.slice(1));
   if (['task', 'tasks', 'start', 'agents', 'look', 'stop', 'restart'].includes(argv[0]) && !argv.includes('--help')) return runCrew(argv[0], argv.slice(1));
   if (argv[0] === 'board' && !argv.includes('--help')) return tellBoard(argv.slice(1));

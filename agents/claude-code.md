@@ -9,7 +9,7 @@ How Claude Code does what [the standard](../STANDARD.md) asks. Checked against h
 | Repeatable jobs | `.claude/skills/<name>/SKILL.md`, with a `description` that says when to use it |
 | Safe actions run, risky ones stop | `permissions.allow`, `ask` and `deny` in `.claude/settings.json`. Auto mode decides the rest, and works only from the person's own `~/.claude/settings.json`: in a project file it is ignored. |
 | The team's tools | `.mcp.json`, with `${VARIABLE}` in place of any key. The person signs in with `/mcp`. |
-| Roles kept apart | `.claude/agents/<role>.md`. `disallowedTools` takes whole tools away: `Bash(git push*)` there removes all of Bash. Start the lead with `claude --agent lead`. |
+| Roles kept apart | `.claude/agents/<role>.md`. `disallowedTools` takes whole tools away: `Bash(git push*)` there removes all of Bash. Start the lead with `openfactory lead`. |
 | A second agent reviews | `/code-review` before a pull request, on any plan. On Team and Enterprise plans an owner can switch on Code Review for the repo. |
 | Upkeep on a schedule | `/schedule`, or https://claude.ai/code/routines. Neither shows in the repo. |
 | Work with the laptop closed | A cloud session at https://claude.ai/code, started from a fresh clone |
@@ -20,6 +20,11 @@ How Claude Code does what [the standard](../STANDARD.md) asks. Checked against h
   this session"* answers it once.
 - Hooks point to scripts with `"$CLAUDE_PROJECT_DIR"/.claude/hooks/...`, so they run from any folder.
 - Changing `~/.claude/settings.json` affects every project on that machine. Say so, and do it only on a yes to that.
+
+**Its chat as [the one who leads](../docs/run.md#talk-with-the-one-who-leads)**
+- Read on 2026-12-30, https://code.claude.com/docs/en/permissions: a rule under `ask` asks the person in every mode, also in auto mode, and wins over one that allows. It looks at each part of a command joined with `&&`. The same command
+  written in another way is not found, so it is no wall. `--append-system-prompt` and `--settings` count for that chat only, and no file is written.
+- Tried on 2026-12-30 with 2.1.358 on a Mac, in auto mode: it asked before each `openfactory answer`, also one with two lines of text, and a "No" kept it from running.
 
 **Its hook for [the rules of a factory](../docs/factory.md#a-rule-that-holds-by-itself)**
 - Read on 2026-12-30, https://code.claude.com/docs/en/hooks: `PreToolUse` gets the tool as `tool_name` and `tool_input`, with `command`, `file_path` or `notebook_path`, and the agent's name as `agent_type` when it is one of `.claude/agents/`.
@@ -43,6 +48,7 @@ How Claude Code does what [the standard](../STANDARD.md) asks. Checked against h
     "list": ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "project"],
     "say": "{\"type\":\"control_request\",\"request_id\":\"models\",\"request\":{\"subtype\":\"initialize\"}}",
     "ask": { "first": ["-p", "--session-id", "{session}"], "next": ["-p", "--resume", "{session}"], "last": ["--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-mode", "acceptEdits"], "allow": "--allowedTools", "alone": ["--permission-mode", "auto"] } },
+  "lead": { "open": ["{first}", "--append-system-prompt", "{words}", "--settings", "{\"permissions\":{\"ask\":{asks}}}", "--disallowedTools", "Edit,Write,NotebookEdit"], "asks": ["Bash({command})", "Monitor({command})"] },
   "places": ["~/.local/bin/claude"],
   "install": { "unix": "curl -fsSL https://claude.ai/install.sh | bash", "windows": "irm https://claude.ai/install.ps1 | iex" },
   "docs": "https://code.claude.com/docs/en/",

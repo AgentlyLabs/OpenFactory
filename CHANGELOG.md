@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.31.0
+
+- **One chat that knows the whole factory.** `openfactory lead` opens your own AI in this terminal as the role that leads. It begins with what needs you, puts your wishes on the list as tasks, starts the places and follows the work. Everything it knows comes from the files, so close it whenever you like. [How it works](docs/run.md#talk-with-the-one-who-leads).
+- **What is yours stays yours.** Answers, a yes, `allow`, `board on`, `schedule on` and `rules --write` are refused when the agent of a step runs them. From the Lead's chat they go through only where your AI asks you before that very command, which is Claude Code today. Otherwise you type them.
+- **A stuck step no longer waits for the morning.** `openfactory start lead` keeps a place that looks at it, and has it done again with one sentence of advice, at most twice, or leaves it to you with what it found out. `needs`, `tasks` and the page of the task show it. Questions, a yes and refused files wait for you as before.
+- **The page of the Lead** in the software factory says how to work this way. A project set up earlier keeps its page, and all of this works there.
+- **`lead` is a command now.** For a folder called like that, write `openfactory ./lead`.
+
 ## 1.30.0
 
 - **A workflow can start at its time by itself.** A line like `every: Monday 08:00` at the top of its page says when. `until`, `at most` and `leaves` are its limits: how late it may begin, how long agents may work on it, and how much of the plan has to be left. [How it works](docs/run.md#work-that-starts-at-its-time).

@@ -2,7 +2,7 @@
 // something. A step of anyone else, like merging or putting it live, is where it stops: that is for the person, or the agent that called us.
 import { HOMES, isFactory, readFactory } from './factory.mjs';
 import { git, readInside } from './read.mjs';
-import { lastLine, load, note, place, said, standing, step, toldNow } from './run.mjs';
+import { lastLine, load, note, place, said, standing, step, through, toldNow, worked } from './run.mjs';
 
 const TIMES = 3; // the same step for one task: more of it means the plan is wrong, and not the work
 // One role for a step. With several, the page doesn't say whether each of them does it or any one, so a person starts those.
@@ -59,7 +59,7 @@ export function whereTo({ flow, steps: all }) {
   // A yes is for doing the step once. A break at a limit, where others may stand in (it has `passes`, true or false), did not use it up.
   const gave = steps.findLast((s) => !(s.step === id && s.passes !== undefined));
   if (at.gate && !(gave?.role === 'person' && gave.step === id)) return { at, yes: true, stop: `"${at.title}" uses something a person decides about first${asks}. "--next ${id}" is that person's yes` };
-  const since = steps.slice(steps.findLastIndex((s) => s.role === 'person' || s.asked) + 1);
+  const since = steps.slice(steps.findLastIndex((s) => s.role === 'person' || s.asked || s.leads) + 1);
   if (since.filter((s) => s.ok && s.next && s.step === id).length >= TIMES) return { at, stuck: true, stop: `"${at.title}" was done ${TIMES} times and is still not through. Look at the plan before you go on` };
   return { at };
 }
@@ -91,16 +91,18 @@ const words = (run, at, role) => `You are the ${role}. Read the project's instru
 
 The task:
 
-${wanted(run)}${told(run)}${toldNow(run)}${at.asks.length ? `\n\nIn this step a person decides: ${at.asks.join('; ')}. Where that applies and nothing above settles it, ask before you act.` : ''}${before(run.flow).length && (at.id === run.flow.steps[before(run.flow).length].id || !run.steps.some((s) => s.role !== 'person' && s.ok && s.next)) ? `\n\n${run.card ? 'This comes before this step, and a card can\'t say that the person decided it' : 'Whoever gave you this task did what comes before this step'}: ${before(run.flow).join('. ')}. Where the task needs such a decision and nothing above says it was made, ask before you act.` : ''}
+${wanted(run)}${told(run)}${toldNow(run)}${at.asks.length ? `\n\nIn this step a person decides: ${at.asks.join('; ')}. Where that applies and nothing above settles it, ask before you act.` : ''}${before(run.flow).length && (at.id === run.flow.steps[before(run.flow).length].id || !run.steps.some(moved)) ? `\n\n${run.card ? 'This comes before this step, and a card can\'t say that the person decided it' : 'Whoever gave you this task did what comes before this step'}: ${before(run.flow).join('. ')}. Where the task needs such a decision and nothing above says it was made, ask before you act.` : ''}
 
 Your last message is the handover for the next worker, who knows only that: what is done or found, with lines, what you ran and what it printed, and what is open. End it with one last line, exactly one of these:
 ${at.next.map((n) => `Next: ${n.to}${n.when ? `   (${n.when})` : ''}`).join('\n')}
 Ask: <one question>   (only when a person has to decide before anyone can go on)${reading(run.flow, at, role) ? '' : `\n${NONE}`}
 Write that line without the part in brackets.${said(run.steps)}`;
+// Whether an agent did a step to its end, so the work moved on. A look of whoever leads only has the same step done again.
+const moved = (s) => worked(s) && s.ok && s.next;
 // What a person said, in their order, so the newest stands last. That they sent the work on is told until a step was done after it, and not only to
 // the next worker, who may break off or ask first.
 const told = ({ flow, steps }) => {
-  const done = steps.findLastIndex((s) => s.role !== 'person' && s.ok && s.next && !s.only);
+  const done = steps.findLastIndex((s) => moved(s) && !s.only);
   const says = (s, i) => (s.answer ? `The person was asked: ${s.question}\nand decided: ${s.answer}` : s.asked && !s.only ? `The person told the ${s.role}: ${s.asked}`
     : i > done && s.role === 'person' && s.next ? `A person was at the step "${flow.steps.find((x) => x.id === s.step)?.title ?? s.step}" and sent the work on to "${s.next}"${s.said ? `, saying: ${s.said}` : ''}.` : '');
   return steps.map(says).filter(Boolean).filter((l, i, all) => l !== all[i - 1]).map((l) => `\n\n${l}`).join('');
@@ -132,7 +134,7 @@ const way = (run, at, reads) => (text) => {
 export const isReview = (run, s) => (s.reads ?? true) && !!(run.flow?.roles[s.role]?.reviews ?? s.role === 'reviewer');
 
 /** The steps a person can still talk to: the newest one of each role whose agent keeps its session. */
-export const talkable = ({ steps }) => steps.filter((s, i) => s.session && !s.running && !steps.slice(i + 1).some((t) => t.role === s.role && t.session)).reverse();
+export const talkable = ({ steps }) => steps.filter((s, i) => s.session && !s.running && !s.leads && !steps.slice(i + 1).some((t) => t.role === s.role && t.session)).reverse();
 
 const ONLY = /^only an answer\.?$/i;
 /** Says something to the agent of a step, which goes on in its own session and in the same folder. It answers, or it changes something, and
@@ -167,7 +169,7 @@ ${at ? `${at.next.map((n) => `Next: ${n.to}${n.when ? `   (${n.when})` : ''}`).j
     return !reads ? {} : verdict ? { verdict } : { why: 'did not say whether its verdict stays' };
   };
   tell({ worker, role: s.role, at });
-  return step(run, worker, s.role, { mode: reads ? 'reviewer' : 'builder', text: prompt, judge, session: s.session, more: { step: s.step, reads: s.reads, asked: text.trim() } });
+  return step(run, worker, s.role, { mode: reads ? 'reviewer' : 'builder', text: prompt, judge, session: s.session, more: { step: s.step, reads: s.reads, asked: text.trim(), ...through() } });
 }
 
 /** Has one step of a task done by a worker, and nothing after it. */
@@ -175,6 +177,38 @@ export function doStep(run, at, worker, { spare, ...more } = {}) {
   const [role] = at.by;
   const reads = reading(run.flow, at, role);
   return step(run, worker, role, { mode: reads ? 'reviewer' : 'builder', text: words(run, at, role), judge: way(run, at, reads), spare, more: { step: at.id, reads, ...more } });
+}
+
+/** The role that leads: it neither edits nor reviews, and hands on to others. `name` picks one of several. */
+export function leadOf(roles, name) {
+  const all = [...roles.values()].filter((r) => !r.edits && !r.reviews && r.hands.length);
+  const one = name === undefined ? all.length === 1 && all[0] : all.find((r) => r.id === name);
+  if (one) return one;
+  if (all.length) throw new Error(`${name === undefined ? 'Several roles lead here' : `${name} is no role that leads`}. Name one: ${all.map((r) => `openfactory lead ${r.id}`).join(', ')}`);
+  throw new Error('No role leads here. The one that does neither edits nor reviews, and hands on to others: give its page in the roles/ of your factory a line like "hands-to: builder, reviewer", without "edits: yes" and "reviews: yes", and commit it. "openfactory guide factory" shows a page');
+}
+
+/** Has a fresh agent of the role that leads look at a stuck step. It changes nothing, and says whether the step is done again, with advice, or waits for the person. */
+export function advise(run, { step: at, why, before: said0 }, role, worker, more) {
+  const last = run.steps.findLast(worked);
+  const text = `You are the ${role}, and nobody is at the chat. Read the project's instructions, then ${run.flow.roles[role].file}, which is your role, and ${run.flow.file}, which is how this work moves. ${place(run)} You only read here: change no file, commit nothing, push nothing, and call no command of openfactory.
+
+The step "${at.title}" of this task got stuck: ${why}. Find out whether it only has to be done once more. Don't do it yourself.${last ? ` What its agent printed is in ${run.at}, in the files that begin with "${last.n}.".` : ''}
+
+The task:
+
+${wanted(run)}${told(run)}${toldNow(run)}${said0.length ? `\n\nIt was done again before, with this advice, and got stuck again:${said0.map((x) => `\n- ${x}`).join('')}` : ''}${said(run.steps)}
+
+Say in a few lines what you found out. End with one last line, exactly one of these:
+Again: <one sentence of advice for the agent that does the step once more>
+Leave: <one sentence for the person: what is in the way, and what they have to decide or do>
+Choose Leave when a person has to decide something, when it needs access, money or anything else that is theirs, or when doing it again would end the same way.`;
+  const judge = (words) => {
+    // Its words stay as they are: a name like NOTES_FILE is part of the advice.
+    const [, how, what] = /^[*_`#\s]*(again|leave):[*_`\s]*(\S.*?)[*\s]*$/i.exec(words.trimEnd().split('\n').at(-1).replace(/\t+/g, ' ')) ?? [];
+    return !how ? { why: 'did not say whether the step is done again' } : how.toLowerCase() === 'again' ? { next: at.id, advice: what.slice(0, 1000) } : { leaves: what.slice(0, 1000) };
+  };
+  return step(run, worker, role, { mode: 'reviewer', text, judge, spare: more.spare, more: { step: at.id, reads: true, leads: true, place: more.place, ...(more.stands ? { stands: more.stands } : {}) } });
 }
 
 /** Goes on until a person is needed, a step fails or the end is reached. `pick(role, reads)` gives the worker, `tell` hears of each step. */

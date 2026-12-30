@@ -51,7 +51,7 @@ Look for a way to see, change or pay for something that isn't yours. Give each f
 | `use` | When to start it. It goes into the agent's own file, where the lead looks for it |
 | `edits` | `yes` when it changes files. Without it: no. In Claude Code, a role that edits nothing gets no editing tools. It keeps the shell, so there it is a rule |
 | `reviews` | `yes` when it reads what others made |
-| `hands-to` | The roles it gives work to, like `builder, reviewer`. So a lead can have leads under it |
+| `hands-to` | The roles it gives work to, like `builder, reviewer`. So a lead can have leads under it. A role with this line that neither edits nor reviews is one that leads: [`openfactory lead`](run.md#talk-with-the-one-who-leads) opens your AI as it |
 | `reaches` | The [extensions](#an-extension) it may use, like `site, brand-voice` |
 | `at-once` | How many of it may work at the same time. For the lead to keep: nothing enforces it |
 | `model` | The model it runs on, as Claude Code calls it. Without it, `"model"` in `factory.json`, or the agent's own default |

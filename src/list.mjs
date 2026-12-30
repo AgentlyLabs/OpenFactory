@@ -5,9 +5,9 @@ import path from 'node:path';
 import { boardOn, PAUSES, takeCard, tellCard, unheard } from './board.mjs';
 import { factoryOf, flowOf, whereTo } from './flow.mjs';
 import { clean, seen as visible } from './keys.mjs';
-import { begin, bornOf, breaks, claim, folderFor, home, keepNew, list, lives, load, MOST_BREAKS, newTask, own, self, shortOf, spent, standing, undo } from './run.mjs';
+import { begin, bornOf, breaks, claim, folderFor, home, keepNew, list, lives, load, MOST_BREAKS, newTask, own, self, shortOf, spent, standing, undo, worked } from './run.mjs';
 import { beginsWith, dueNow, nextOf, onTime, projectsAgreed, timedOf, TIMES, WEEK } from './schedule.mjs';
-import { LOST, OVER, plain, standsAt } from './tasks.mjs';
+import { ledOf, LOST, OVER, plain, standsAt, toLookAt } from './tasks.mjs';
 
 const json = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 const known = new Map();
@@ -37,9 +37,10 @@ const AGAIN = 1_800_000; // a card that somebody else had is not asked for again
 const TRIES = 3; // how often a worker may break off at a task while others go well with it
 
 // A task keeps its room among those in work until somebody other than a place did something, or its worker broke off. Then it asks for room again.
-const hasRoom = (run, entries) => { const o = entries.findLast((e) => e.does === 'open'); return !!o && !run.steps.some((s) => s.n > (o.steps ?? 0) && (!s.place || (s.fault && !s.passes))); };
+const hasRoom = (run, entries) => { const o = entries.findLast((e) => e.does === 'open'); return !!o && !run.steps.some((s) => s.n > (o.steps ?? 0) && (!s.place || s.leads || (s.fault && !s.passes))); };
 // A task is over as long as nothing came after the last step that was there when this was written down.
 const isOver = ({ id, entries }) => { const e = entries.at(-1); return e.does === 'done' && !fs.existsSync(path.join(home(), 'runs', id, `${e.steps + 1}.start`)); };
+const ledBy = (run) => { const led = ledOf(run); return led.length ? { led } : {}; };
 function read(t) {
   const { id, entries } = t;
   const last = entries.at(-1);
@@ -49,9 +50,10 @@ function read(t) {
   if (last.does === 'back') return { ...about, state: 'taken back', since: last.at };
   if (run.base) {
     const its = { ...about, branch: run.branch, folder: run.work };
-    if (isOver(t)) return { ...its, state: standing(run.steps).at(-1)?.over ? OVER : 'done', since: last.at };
+    if (isOver(t)) return { ...its, ...ledBy(run), state: standing(run.steps).at(-1)?.over ? OVER : 'done', since: last.at };
     if (!fs.existsSync(path.join(run.work, '.git'))) return { ...its, state: 'needs you', damaged: true, why: `Its folder ${run.work} is gone, and with it what was not committed`, repair: `git -C "${run.project}" worktree add -f "${run.work}" ${run.branch}`, since: last.at };
-    return { ...its, ...standsAt(run), passes: !!run.steps.at(-1)?.passes, room: hasRoom(run, entries), last: run.last };
+    const is = standsAt(run);
+    return { ...its, ...is, ...ledBy(run), look: toLookAt(run, is), passes: !!run.steps.at(-1)?.passes, room: hasRoom(run, entries), last: run.last };
   }
   if (last.does === 'stuck') return { ...about, state: 'needs you', why: last.why, go: `task --first ${shortOf(id)}`, since: last.at };
   const tries = entries.slice(entries.findLastIndex((e) => !['open', 'failed'].includes(e.does)) + 1);
@@ -81,7 +83,7 @@ function tasksOf(all, look, keep = () => true) {
   const tasks = [...by.values()].filter((t) => t.entries.at(-1).does !== 'refused' && keep(t)).map((t) => ({ ...t, ...look(t) }));
   return [...tasks.filter((t) => t.state !== 'waiting').sort((a, b) => a.open - b.open), ...tasks.filter((t) => t.state === 'waiting').sort((a, b) => b.first - a.first)];
 }
-const shown = ({ entries, words, first, open, begins, room, passes, last, until, ...t }) => ({ ...t, state: t.state === 'ready' ? 'next' : t.state });
+const shown = ({ entries, words, first, open, begins, room, passes, look, last, until, ...t }) => ({ ...t, state: t.state === 'ready' ? 'next' : t.state });
 /** Every task that was put on the list, in the order the places go by. */
 export const tasks = () => tasksOf(order(), statusOf).map(shown);
 export const taskOnList = (id) => tasksOf(order().filter((e) => e.id === id), statusOf).map(shown)[0];
@@ -92,13 +94,15 @@ export const oddOnes = () => tasksOf(order(), statusOf, ({ id }) => { const at =
 export const alone = (run) => { const is = standsAt(run); return { id: run.id, short: shortOf(run.id), project: run.project, alone: true, task: run.task, workflow: run.flow?.id, branch: run.branch, folder: run.work, ...is, state: is.state === 'ready' ? 'next' : is.state }; };
 /** The tasks of a project that came from its board. */
 export const ofBoard = (project) => tasks().filter((t) => t.project === project && t.card);
-/** Everything that waits for the person, the longest wait first. */
-export function needs() {
+/** Every task there is, those that `run` began too. */
+export function everything() {
   const all = tasks();
   const known = new Set(all.map((t) => t.id));
   const more = list().filter((r) => !known.has(r.id)).flatMap((r) => { try { return [alone(r)]; } catch { return []; } }); // a page of an older kind
-  return [...all, ...more].filter((t) => t.state === 'needs you').sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
+  return [...all, ...more];
 }
+/** Everything that waits for the person, the longest wait first. */
+export const needs = () => everything().filter((t) => t.state === 'needs you').sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
 
 // How a run by schedule ended, in `why`. `none` when it brought nothing, and `open` while nobody can say yet.
 function fared(t, now) {
@@ -109,10 +113,10 @@ function fared(t, now) {
   if (t.state !== 'done') return { open: true, why: t.state === 'working' ? 'at work' : 'goes on when a place takes it' };
   const { flow, steps: all } = load(t.id);
   const steps = standing(all);
-  const [last, before] = [steps.at(-1), steps.findLast((s) => s.role !== 'person')];
+  const [last, before] = [steps.at(-1), steps.findLast(worked)];
   // The end is the person's to say only where the page has it. Closed anywhere else, the work did not go through.
   if (last.role === 'person' && !(before?.ok && !before.ask && flow.steps.find((s) => s.id === last.step)?.next.some((n) => n.to === 'end'))) return { none: true, why: 'you closed it before it was through' };
-  if (last.role === 'person' || steps.some((s) => s.changed)) return { why: 'done' };
+  if (last.role === 'person' || steps.some((s) => worked(s) && s.changed)) return { why: 'done' };
   // Asked for in the first line: before the last one, a project may want a line of its own.
   const reason = last.nothing ?? last.handover.trim().split('\n').slice(0, -1)[0]?.trim();
   return reason ? { why: `nothing needed doing: ${visible(clean(reason)).replace(/\.$/, '').slice(0, 200)}` } : { none: true, why: 'said that nothing needed doing, and not why' };
@@ -203,6 +207,7 @@ export function taker({ name, project, role }) {
     seen.set(t.id, { key, is, at: performance.now() });
     return is;
   };
+  const isLead = ({ flow: { roles } }) => !!roles[role] && !roles[role].edits;
   const here = (t) => t.project === project && t.entries.at(-1).does !== 'back' && !isOver(t); // what is over is not read again
   const inWork = (t) => t.state === 'working' || (t.state === 'ready' && t.room);
   // What is passed on to another account goes first, then what has room. The rest needs room, and what a worker broke off at comes after what it did not.
@@ -257,6 +262,13 @@ export function taker({ name, project, role }) {
     },
     /** Whether one more card may be begun. */
     hasRoom: (limit) => fits(order(), limit),
+    /** A stuck task for a place of whoever leads, or `only` this one, as it is right now. */
+    stuck(only) {
+      if (!only) return tasksOf(order(), look, here).find((x) => x.look && isLead(load(x.id)));
+      const run = load(only); // the look belongs to exactly these steps: whoever answers meanwhile takes the next number
+      const now = toLookAt(run, standsAt(run));
+      return now && { run, look: now };
+    },
     isFree: (card) => isFree(order(), card),
     count: () => order().length,
     /** Puts a card on the list, when it is on it nowhere and there is room for one more. */
