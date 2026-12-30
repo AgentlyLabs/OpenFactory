@@ -10,6 +10,7 @@ const said = (text) => (text ?? '').split('\n').map((l) => clean(l).trim()).filt
 export const took = (s) => (s < 90 ? `${Math.max(0, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
 
 export const plain = (title) => title.replace(/^\d+[.)]\s+/, ''); // the page counts its steps, the screen shows their order
+export const KINDS = { question: 'a question', yes: 'a yes', stuck: 'stuck' }; // how a task can wait for the person
 export const LOST = 2; // how often the same step may be cut off before a person has to look
 /** What a task that was begun needs next. When that is the person, `kind` says how: a question, a yes to go on, or stuck work. */
 export function standsAt(run) {

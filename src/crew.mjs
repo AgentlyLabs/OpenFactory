@@ -9,13 +9,13 @@ import { accounts, askAccount, FULL, usable } from './accounts.mjs';
 import { ago } from './doing.mjs';
 import { answerOf } from './events.mjs';
 import { doStep, factoryOf } from './flow.mjs';
-import { whole } from './draw.mjs';
+import { cut, whole } from './draw.mjs';
 import { clean, cleanLines, seen } from './keys.mjs';
 import { taker } from './list.mjs';
 import { claim, home, installed, keepNew, lastNumber, list, lives, own, part, self, stepsIn, stopRun, under, wokeAt, written } from './run.mjs';
 import { git } from './read.mjs';
 import { lastOf, pulseOf, quietFor } from './pulse.mjs';
-import { plain } from './tasks.mjs';
+import { KINDS, plain } from './tasks.mjs';
 import { atOnce, settings } from './who.mjs';
 
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url));
@@ -233,21 +233,29 @@ export const toPlaces = (all) => byProject(all, (some) => table(some.map((s) => 
 const placesFor = (t, places) => places.filter((p) => p.role === t.role && p.project === t.project && ['working', 'quiet', 'waiting'].includes(p.state));
 /** Whether a place will do the next step of a task by itself, and nothing is in its way. */
 export const goesOn = (t, places) => t.state === 'next' && placesFor(t, places).some((p) => !p.why);
-/** What a task waits for, in words, with the command that goes on. `places` says whether anybody is there for the next step. */
-export function waitsFor(t, places) {
+// Words that are not ours stand behind a line of their own and end before the edge of the window, so none can pass for a row or a command of ours.
+const behind = (words) => whole(seen(clean(words)), process.stdout.isTTY ? Math.max(20, process.stdout.columns - 16) : Infinity).map((l) => `│ ${l}`);
+/** What a task waits for, in words, with the command that goes on. `places` says whether anybody is there for the next step. `brief` is one row of only our
+ *  own words, for the middle of a sentence. */
+export function waitsFor(t, places, { brief = false } = {}) {
+  const rows = (...all) => (brief ? all[0].replace(/(\. \S+)?:$/, '') : all.join(`\n${' '.repeat(13)}`));
   if (t.state === 'working') return `${t.step}, ${t.place ?? t.worker ?? 'somebody'}, began ${when(t)}`;
-  // The words of an agent end before the edge of the window, and a command of ours has a line of its own.
-  if (t.state === 'needs you') return [...whole(seen(t.why), process.stdout.isTTY ? Math.max(30, process.stdout.columns - 20) : Infinity), ...(t.repair ? [`To get it back: ${t.repair}`, `To drop it: openfactory task --back ${t.short}`] : [`Then: openfactory ${t.go}`])].join(`\n${' '.repeat(13)}`);
-  if (t.state === 'done') return `on the branch ${t.branch}`;
+  if (t.state === 'needs you') return rows(KINDS[t.kind], ...behind(t.why), ...(t.repair ? [`To get it back: ${t.repair}`, `To drop it: openfactory task --back ${t.short}`] : [`Then: openfactory ${t.go}`]));
+  if (t.state === 'done') return `done, on the branch ${t.branch}`;
   const there = placesFor(t, places);
-  const still = there.length && there.every((p) => p.why) ? `. No ${t.role} goes on now. ${there[0].name}: ${reason(there[0])}` : '';
-  return `${t.step ?? 'a person'} ${t.state === 'next' ? 'is next' : 'comes first'}${t.tries ? `. Broke off ${t.tries === 1 ? 'once' : `${t.tries} times`}: ${t.why}` : ''}${!t.role || there.length ? still : `${t.tries ? '. No' : ', and no'} ${t.role} is running: openfactory start ${t.role}`}`;
+  const is = `${t.step ?? 'a person'} ${t.state === 'next' ? 'is next' : 'comes first'}`;
+  const still = there.length > 0 && there.every((p) => p.why);
+  const nobody = t.role && !there.length ? `o ${t.role} is running: openfactory start ${t.role}` : '';
+  if (!t.tries && !still) return `${is}${nobody && `, and n${nobody}`}`;
+  return rows(...(t.tries ? [`${is}. Broke off ${t.tries === 1 ? 'once' : `${t.tries} times`}:`, ...behind(t.why), ...(nobody ? [`N${nobody}`] : [])] : []),
+    ...(still ? [`${t.tries ? '' : `${is}. `}No ${t.role} goes on now. ${there[0].name}:`, ...behind(reason(there[0]))] : []));
 }
 /** The list of tasks as text. What is done is only counted. */
 export function toTasks(all, places) {
   const some = all.filter((t) => !['taken back', 'done'].includes(t.state));
   const done = all.filter((t) => t.state === 'done').length;
-  return [byProject(some, (its) => its.map((t) => `  ${t.state.padEnd(9)}  ${short(t.task, 70)}\n${' '.repeat(13)}${t.short}: ${waitsFor(t, places)}`).join('\n')), done ? `Done: ${done}. "openfactory tasks --json" has them too` : ''].filter(Boolean).join('\n\n');
+  const most = process.stdout.isTTY ? Math.max(20, Math.min(70, process.stdout.columns - 14)) : 70;
+  return [byProject(some, (its) => its.map((t) => `  ${t.state.padEnd(9)}  ${cut(short(t.task, 70), most)}\n${' '.repeat(13)}${t.short}: ${waitsFor(t, places)}`).join('\n')), done ? `Done: ${done}. "openfactory tasks --json" has them too` : ''].filter(Boolean).join('\n\n');
 }
 
 // What the agent of a step says, in words and in whole lines, each thing once. `over` when nothing comes after it.

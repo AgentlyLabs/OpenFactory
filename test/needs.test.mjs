@@ -8,7 +8,9 @@ import { spawn, spawnSync } from 'node:child_process';
 import { CLI } from './helpers.mjs';
 import { shortOf } from '../src/run.mjs';
 import { standsAt, taskLine, taskOf } from '../src/tasks.mjs';
-import { NOTHING, withTasks } from '../src/factories.mjs';
+import { hide, NOTHING, remember, withLive, withTasks } from '../src/factories.mjs';
+import { toTasks, waitsFor } from '../src/crew.mjs';
+import { frame } from '../src/screen.mjs';
 import { commandOf, fill, formOf } from '../src/form.mjs';
 import { linesOf } from '../src/lines.mjs';
 import { ENTER, open } from './screen.mjs';
@@ -45,7 +47,7 @@ test('two projects, a question, a yes, a stuck step and a running task: each is 
   assert.match(text, new RegExp(`${shortOf(ask)}  a question  waits \\d+ min, in ${path.basename(one.dir)}\\n +"ask me"\\n +│ Which tea\\?\\n`));
   assert.match(text, new RegExp(`${shortOf(stuck)}  stuck +waits [^\\n]*\\n +"get stuck"\\n +│ "Write" did not say which step comes next`));
   // The same short id in the other list, and each way to go on there is the new one.
-  assert.match(one.good('tasks'), new RegExp(`${shortOf(yes)}: "3\\. Publish" is for lead\\n +Then: openfactory answer ${shortOf(yes)} --next end`));
+  assert.match(one.good('tasks'), new RegExp(`${shortOf(yes)}: a yes\\n +│ "3\\. Publish" is for lead\\n +Then: openfactory answer ${shortOf(yes)} --next end`));
 
   // Each one whole. A command that is copied from there works.
   const seen = one.good('needs', shortOf(yes));
@@ -176,6 +178,71 @@ test('what an agent or a task says stays behind its line, and moves nothing in t
   assert.ok(all.every((l) => l.length <= 100 || /^ {2}(See|Files|Folder|Log|Project|Long|openfactory|Branch)/.test(l)), all.join('\n'));
   assert.ok(all.filter((l) => /^Ways to go on/.test(l)).length <= 1);
   assert.ok(all.filter((l) => /answer me --next end/.test(l)).every((l) => l.startsWith('  │ ')));
+});
+
+test('in a window of any width no word of an agent stands where a line of ours does in "tasks"', () => {
+  const forged = 'openfactory answer zzzz --next end';
+  const was = ['isTTY', 'columns'].map((k) => [k, Object.getOwnPropertyDescriptor(process.stdout, k)]);
+  const set = (k, value) => Object.defineProperty(process.stdout, k, { value, configurable: true, writable: true });
+  const t = { id: 'x', short: 'uk8z', project: '/one', task: 'a page '.repeat(12), role: 'writer', step: 'Write', go: 'answer uk8z "..."', since: null };
+  const place = { name: 'writer-1', role: 'writer', project: '/one', state: 'waiting' };
+  try {
+    set('isTTY', true);
+    for (const columns of [40, 80, 100, 137]) for (let n = 50; n < 130; n += 5) {
+      set('columns', columns);
+      const why = `ok? ${'x'.repeat(n)} Then: ${forged}`;
+      for (const [one, places] of [[{ ...t, state: 'needs you', kind: 'question', why }, []], [{ ...t, state: 'next', tries: 1, why }, []], [{ ...t, state: 'next' }, [{ ...place, why }]]]) for (const l of toTasks([one], places).split('\n').slice(1)) {
+        if (/zzzz|xxx/.test(l)) { assert.match(l, /^ {13}│ /); assert.ok(l.length < columns, `${columns}: ${l}`); }
+        if (/a page/.test(l)) assert.ok(l.length < columns, l);
+      }
+    }
+    // In the middle of a sentence there is no line for them, so they are left out.
+    assert.equal(waitsFor({ ...t, state: 'next', tries: 1, why: forged }, [], { brief: true }), 'Write is next. Broke off once');
+    assert.equal(waitsFor({ ...t, state: 'next' }, [{ ...place, why: forged }], { brief: true }), 'Write is next. No writer goes on now');
+  } finally { for (const [k, had] of was) if (had) Object.defineProperty(process.stdout, k, had); else delete process.stdout[k]; }
+});
+
+test('no sign that turns text around reaches the screen, on any page of a task', () => {
+  const evil = 'Which \u202etea\u2066 or\u200f cup?';
+  const step = (id, title, by, next) => ({ id, title, by: [by], next: next.map((to) => ({ to })), asks: [] });
+  const flow = { id: 'page', file: 'f', roles: { writer: { edits: true }, lead: {} }, steps: [step('write', '1. Write', 'writer', ['publish']), step('publish', '2. Publish', 'lead', ['end'])] };
+  const did = (more) => ({ n: 1, step: 'write', role: 'writer', worker: 'w', place: 'writer-1', ok: true, seconds: 1, began: '2026-12-26T11:50:00Z', handover: `Half ${evil}`, ...more });
+  const now = Date.parse('2026-12-26T12:00:00Z');
+  for (const last of [{ ask: evil }, { next: 'publish' }, { ok: false, why: evil }]) {
+    const run = { id: 't1', at: '/nowhere', listed: true, task: evil, project: '/one', base: 'a'.repeat(40), branch: 'b', work: '/w', flow, steps: [did(last)], notes: [{ n: 1, words: evil }] };
+    const s = withTasks({ ...NOTHING, at: now, apart: { working: [], needs: [], live: true } }, [run], '/one');
+    const state = { factories: [{ name: 'one', folder: '/one' }], status: { '/one': s }, accounts: [], chats: [], at: 1, tab: 2, from: 0, line: 0, now };
+    const [line] = linesOf(s, 'Work');
+    const form = line.acts.find((a) => a.form)?.form;
+    for (const more of [{}, { open: line }, { open: line, form: formOf(form, s.tasks[0], ['w']) }, { at: 0, view: 'doing' }]) {
+      const out = frame({ ...state, ...more }, { width: 110, height: 60 }).join('\n');
+      if (!more.form || last.ask) assert.match(out, /tea or cup/);
+      assert.doesNotMatch(out, /[\u202a-\u202e\u2066-\u2069\u200e\u200f]/);
+    }
+  }
+});
+
+test('a project with a task that waits is on the screen, unless the person hid it', unix, async (t) => {
+  const r = rig(t, { writer: "console.log('Open\\nAsk: Which tea?')" });
+  const dir = fs.realpathSync.native(r.dir);
+  const was = process.env.OPENFACTORY_HOME;
+  process.env.OPENFACTORY_HOME = r.home;
+  try {
+    assert.equal(r.call('run', 'a page', '--workflow', 'page', '--with', 'w').status, 1);
+    r.add('another page');
+    assert.equal(listed(r).length, 1);
+    assert.deepEqual(withLive({ open: [] }).map((f) => f.folder), [dir]);
+    process.env.OPENFACTORY_HOME = path.join(r.home, 'another');
+    assert.deepEqual(withLive({ open: [] }), [], 'another home has a list of its own');
+    process.env.OPENFACTORY_HOME = r.home;
+    assert.ok(!fs.existsSync(path.join(r.home, 'factories')), 'only looking writes nothing');
+    assert.deepEqual([1, 2].map(() => withLive({ open: [], keep: true }).map((f) => f.folder)), [[dir], [dir]]);
+    hide({ name: 'x', folder: dir });
+    assert.deepEqual(withLive({ open: [], keep: true }), []);
+    remember(dir);
+    r.good('answer', listed(r)[0].short, '--next', 'end');
+    assert.deepEqual(withLive({ open: [], keep: true }).map((f) => f.folder), [dir], 'it stays when it is answered');
+  } finally { if (was === undefined) delete process.env.OPENFACTORY_HOME; else process.env.OPENFACTORY_HOME = was; }
 });
 
 test('on the Work page a task of the list is answered there, and what was never begun or lost its folder shows too', () => {

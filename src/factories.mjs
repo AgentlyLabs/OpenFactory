@@ -8,7 +8,7 @@ import { goals } from './goals.mjs';
 import { agents, projectOf, running as live } from './live.mjs';
 import { program, readInside, within } from './read.mjs';
 import { chosenFor } from './roles.mjs';
-import { oddOnes } from './list.mjs';
+import { needs, oddOnes } from './list.mjs';
 import { discard, home, keepNew, list } from './run.mjs';
 import { pulseOf } from './pulse.mjs';
 import { taskOf } from './tasks.mjs';
@@ -70,13 +70,24 @@ export function hide(factory) {
   return factories();
 }
 
-/** The list, with every project where an agent works now. `keep` writes a new one down, so it stays on the list when the agent leaves. */
+// The projects with a task that waits for the person, so that none of those is missing on the screen. One that is on the list, or was hidden, is not named,
+// and neither is another copy of a hidden one.
+function waiting(all, away) {
+  try {
+    const known = [...all, ...away];
+    const no = new Set(away.map((f) => projectOf(f.folder)?.root ?? f.folder));
+    const runs = new Map(list().map((r) => [r.id, r]));
+    const open = needs().filter((t) => !known.some((f) => isIn(runs.get(t.id) ?? { project: t.project }, f.folder)));
+    return [...new Set(open.map((t) => path.resolve(t.project)))].filter((d) => fs.existsSync(d) && !no.has(projectOf(d)?.root));
+  } catch { return []; } // the screen says why where it reads the tasks
+}
+/** The list, with every project where an agent works now or a task waits for the person. `keep` writes a new one down, so it stays on the list when the agent leaves. */
 export function withLive({ keep = false, open = agents() } = {}) {
-  const list = factories();
-  const known = new Set([...list, ...hidden()].flatMap((f) => [f.folder, projectOf(f.folder)?.root]));
-  const more = live(open).filter((root) => !known.has(root));
+  const all = factories();
+  const known = new Set([...all, ...hidden()].flatMap((f) => [f.folder, projectOf(f.folder)?.root]));
+  const more = [...new Set([...live(open).filter((root) => !known.has(root)), ...waiting(all, hidden())])];
   if (keep && more.length) { more.forEach(remember); return factories(); }
-  return [...list, ...more.map((folder) => ({ name: clean(path.basename(folder)).trim() || 'factory', folder }))];
+  return [...all, ...more.map((folder) => ({ name: clean(path.basename(folder)).trim() || 'factory', folder }))];
 }
 
 /** The copy of a project that a folder is in: the nearest one up with Git. */

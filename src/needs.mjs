@@ -6,24 +6,13 @@ import { goesOn, states, waitsFor } from './crew.mjs';
 import { cut, whole, wrap } from './draw.mjs';
 import { byPerson, doerOf, whereTo } from './flow.mjs';
 import { clean, seen } from './keys.mjs';
-import { enlist, move, taskId, taskOnList, tasks } from './list.mjs';
-import { leave, list, load, shortOf } from './run.mjs';
+import { alone, enlist, move, taskId, taskOnList } from './list.mjs';
+import { leave, load } from './run.mjs';
 import { since } from './screen.mjs';
-import { plain, standsAt } from './tasks.mjs';
+import { KINDS, plain } from './tasks.mjs';
 
-const KINDS = { question: 'a question', yes: 'a yes', stuck: 'stuck' };
 const ME = 'openfactory';
-// One that `run` began and that is not on the list, in the same words as those of the list.
-const alone = (run) => { const is = standsAt(run); return { id: run.id, short: shortOf(run.id), project: run.project, alone: true, task: run.task, workflow: run.flow?.id, branch: run.branch, folder: run.work, ...is, state: is.state === 'ready' ? 'next' : is.state }; };
 const statusOf = (id) => taskOnList(id) ?? alone(load(id));
-
-/** Everything that waits for the person, the longest wait first. */
-export function needs() {
-  const all = tasks();
-  const known = new Set(all.map((t) => t.id));
-  const more = list().filter((r) => !known.has(r.id)).flatMap((r) => { try { return [alone(r)]; } catch { return []; } }); // a page of an older kind
-  return [...all, ...more].filter((t) => t.state === 'needs you').sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
-}
 
 // Words that are not ours, in rows that never reach the edge of the window, each behind a line of its own: none can pass for one of ours.
 const one = (text) => seen(clean(text));
@@ -89,7 +78,7 @@ export function toNeed(t, width) {
 /** What happens now, after a word of the person. */
 export function goesNow(id) {
   const [t, places] = [statusOf(id), states()];
-  return goesOn(t, places) ? `A place goes on with it: ${ME} tasks` : t.state === 'done' ? 'The task is done.' : waitsFor(t, places);
+  return goesOn(t, places) ? `A place goes on with it: ${ME} tasks` : t.state === 'done' ? 'The task is done.' : `${t.state === 'needs you' ? 'Now it waits for you: ' : ''}${waitsFor(t, places)}`;
 }
 
 const NOTHING = 'Nothing was changed';
@@ -100,7 +89,7 @@ export function answer(word, { text, next, at }) {
   let run = null;
   try { run = load(id); } catch (e) { if (!taskOnList(id)) throw e; }
   const t = statusOf(id);
-  if (t.state !== 'needs you') throw new Error(`${t.short} does not wait for you${t.n || run?.steps.length ? ' any more' : ''}. ${NOTHING}. Now: ${waitsFor(t, states())}`);
+  if (t.state !== 'needs you') throw new Error(`${t.short} does not wait for you${t.n || run?.steps.length ? ' any more' : ''}. ${NOTHING}. Now: ${waitsFor(t, states(), { brief: true })}`);
   if (t.damaged) throw new Error(`${t.short} can't go on: ${t.why}. ${NOTHING}. The ways out: ${ME} needs ${t.short}`);
   if (at !== undefined && at !== (t.n ?? 0)) throw new Error(`${t.short} was answered or went on since you read it. ${NOTHING}. What waits now: ${ME} needs ${t.short}`);
   if (text !== undefined && !text.trim()) throw new Error('The answer is empty');

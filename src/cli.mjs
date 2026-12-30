@@ -26,8 +26,8 @@ import { installed, list, load, shortOf, standing, start, step, workers } from '
 import { auditInTime } from './limit.mjs';
 import { limitProblem, toWatch, watch } from './watch.mjs';
 import { inWords, look, meant, restartPlace, roleOf, startPlaces, states, stay, stopPlace, toPlaces, toRestart, toTasks } from './crew.mjs';
-import { addTask, flowFor, move, taskId, tasks as listed } from './list.mjs';
-import { answer as answerTo, goesNow, need, needs, noteFor, toNeed, toNeeds } from './needs.mjs';
+import { addTask, flowFor, move, taskId, needs, tasks as listed } from './list.mjs';
+import { answer as answerTo, goesNow, need, noteFor, toNeed, toNeeds } from './needs.mjs';
 import { byPerson, doerOf, flowOf, follow as goAlong, talk, teamOf as rolesOf, whereTo, before as earlier } from './flow.mjs';
 import { assign, whoDoes, chosenFor } from './roles.mjs';
 import { greets, set, withPresets } from './who.mjs';

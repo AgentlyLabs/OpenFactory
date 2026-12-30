@@ -25,7 +25,7 @@ test('many places that start at once do each step of a task once, back from a re
   assert.ok(r.places().every((p) => p.state === 'waiting'));
   assert.ok(!fs.existsSync(path.join(r.dir, 'page.txt')));
   // The step nobody was started for is the person's, who says when it is done.
-  assert.match(r.good('tasks'), new RegExp(`needs you +a page on tea\\n +${shortOf(id)}: "3\\. Publish" is for lead\\n +Then: openfactory answer ${shortOf(id)} --next end`));
+  assert.match(r.good('tasks'), new RegExp(`needs you +a page on tea\\n +${shortOf(id)}: a yes\\n +│ "3\\. Publish" is for lead\\n +Then: openfactory answer ${shortOf(id)} --next end`));
   r.good('run', '--on', id, '--next', 'end');
   assert.equal(r.task(id).state, 'done');
 });
@@ -105,7 +105,7 @@ test('a question waits in the list, and the answer is all a place needs to go on
   r.good('start', 'writer'); r.good('start', 'editor');
   await until(() => r.task(id).state === 'needs you');
   assert.equal(r.task(id).tries, undefined);
-  assert.match(r.good('tasks'), /needs an answer: Which tea\?\n +Then: openfactory answer \S{4} "\.\.\."/);
+  assert.match(r.good('tasks'), /: a question\n +│ [^\n]*needs an answer: Which tea\?\n +Then: openfactory answer \S{4} "\.\.\."/);
   assert.match(r.good('run', '--on', id, '--answer', 'green tea'), /Written down/);
   await until(() => r.steps(id).at(-1)[1] === 'publish');
   assert.deepEqual(r.steps(id).map((s) => s[0]), ['write', 'write', 'write', 'read']); // the second is the person's
@@ -273,7 +273,7 @@ test('what is wrong with one task is said at that task, and the others go on', u
   assert.equal(r.task(tree), undefined);
   assert.deepEqual([gone, half].map((id) => r.task(id).state), ['needs you', 'needs you']);
   const text = r.good('tasks');
-  assert.match(text, new RegExp(`needs you +gone\\n +${shortOf(gone)}: Its folder \\S+ is gone\\n +Then: openfactory task --back ${shortOf(gone)}`));
+  assert.match(text, new RegExp(`needs you +gone\\n +${shortOf(gone)}: stuck\\n +│ Its folder \\S+ is gone\\n +Then: openfactory task --back ${shortOf(gone)}`));
   assert.match(text, /task\.json can't be read/);
   // The command it names makes a lost worktree again, and the work goes on.
   fs.rmSync(r.at(last, 'work'), { recursive: true });
@@ -321,7 +321,7 @@ test('a worker that breaks off costs no task, and its place tries again later', 
   await until(() => r.marks('tried').length === 3);
   await until(() => r.places()[0].why);
   assert.ok(r.tasks().every((x) => ['next', 'waiting'].includes(x.state)), JSON.stringify(r.tasks()));
-  assert.match(r.good('tasks'), /Broke off once: ended with code 1[^\n]*\. No writer goes on now\. writer-1: w broke off: said nothing at the end/);
+  assert.match(r.good('tasks'), /Broke off once:\n +│ ended with code 1[^\n]*\n +No writer goes on now\. writer-1:\n +│ w broke off: said nothing at the end/);
   fs.writeFileSync(path.join(r.home, 'up'), '');
   await until(() => all.every((id) => r.steps(id).at(-1)?.[1] === 'read'));
 });

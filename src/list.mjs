@@ -10,9 +10,11 @@ import { LOST, plain, standsAt } from './tasks.mjs';
 const json = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 const known = new Map();
 let top = 0;
+let from = ''; // the home these were read in: another one has a list of its own
 /** Every decision so far, in order. One that can't be read is passed over, and looked at again the next time. */
 function order() {
   const at = path.join(home(), 'order');
+  if (at !== from) { known.clear(); [top, from] = [0, at]; }
   if (!top && fs.existsSync(at)) top = Math.max(0, ...fs.readdirSync(at).filter((f) => /^\d+\.json$/.test(f)).map((f) => parseInt(f, 10)));
   while (fs.existsSync(path.join(at, `${top + 1}.json`))) top += 1;
   for (let n = 1; n <= top; n += 1) if (!known.has(n)) { const e = json(path.join(at, `${n}.json`)); if (typeof e?.id === 'string' && typeof e.does === 'string') known.set(n, { ...e, n }); }
@@ -83,6 +85,16 @@ export const taskOnList = (id) => tasksOf(order().filter((e) => e.id === id), st
 
 /** Those that wait for the person and have no step to show: never begun, or their folder is gone. */
 export const oddOnes = () => tasksOf(order(), statusOf, ({ id }) => { const at = path.join(home(), 'runs', id); return !fs.existsSync(path.join(at, 'begun.json')) || !fs.existsSync(path.join(at, json(path.join(at, 'begun.json'))?.work ?? 'work', '.git')); }).filter((t) => t.state === 'needs you').map(shown);
+// One that `run` began and that is not on the list, in the same words as those of the list.
+export const alone = (run) => { const is = standsAt(run); return { id: run.id, short: shortOf(run.id), project: run.project, alone: true, task: run.task, workflow: run.flow?.id, branch: run.branch, folder: run.work, ...is, state: is.state === 'ready' ? 'next' : is.state }; };
+/** Everything that waits for the person, the longest wait first. */
+export function needs() {
+  const all = tasks();
+  const known = new Set(all.map((t) => t.id));
+  const more = list().filter((r) => !known.has(r.id)).flatMap((r) => { try { return [alone(r)]; } catch { return []; } }); // a page of an older kind
+  return [...all, ...more].filter((t) => t.state === 'needs you').sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
+}
+
 /** The long name of a task, from its short or its long one. What is neither comes back as it is, for whoever asked to refuse. */
 export function taskId(word) {
   const at = path.join(home(), 'runs');

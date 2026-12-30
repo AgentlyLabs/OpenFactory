@@ -125,7 +125,7 @@ openfactory note p3xw "Keep the old address working"
 - **The short id is made from the long one,** so it never changes, and works wherever the long one does. When one fits two tasks, both are named and nothing happens: use the long one.
 - **Begins your text with dashes?** Put `--` before it: `answer k7m2 -- "--force is fine"`.
 - `--json` gives a program the same.
-- On the screen, the Work page has them under "Needs you": open one, read it, and answer it there.
+- On the screen, the Work page has them under "Needs you": open one, read it, and answer it there. A project with something that waits joins the screen by itself, unless you took it off there.
 
 ## Choose an AI for each role
 
