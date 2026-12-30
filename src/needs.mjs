@@ -9,7 +9,7 @@ import { byPerson, doerOf, whereTo } from './flow.mjs';
 import { clean, seen } from './keys.mjs';
 import { alone, enlist, move, taskId, taskOnList } from './list.mjs';
 import { doneBy } from './roles.mjs';
-import { had, leave, load } from './run.mjs';
+import { had, leave, load, worked } from './run.mjs';
 import { since } from './screen.mjs';
 import { calledOf, KINDS, OVER, plain, readerOf } from './tasks.mjs';
 
@@ -29,7 +29,7 @@ export function toNeeds(all, width, more = []) {
   // Two projects can have the same name, and then the whole folder says which one it is.
   const name = (t) => { const own = (x) => path.basename(x.project); return cut(one(all.some((x) => x.project !== t.project && own(x) === own(t)) ? t.project : own(t)), width - 34); };
   const kind = Math.max(...all.map((t) => KINDS[t.kind].length));
-  const rows = all.map((t) => `${t.short}  ${KINDS[t.kind].padEnd(kind)}  ${waits(t)}, in ${name(t)}\n      "${cut(one(t.task), width - 10)}"\n${wrap(one(t.asked), width - 10).map((l) => `      │ ${l}`).join('\n')}`);
+  const rows = all.map((t) => `${t.short}  ${KINDS[t.kind].padEnd(kind)}  ${waits(t)}, in ${name(t)}\n      "${cut(one(t.task), width - 10)}"\n${[t.asked, ...(t.led ?? []).map((x) => `${x.says}: ${x.words}`)].flatMap((x) => wrap(one(x), width - 10)).map((l) => `      │ ${l}`).join('\n')}`);
   return `${all.length === 1 ? 'One thing waits' : `${all.length} things wait`} for you${all.length === 1 ? '' : ', the longest wait first'}.\n\n${rows.join('\n\n')}\n\nRead one, with the ways to go on: ${ME} needs <id>\nAnswer a question: ${ME} answer <id> "<text>"`;
 }
 
@@ -44,7 +44,7 @@ function waysOf(t, run) {
   if (!run.flow) return [[`${ME} ${t.go}`, 'have it done again, by the agent you name'], close];
   if (t.kind === 'question') return [[`${answer} "<text>"`, 'answer it, and the one who asked goes on'], close];
   const title = (id) => plain(run.flow.steps.find((s) => s.id === id)?.title ?? id);
-  if (t.kind === 'stuck') return [[`${answer} --next ${t.next}`, `have "${title(t.next)}" done again`], [`${answer} "<words>"`, 'the same, with words for the agent that does it'], ...(run.steps.findLast((s) => s.role !== 'person' && !s.only)?.refused ? whereTo(run).at.next.filter((n) => n.to !== t.next && n.to !== 'end').map((n) => [`${answer} --next ${n.to}`, `keep the refused change, and go on to "${title(n.to)}"`]) : []), close];
+  if (t.kind === 'stuck') return [[`${answer} --next ${t.next}`, `have "${title(t.next)}" done again`], [`${answer} "<words>"`, 'the same, with words for the agent that does it'], ...(run.steps.findLast((s) => worked(s) && !s.only)?.refused ? whereTo(run).at.next.filter((n) => n.to !== t.next && n.to !== 'end').map((n) => [`${answer} --next ${n.to}`, `keep the refused change, and go on to "${title(n.to)}"`]) : []), close];
   const { at, yes: own } = whereTo(run); // `yes`: the step is an agent's, and only the word to begin is the person's
   const on = own ? [[t.next, `say yes, and "${t.step}" is done now`]] : at.next.map((n) => [n.to, `${n.to === 'end' ? `"${t.step}" is done, and with it the task` : `after "${t.step}", go on to "${title(n.to)}"`}${n.when ? ` (${n.when})` : ''}`]);
   const made = run.steps.findLast((s) => s.role !== 'person' && !s.reads)?.step;
@@ -58,10 +58,10 @@ export function need(word) {
   const t = statusOf(id);
   let run = null;
   try { run = load(id); } catch { /* what is wrong with it is said already */ }
-  const last = run?.steps.findLast((s) => s.role !== 'person' && !s.only && s.handover);
-  const broke = run?.steps.findLast((s) => s.role !== 'person');
+  const last = run?.steps.findLast((s) => worked(s) && !s.only && s.handover);
+  const broke = run?.steps.findLast(worked);
   const there = run?.base && fs.existsSync(path.join(run.work, '.git'));
-  return { ...t, reader: run && t.state !== 'taken back' ? readerOf(run) : null, ...(last ? { handover: { step: last.step, role: last.role, worker: last.worker, ...(last.stands ? { stands: last.stands } : {}), text: last.handover } } : {}), notes: (run?.notes ?? []).map((x) => { const s = run.steps.findLast((y) => had(y, x)); return { words: x.words, step: s ? calledOf(run, s) : null }; }),
+  return { ...t, reader: run && t.state !== 'taken back' ? readerOf(run) : null, ...(last ? { handover: { step: last.step, role: last.role, worker: last.worker, ...(last.stands ? { stands: last.stands } : {}), text: last.handover } } : {}), notes: (run?.notes ?? []).filter((x) => typeof x.n === 'number').map((x) => { const s = run.steps.findLast((y) => had(y, x)); return { words: x.words, ...(x.through ? { through: x.through } : {}), step: s ? calledOf(run, s) : null }; }),
     ...(t.state === 'needs you' && t.kind === 'stuck' && broke && !broke.ok && fs.existsSync(path.join(run.at, `${broke.n}.log`)) ? { log: path.join(run.at, `${broke.n}.log`) } : {}),
     see: !run?.base ? [] : there ? [`git -C ${quoted(run.work)} diff ${run.base.slice(0, 12)}`, `git -C ${quoted(run.work)} status --short`] : [`git -C ${quoted(run.project)} diff ${run.base.slice(0, 12)} ${run.branch}`],
     ways: t.state === 'needs you' ? waysOf(t, run).map(([command, does]) => ({ command, does })) : [] };
@@ -72,7 +72,8 @@ export function toNeed(t, width) {
   return [`${t.short}  ${mine ? `${KINDS[t.kind]}, ${waits(t)}` : 'does not wait for you'}\n  Project: ${one(t.project)}\n  Long id: ${t.id}`,
     part(t.card ? 'The task, in the words of the board' : 'The task', ...quote(t.task, width)), ...(t.card ? [part('Where it comes from', ...quote(cardLine(t), width))] : []),
     mine ? part(asks(t), ...quote(t.asked, width), ...(t.log ? [`  Log: ${t.log}`] : [])) : part('Where it stands', `  ${waitsFor(t, states())}`),
-    ...(t.notes.length ? [part('Your words on the way', ...t.notes.flatMap((x) => [...quote(x.words, width), `    ${x.step ? `read by the step "${one(x.step)}"` : t.reader ? `nobody has read this yet: ${t.reader} will` : 'nobody read this, and no step comes any more'}`]))] : []),
+    ...(t.led?.length ? [part('What the Lead did', ...t.led.flatMap((x) => [`  ${x.says}:`, ...quote(x.words, width), ...(x.found ? ['  What it found out:', ...quote(x.found, width)] : [])]))] : []),
+    ...(t.notes.length ? [part('Your words on the way', ...t.notes.flatMap((x) => [...quote(x.words, width), `    ${x.through ? 'from the Lead, ' : ''}${x.step ? `read by the step "${one(x.step)}"` : t.reader ? `nobody has read this yet: ${t.reader} will` : 'nobody read this, and no step comes any more'}`]))] : []),
     ...(t.handover ? [part(`The last handover, from ${one(t.handover.role)}, ${one(doneBy(t.handover))}`, ...quote(t.handover.text, width))] : []),
     ...(t.see.length ? [part('The work', `  Branch: ${t.branch}`, `  Folder: ${one(t.folder)}`, ...t.see.map((c, i) => `  ${i ? 'Files not committed yet' : 'See the change'}: ${clean(c)}`))] : []),
     ...(t.ways.length ? [part('Ways to go on', ...t.ways.flatMap((w) => [`  ${clean(w.command)}`, `      ${one(w.does)}`]))] : [])].join('\n\n');
@@ -100,7 +101,7 @@ export function answer(word, { text, next, at }) {
   if (text === undefined && next === undefined) throw new Error(`Say what you decide: ${ME} answer ${t.short} "<text>", or --next <step>. The ways to go on: ${ME} needs ${t.short}`);
   if (!run.base) {
     if (next !== undefined) throw new Error(`${t.short} was not begun yet, so it has no step to go to. ${NOTHING}. Have it tried again: ${ME} task --first ${t.short}`);
-    leave(run, text);
+    leave(run, text, { answer: true });
     move(id, 'first');
     return `Written down for the first step. ${goesNow(id)}`;
   }
@@ -131,6 +132,7 @@ export function noteFor(word, words) {
   if (by.state === 'done') return `${kept}But it ended a moment ago, so nobody reads this unless you go on with it: ${ME} run --on ${t.short} --next <step>`;
   if (!now?.running) return `${kept}${by.step ? `The step "${by.step}" comes next and reads this` : 'Its first step reads this'}.${by.alone ? ` Nobody goes on by itself: ${ME} run --on ${t.short}` : ''}`;
   if (now.notes?.includes(n)) return `${kept}The step "${by.step}" has just begun and reads this.`;
+  if (now.leads) return `${kept}Whoever leads looks at why the task is stuck. When the step is done again, it reads this.`;
   const runs = `${kept}"${by.step}" is at work and is not interrupted. `;
   if (!run.flow) return `${runs}${large(readerOf(run))} reads this.`;
   const title = (to) => `"${plain(run.flow.steps.find((s) => s.id === to)?.title ?? to)}"`;

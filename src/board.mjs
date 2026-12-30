@@ -7,7 +7,7 @@ import path from 'node:path';
 import { factoryOf, flowOf, whereTo } from './flow.mjs';
 import { clean, cleanLines, seen } from './keys.mjs';
 import { git, program } from './read.mjs';
-import { apart, bornOf, claim, discard, home, homeIsIn, keep, kept, lives, own, self } from './run.mjs';
+import { apart, bornOf, claim, discard, home, homeIsIn, keep, kept, lives, own, self, worked } from './run.mjs';
 import { calledOf, plain, standsAt } from './tasks.mjs';
 
 const EVERY = 180_000; // the board is asked once in this time, for all places of a project
@@ -167,10 +167,10 @@ const next = (task) => {
   const is = standsAt(task);
   return is.state === 'needs you' ? `Now it waits for the person: ${is.asked}` : is.state === 'done' ? 'With that the task is at its end.' : task.steps.at(-1)?.ok === false ? 'It is done again.' : `Next: "${is.step}", by ${is.role}.`;
 };
-const after = (task, s) => (s.role === 'person' ? `The person ${s.answer ? 'answered the question' : s.next === 'end' ? 'ended the task' : 'sent the work on'}. ${next(task)}`
+const after = (task, s) => (s.leads ? `Whoever leads looked at why this is stuck. ${s.next ? `It is done again, with this advice: ${s.advice}` : s.ok ? `It is left to the person: ${s.leaves}` : 'That brought no result'}${/[.!?]$/.test(s.advice ?? s.leaves ?? '') ? '' : '.'} ${next(task)}` : s.role === 'person' ? `The person ${s.answer ? 'answered the question' : s.next === 'end' ? 'ended the task' : 'sent the work on'}. ${next(task)}`
   : `Step "${calledOf(task, s)}", by ${s.role} (${s.worker}): ${s.ok ? s.nothing ? `nothing had to change, ${s.nothing}` : s.ask ? 'it has a question' : 'done' : s.why}. ${next(task)}`);
 const done = (task) => {
-  const words = task.steps.findLast((s) => s.role !== 'person' && !s.only && s.handover)?.handover ?? '';
+  const words = task.steps.findLast((s) => worked(s) && !s.only && s.handover)?.handover ?? '';
   return `Done, on the branch ${task.branch}.${words ? ` The last handover:\n\n${words.replace(/\n[*_`#\s]*(next|no change|ask):[^\n]*\s*$/i, '').trim()}` : ''}`;
 };
 const filesOf = (task) => fs.readdirSync(task.at).filter((f) => f.startsWith('card-'));

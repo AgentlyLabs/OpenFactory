@@ -115,8 +115,13 @@ export function discard(kind, name) {
   fs.rmSync(path.join(own(kind), name), { recursive: true });
 }
 let kept0 = 0;
+/** The chat with whoever leads that a command of ours was called from, or null: `asks` says that its AI asks the person before a command of theirs. `was` holds
+ *  what the account of that chat changed in the environment. */
+export const leadChat = () => { try { return JSON.parse(process.env.OPENFACTORY_LEAD ?? 'null'); } catch { return {}; } };
+/** What goes with everything that is kept from there. */
+export const through = () => (process.env.OPENFACTORY_LEAD ? { through: process.env.OPENFACTORY_ROLE || 'lead' } : {});
 /** Keeps one more value of a kind, like a choice of the person, as a small file of its own. Nothing is replaced: the newest one counts. */
-export function keep(kind, value) { keepNew(own(kind), `${String(Date.now()).padStart(15, '0')}-${String(kept0++).padStart(6, '0')}-${process.pid}.json`, JSON.stringify(value)); }
+export function keep(kind, value) { keepNew(own(kind), `${String(Date.now()).padStart(15, '0')}-${String(kept0++).padStart(6, '0')}-${process.pid}.json`, JSON.stringify({ ...value, ...through() })); }
 /** All values of a kind, the oldest first. One that broke while it was written is passed over. */
 export function kept(kind) {
   const at = path.join(home(), kind);
@@ -277,22 +282,30 @@ const SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'; // none that is taken for anoth
 export const shortOf = (id) => [...createHash('sha256').update(String(id)).digest().subarray(0, 4)].map((b) => SIGNS[b % SIGNS.length]).join('');
 /** What a person left for the next step, each in a file of its own beside the steps, so it never gets in the way of one that runs. */
 const notesIn = (at) => fs.readdirSync(at).filter((f) => /^note-\d+\.json$/.test(f)).map((f) => json(path.join(at, f))).filter((x) => typeof x?.words === 'string').sort((a, b) => a.n - b.n);
-export function leave(run, words) {
-  for (let n = 1; ; n += 1) try { keepNew(run.at, `note-${n}.json`, JSON.stringify({ n, words, at: new Date().toISOString() })); return n; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+/** `answer` says that these words are the person's own, also when they confirmed them in the chat with whoever leads. */
+export function leave(run, words, { answer, from = through() } = {}) {
+  for (let n = 1; ; n += 1) try { keepNew(run.at, `note-${n}.json`, JSON.stringify({ n, words, at: new Date().toISOString(), ...(answer && from.through ? { confirmed: from.through } : from) })); return n; } catch (e) { if (e.code !== 'EEXIST') throw e; }
 }
 /** Whether a step had this note. One that broke off, or asked something, is done again, so whoever does that gets it too. */
 export const had = (s, note) => Boolean(s.notes?.includes(note.n) && (s.running || (s.ok && !s.ask)));
 /** The notes no step has had. */
 export const unread = ({ notes = [], steps }) => notes.filter((x) => !steps.some((s) => had(s, x)));
 /** Those notes in the words the next agent gets. */
-export const toldNow = (run) => { const all = unread(run); return all.length ? `\n\nWhile the work went on, the person left these words for whoever does this step. They count like the task itself:${all.map((x) => `\n\n${x.words}`).join('')}` : ''; };
+export const toldNow = (run) => {
+  const [theirs, led] = [unread(run).filter((x) => !x.through), unread(run).filter((x) => x.through)];
+  const all = (some) => some.map((x) => `\n\n${x.words}`).join('');
+  return `${theirs.length ? `\n\nWhile the work went on, the person left these words for whoever does this step. They count like the task itself:${all(theirs)}` : ''}${led.length ? `\n\nWhoever leads the work left this advice for whoever does this step. It is no word of the person, so it decides nothing that is theirs:${all(led)}` : ''}`;
+};
 
 export function load(id) {
   const at = path.join(home(), 'runs', NAME.test(id) ? id : stop(`Not a task: ${id}`));
   if (!fs.existsSync(path.join(at, 'task.json'))) stop(`No task called ${id}. "run" alone lists them.`);
   const [task, begun, onList] = ['task.json', 'begun.json', 'listed.json'].map((f) => { const file = path.join(at, f); return json(file) ?? (fs.existsSync(file) ? stop(`${file} can't be read`) : null); });
   const last = lastNumber(at); // before the steps are read: whoever goes on by them is told when there is a newer one
-  return { at, ...task, ...begun, ...onList, work: path.join(at, begun?.work ?? 'work'), last, steps: stepsIn(at), notes: notesIn(at) };
+  const steps = stepsIn(at);
+  // The advice for a step that is done again reaches its agent like a note, and is written down in one piece with the word to do it again. It ends when the work goes on to another step.
+  const advice = steps.filter((s, i) => s.leads && s.advice && !steps.slice(i + 1).some((t) => t.ok && t.next && t.next !== s.step)).map((s) => ({ n: `step-${s.n}`, words: s.advice, at: s.began, through: s.role }));
+  return { at, ...task, ...begun, ...onList, work: path.join(at, begun?.work ?? 'work'), last, steps, notes: [...notesIn(at), ...advice] };
 }
 /** The highest number a step here has, also of one that can't be read. */
 export const lastNumber = (at) => Math.max(0, ...fs.readdirSync(at).filter((f) => /^\d+\.start$/.test(f)).map((f) => parseInt(f, 10)));
@@ -343,7 +356,7 @@ export function newTask(dir, task, { now = new Date(), ...more } = {}) {
     try { fs.mkdirSync(at, { mode: 0o700 }); break; } catch (e) { if (e.code !== 'EEXIST' || n > 99) throw e; }
     [id, at] = [`${first}-${n}`, path.join(runs, `${first}-${n}`)];
   }
-  claim(path.join(at, 'task.json'), JSON.stringify({ id, task, project: top, folder: out(dir, 'rev-parse', '--show-prefix'), submodules: fs.existsSync(path.join(top, '.gitmodules')), ...more }, null, 2));
+  claim(path.join(at, 'task.json'), JSON.stringify({ id, task, project: top, folder: out(dir, 'rev-parse', '--show-prefix'), submodules: fs.existsSync(path.join(top, '.gitmodules')), ...through(), ...more }, null, 2));
   return id;
 }
 const headOf = (top) => git(top, ['rev-parse', '--verify', '-q', 'HEAD']).stdout.trim() || stop('This project has no commit yet, and a task starts from one');
@@ -386,9 +399,14 @@ const line = (text) => clean(text.split('\n')[0]).slice(0, 200);
 /** The last line a worker wrote, which says how it went, without marks and tabs. */
 export const lastLine = (text) => text.split('\n').at(-1).replace(/\t+/g, ' ').replace(/[*_`#]/g, '').trim();
 
+/** A step an agent worked at: not one of the person, and no look of whoever leads. */
+export const worked = (s) => s.role !== 'person' && !s.leads;
+/** A look of whoever leads at a stuck step, after which that step is not done again. It moves nothing. */
+const onlyLooked = (s) => !!s.leads && !s.running && !s.next && !s.over;
+export const withoutLooks = (steps) => steps.filter((s) => !onlyLooked(s));
 /** The steps that say where a task stands: a question somebody only answered, or could not, moves nothing. */
-export const standing = (steps) => steps.slice(0, steps.findLastIndex((s) => !(s.asked && !s.running && (s.only || (!s.ok && s.changed === false)))) + 1);
-const inARow = (steps) => steps.slice(steps.findLastIndex((s) => !s.fault && !s.told && !s.lost) + 1).filter((s) => s.fault);
+export const standing = (steps) => steps.slice(0, steps.findLastIndex((s) => !onlyLooked(s) && !(s.asked && !s.running && (s.only || (!s.ok && s.changed === false)))) + 1);
+const inARow = (all) => { const steps = withoutLooks(all); return steps.slice(steps.findLastIndex((s) => !s.fault && !s.told && !s.lost) + 1).filter((s) => s.fault); };
 /** How often in a row the worker broke off at the step a task is at. Only what somebody did in between begins the count anew. One that broke off at a limit and
  *  `passes` the step on to another account counts only once nobody could take it. */
 export const breaks = (steps) => inARow(steps).filter((s) => !s.passes);
@@ -399,7 +417,7 @@ export const MOST_TURNS = 10; // and after so many that were passed on: more tha
 // The newest words of each role, oldest first: a step that broke off takes nothing away from what was said before it.
 // What came of a message of the person stands next to the handover it was about, and one that failed is no handover at all.
 export function said(all) {
-  const steps = all.filter((s) => s.role !== 'person' && !s.only);
+  const steps = all.filter((s) => s.role !== 'person' && !s.only && (!s.leads || s.refused));
   const words = steps.filter((s, i) => s.handover && (s.asked ? s.ok : true) && !steps.slice(i + 1).some((t) => t.role === s.role && t.handover && !t.asked));
   const last = steps.at(-1);
   if (!last) return '';
@@ -444,7 +462,7 @@ function finish(file, args, options, ms, started) {
 export function note(run, record) {
   const n = run.last + 1;
   const began = new Date().toISOString();
-  const about = { n, worker: 'you', role: 'person', ok: true, why: '', began, seconds: 0, handover: '', ...record };
+  const about = { n, worker: 'you', role: 'person', ok: true, why: '', began, seconds: 0, handover: '', ...through(), ...record };
   claimStep(run.at, n, about);
   claim(path.join(run.at, `${n}.json`), JSON.stringify(about, null, 2));
 }
@@ -456,7 +474,7 @@ function refusedBefore(run, key, from, to) {
   const known = new Map();
   const same = (a, b, file) => { const k = `${a} ${b}`; if (!known.has(k)) { const files = differ(run.work, a, b); known.set(k, files && new Set(files)); } return known.get(k) && !known.get(k).has(file); };
   const all = run.steps.filter((s) => s.refused);
-  const settled = run.steps.findLastIndex((s) => (s.role === 'person' ? s.next !== key : s.ok && !s.only && !s.ask));
+  const settled = run.steps.findLastIndex((s) => (s.role === 'person' ? s.next !== key : s.ok && !s.only && !s.ask && !s.leads));
   return {
     undone(file) {
       let was = from;
@@ -493,7 +511,7 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
   const n = run.last + 1;
   const at = (end) => path.join(run.at, `${n}.${end}`);
   const [began, clock] = [new Date().toISOString(), performance.now()];
-  const notes = session ? [] : unread(run).map((x) => x.n); // written down with the start of the step, so nobody gets them twice
+  const notes = session || more?.leads ? [] : unread(run).map((x) => x.n); // written down with the start of the step, so nobody gets them twice
   const about = { n, worker: worker.name, role, agent: worker.agent, ...(notes.length ? { notes } : {}), ...more };
   claimStep(run.at, n, { ...about, speaks: worker.speaks, ...self(), began });
   const seconds = () => Math.round((performance.now() - clock) / 1000);
@@ -510,9 +528,10 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
     const rules = rulesFor(run.work, run.folder); // as they are now: a worker that rewrites a rule is still held to it
     // A step that was cut off was never looked at, so what it changed is looked at now.
     const key = more?.step ?? role;
-    const cut = run.steps.slice(run.steps.findLastIndex((s) => (s.role === 'person' ? s.next !== key : !s.lost)) + 1).filter((s) => s.lost).map((s) => path.join(run.at, `${s.n}.before`)).filter((f) => fs.existsSync(f)).map((f) => git(run.work, ['write-tree'], { env: { GIT_INDEX_FILE: f } }).stdout.trim()).find(Boolean);
+    const did = run.steps.filter((s) => !s.leads || s.lost);
+    const cut = did.slice(did.findLastIndex((s) => (s.role === 'person' ? s.next !== key : !s.lost)) + 1).filter((s) => s.lost).map((s) => path.join(run.at, `${s.n}.before`)).filter((f) => fs.existsSync(f)).map((f) => git(run.work, ['write-tree'], { env: { GIT_INDEX_FILE: f } }).stdout.trim()).find(Boolean);
     // A worker started from inside an agent's session is a session of its own.
-    const own = { ...apart(process.env), ...worker.env, OPENFACTORY_ROLE: role };
+    const own = { ...apart(process.env), ...worker.env, OPENFACTORY_ROLE: role, OPENFACTORY_LEAD: undefined };
     const env = worker.push ? own : pushless(own, run.work);
     const held = () => fs.existsSync(at('held'));
     const [mine, left] = [worker.minutes * 60000, leftFor(run)];
@@ -534,7 +553,7 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
     const broke = r.error ? r.error.message : r.code !== 0 ? `ended with code ${r.code ?? r.signal}${heard?.error ? `: ${line(heard.error)}` : ''}` : heard?.error ? `ended with an error: ${line(heard.error)}` : heard && !heard.done ? 'ended before it was done' : '';
     const over = r.why === 'time' && left <= mine;
     const plain = over ? `ran out of time: the whole run may take ${run.schedule.most} minutes at most` : r.why === 'time' ? `stopped after ${worker.minutes} minutes` : r.why === 'you' ? 'was stopped by you' : broke || (other ? 'answered in another session, so it does not remember this task'
-      : mode === 'reviewer' && !same ? (before && after ? 'the reviewer changed files, so this review does not count' : 'Git could not compare the files, so this review does not count')
+      : mode === 'reviewer' && !same ? (before && after ? more?.leads ? 'changed files, so its advice does not count' : 'the reviewer changed files, so this review does not count' : 'Git could not compare the files, so this review does not count')
         : !handover ? 'said nothing at the end' : judge ? judged.why ?? '' : role === 'reviewer' && !verdict ? 'the review ended without a verdict' : '');
     // Said before anything else: the next step begins from these files, and would take them as they are.
     const [from, to] = [cut ?? treeOf(before), treeOf(after)];
@@ -547,6 +566,6 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
     const fault = !!why && !refused && !r.why && (((broke || !handover) && seconds() < SOON) || limit);
     // In the list nobody sees what else it said, so its last words are part of the reason.
     const words = fault && more?.place && !heard?.error ? line(lastLine(end(at('log'), 600) || handover)).slice(0, 200) : '';
-    return { ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ok: !why, why: words ? `${why}: ${words}` : why, ...(refused?.files ? { refused: { from, to, files: refused.files } } : {}), ...(r.why === 'you' ? { told: true } : {}), ...(over ? { over } : {}), ...(fault ? { fault, ...(limit && spare ? { passes: true } : {}) } : {}), verdict, ...(why ? {} : judged), changed: !same, handover };
+    return { ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ok: !why, why: words ? `${why}: ${words}` : why, ...(refused?.files ? { refused: { from, to, files: refused.files } } : refused ? { unsure: true } : {}), ...(r.why === 'you' ? { told: true } : {}), ...(over ? { over } : {}), ...(fault ? { fault, ...(limit && spare ? { passes: true } : {}) } : {}), verdict, ...(why ? {} : judged), changed: !same, handover };
   }
 }

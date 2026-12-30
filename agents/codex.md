@@ -31,6 +31,11 @@ How Codex does what [the standard](../STANDARD.md) asks. Checked against https:/
 - Tried the same day with a real sign-in, the way `openfactory run` starts it (`--ignore-user-config`): the hooks of the project don't run there. The look at the files after the step found the refused edit.
 - Tried again that day: a script of the project had written the refused file, and the step failed, also in a project in a folder of a bigger repo. Codex took the file back when its session was told to put that right, and so did a new one that did the step again. One whose task said to run the script and end left the file, and that step failed too.
 
+**Its chat as [the one who leads](../docs/run.md#talk-with-the-one-who-leads)**
+- Read on 2026-12-30, https://learn.chatgpt.com/docs/config-file/config-reference: `developer_instructions` adds words to a session, and `-c` sets it for one. A rule that asks before a command
+  only comes from a `.rules` file, so nothing of ours can add one for a chat. That is why the commands of the person are refused there.
+- Tried on 2026-12-30 with 0.167.0: `codex exec` follows words given this way. The chat itself was not tried.
+
 ## What the audit reads
 
 ```json
@@ -45,6 +50,7 @@ How Codex does what [the standard](../STANDARD.md) asks. Checked against https:/
   "account": { "home": "CODEX_HOME", "usual": ".codex", "signs": "auth.json", "signIn": ["login"], "signOut": ["logout"], "keys": ["CODEX_API_KEY", "CODEX_ACCESS_TOKEN"], "state": ["login", "status"], "log": "sessions", "server": ["app-server"] },
   "chat": { "model": "--model", "models": [], "list": ["debug", "models"], "words": true,
     "ask": { "first": ["exec", "--sandbox", "workspace-write", "--skip-git-repo-check"], "next": ["exec", "--sandbox", "workspace-write", "resume", "{session}", "--skip-git-repo-check"], "last": ["--json", "-"] } },
+  "lead": { "open": ["-c", "developer_instructions={quoted}", "{first}"] },
   "places": ["/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"],
   "install": { "unix": "npm install -g @openai/codex", "windows": "npm install -g @openai/codex" },
   "docs": "https://learn.chatgpt.com/docs/",

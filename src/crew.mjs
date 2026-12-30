@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { boardOn, cardLine, heard, wayOf } from './board.mjs';
 import { ago } from './doing.mjs';
 import { answerOf } from './events.mjs';
-import { doStep, factoryOf, reading, whereTo } from './flow.mjs';
+import { advise, doStep, factoryOf, reading, whereTo } from './flow.mjs';
 import { cut, whole } from './draw.mjs';
 import { clean, cleanLines, seen } from './keys.mjs';
 import { taker } from './list.mjs';
@@ -17,7 +17,7 @@ import { doneBy } from './roles.mjs';
 import { git } from './read.mjs';
 import { lastOf, pulseOf, quietFor } from './pulse.mjs';
 import { allowed, ASK, brokeAtLimit, roomOf, whoHasRoom } from './standin.mjs';
-import { KINDS, OVER, plain } from './tasks.mjs';
+import { calledOf, KINDS, OVER } from './tasks.mjs';
 import { atOnce, settings } from './who.mjs';
 
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url));
@@ -45,12 +45,13 @@ const workOf = (name, runs) => { const run = runs.find((r) => { const s = r.step
 /** The role of the factory here a place can be started for. */
 export function roleOf(dir, id) {
   const { roles } = factoryOf(dir);
-  const can = [...roles.values()].filter((r) => r.edits || r.reviews);
+  const does = (r) => r.edits || r.reviews;
+  const can = [...roles.values()].filter((r) => does(r) || r.hands.length);
   const role = roles.get(id);
   if (!role) throw new Error(`No role called ${id}. There are: ${can.map((r) => r.id).join(', ')}`);
-  if (!can.includes(role)) throw new Error(`The steps of ${id} are for a person: that role neither edits nor reviews. A place can work as: ${can.map((r) => r.id).join(', ')}`);
+  if (!can.includes(role)) throw new Error(`The steps of ${id} are for a person: that role neither edits nor reviews, and hands on to nobody. A place can work as: ${can.map((r) => r.id).join(', ')}`);
   if (id === 'all' || id.length > 36) throw new Error(`A place can't be named after the role ${id}: give it another name, of at most 36 letters, and not "all"`);
-  return { id, reads: !role.edits };
+  return does(role) ? { id, reads: !role.edits } : { id, leads: true };
 }
 
 /** Whether this computer has more to do than it can: its processors worked for more than 95% of the last 3 seconds. Its load isn't asked, and
@@ -95,11 +96,12 @@ export async function stay(name, workers) {
     if (!fs.existsSync(p.project)) throw new Error(`The folder of the project is not here: ${p.project}`);
     if (clock() - limitAt > 5000) [limit, limitAt] = [atOnce(), clock()];
     const due = () => work.due(limit, (id) => !(Math.abs(Date.now() - low.get(id)) < 60_000));
-    const t0 = work.next(limit) ?? due();
+    const find = () => (p.leads ? work.stuck() : work.next(limit) ?? due());
+    const t0 = find();
     if (!t0) { tell(''); return 1500; }
     if (await overloaded()) { tell('this computer is overloaded, so no new step starts. Its processors have no pause'); return 5000; }
     const spare = allowed().some((n) => n !== p.worker);
-    const pause = (why, ms) => { if (t0.due) work.noRoom(t0, why); else work.leave(t0.id); tell(why, ms); return ms; };
+    const pause = (why, ms) => { if (t0.due) work.noRoom(t0, why); else if (!p.leads) work.leave(t0.id); tell(why, ms); return ms; };
     if (!spare && rest && clock() < rest.at) return pause(rest.why, rest.at - clock());
     const { worker, stands, none, until } = await whoHasRoom({ name: p.worker, all: workers(p.project), project: p.project, after, ...(!spare ? {} : t0.due ? { reads: t0.due.reads } : kindOf(t0.id)) });
     if (none) return pause(none, Math.max(60_000, Math.min(ASK, until - Date.now())));
@@ -108,7 +110,7 @@ export async function stay(name, workers) {
       const { left } = await roomOf(worker);
       if (left < t0.due.time.leaves && typeof left === 'number') { work.noRoom(t0, `${worker.name} had ${Math.round(left)}% of its plan left, and it takes ${t0.due.time.leaves}%`); low.set(t0.due.id, Date.now()); return 1500; }
     }
-    const next = work.next(limit) ?? due(); // only now: other places took work in the seconds that passed
+    const next = find(); // only now: other places took work in the seconds that passed
     if (!next || ((spare || t0.due || next.due) && (next.id !== t0.id || next.last !== t0.last))) return 200;
     // Work that was begun goes its way. Something new starts from the pages of now, so they have to be right.
     const head = next.begins ? git(p.project, ['rev-parse', '-q', '--verify', 'HEAD']).stdout.trim() : sound;
@@ -119,12 +121,13 @@ export async function stay(name, workers) {
     let [s, id] = [null, next.id];
     try {
       busy = true;
-      const t = await work.take(limit, spare ? next.id : undefined, next.due);
+      const t = p.leads ? work.stuck(next.id) : await work.take(limit, spare ? next.id : undefined, next.due);
       if (!t) return 200;
       id = t.run.id;
       tell('');
       working = true;
-      s = await doStep(t.run, t.at, worker, { place: name, spare, ...(stands ? { stands } : {}) });
+      const more = { place: name, spare, ...(stands ? { stands } : {}) };
+      s = await (p.leads ? advise(t.run, t.look, p.role, worker, more) : doStep(t.run, t.at, worker, more));
     } catch (e) {
       if (e.taken) return 0;
       if (e.owed) owed.push(e.owed);
@@ -157,7 +160,7 @@ export async function stay(name, workers) {
     if (!now?.cards.length || key === passed || !board || !idle()) return;
     if (!now.cards.some((c) => { const way = work.isFree(c.id) ? wayOf(p.project, board, c) : {}; return way.flow && (way.role ?? p.role) === p.role && work.add(c, way.flow, most); })) passed = key;
   }
-  (async () => { for (; ; await wait(1500)) for (const does of [work.leaveOut, cards]) try { await does(); } catch { /* the work goes on, and this is tried again */ } })();
+  if (!p.leads) (async () => { for (; ; await wait(1500)) for (const does of [work.leaveOut, cards]) try { await does(); } catch { /* the work goes on, and this is tried again */ } })();
   while (isHere()) {
     let ms = 5000;
     try { ms = await round(); } catch (e) { tell(clean(e.message)); }
@@ -168,8 +171,8 @@ export async function stay(name, workers) {
 
 async function launch(name) {
   const before = placeOf(name).last;
-  // On its own, so it is still there when this terminal closes.
-  const child = spawn(process.execPath, [CLI, 'start', '--stay', name], { cwd: home(), detached: true, stdio: 'ignore' });
+  // On its own, so it is still there when this terminal closes, and no part of the chat it may be started from.
+  const child = spawn(process.execPath, [CLI, 'start', '--stay', name], { cwd: home(), detached: true, stdio: 'ignore', env: { ...process.env, OPENFACTORY_LEAD: undefined, OPENFACTORY_ROLE: undefined } });
   let gone = false;
   for (const e of ['error', 'exit']) child.on(e, () => { gone = true; });
   child.unref();
@@ -188,7 +191,7 @@ export async function startPlaces(dir, role, { count = 1, worker, began = () => 
   for (let i = 0; i < count; i += 1) {
     for (let n = 1; ; n += 1) {
       const name = `${role.id}-${n}`;
-      try { keepNew(path.join(own('agents'), name), 'agent.json', JSON.stringify({ role: role.id, worker: worker.name, project: dir })); } catch (e) { if (e.code !== 'EEXIST') throw e; continue; }
+      try { keepNew(path.join(own('agents'), name), 'agent.json', JSON.stringify({ role: role.id, ...(role.leads ? { leads: true } : {}), worker: worker.name, project: dir })); } catch (e) { if (e.code !== 'EEXIST') throw e; continue; }
       began(await launch(name));
       break;
     }
@@ -246,7 +249,7 @@ export function states({ now = Date.now(), set = settings(), awake = wokeAt() } 
     const stop = path.join(p.at, `${p.last}.stop`);
     const [state, since] = s?.running ? (!at ? ['waiting', null] : quietFor(sign, { now, set, awake }) ? ['quiet', sign] : ['working', Date.parse(at.s.began)])
       : isStopped(p) ? ['stopped', written(stop).mtimeMs] : ['lost', null];
-    return { name: p.name, role: p.role, worker: p.worker, project: p.project, state, since: since && new Date(since).toISOString(), ...(at?.s.stands ? { stands: at.s.stands, by: doneBy(at.s) } : {}), ...(at ? { task: at.run.id, words: at.run.task, step: plain(at.run.flow.steps.find((x) => x.id === at.s.step)?.title ?? at.s.step) } : {}), why: says.why ?? '', ...(says.until ? { until: says.until } : {}), last };
+    return { name: p.name, role: p.role, worker: p.worker, project: p.project, state, since: since && new Date(since).toISOString(), ...(at?.s.stands ? { stands: at.s.stands, by: doneBy(at.s) } : {}), ...(at ? { task: at.run.id, words: at.run.task, step: calledOf(at.run, at.s) } : {}), why: says.why ?? '', ...(says.until ? { until: says.until } : {}), last };
   });
 }
 
@@ -285,7 +288,7 @@ export function toTasks(all, places) {
   const some = all.filter((t) => !['taken back', 'done', OVER].includes(t.state) || t.owed);
   const [done, over] = ['done', OVER].map((state) => all.filter((t) => t.state === state).length);
   const most = process.stdout.isTTY ? Math.max(20, Math.min(70, process.stdout.columns - 14)) : 70;
-  return [byProject(some, (its) => its.map((t) => `  ${t.state.padEnd(9)}  ${cut(short(t.task, 70), most)}\n${' '.repeat(13)}${t.short}: ${waitsFor(t, places)}${t.card ? `\n${behind(`${cardLine(t)}`).map((l) => `${' '.repeat(13)}${l}`).join('\n')}` : ''}`).join('\n')), done || over ? `${[...(done ? [`Done: ${done}`] : []), ...(over ? [`Out of time: ${over}`] : [])].join('. ')}. "openfactory tasks --json" has them too` : ''].filter(Boolean).join('\n\n');
+  return [byProject(some, (its) => its.map((t) => `  ${t.state.padEnd(9)}  ${cut(short(t.task, 70), most)}\n${' '.repeat(13)}${t.short}: ${waitsFor(t, places)}${(t.led ?? []).map((x) => [`${x.says}:`, ...behind(x.words)].map((l) => `\n${' '.repeat(13)}${l}`).join('')).join('')}${t.card ? `\n${behind(`${cardLine(t)}`).map((l) => `${' '.repeat(13)}${l}`).join('\n')}` : ''}`).join('\n')), done || over ? `${[...(done ? [`Done: ${done}`] : []), ...(over ? [`Out of time: ${over}`] : [])].join('. ')}. "openfactory tasks --json" has them too` : ''].filter(Boolean).join('\n\n');
 }
 
 // What the agent of a step says, in words and in whole lines, each thing once. `over` when nothing comes after it.

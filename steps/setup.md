@@ -4,7 +4,7 @@ For the coding agent doing the setup. The goal: this project meets [the standard
 work in it, **build** it, **check** it and **ship** it. If the person asked only for an audit, do steps 1 and 2,
 report the verdicts, and change nothing.
 
-`openfactory` below means `npx --yes github:AgentlyLabs/openfactory#v1.30.0`. `openfactory guide <name>` prints any other file named here.
+`openfactory` below means `npx --yes github:AgentlyLabs/openfactory#v1.31.0`. `openfactory guide <name>` prints any other file named here.
 
 **The building blocks come first, and the command puts them in place:** `openfactory setup` makes `AGENTS.md`, the file that points Claude Code to
 it, `factory/` with a page for each role and each workflow (`openfactory guide factory` explains them), a file for each role in `.claude/agents/`,
@@ -138,5 +138,6 @@ project back most, and what is different now. Then this, every line filled in. W
    That first job gives the result wanted, not the steps, with a number in it where one fits, and is bigger than they would
    normally ask for. If you found a bug worth fixing, make it that.
 
-End with: **"Tell me what you want to build or fix next."** Don't start on the first job yourself: it changes their program, and that is
+End with: **"Tell me what you want to build or fix next. From then on, `openfactory lead` opens a chat with the one who leads."** Say too that the new files have to be committed before that, and write
+the command out, as above, where `openfactory` isn't installed. Don't start on the first job yourself: it changes their program, and that is
 theirs to begin.
