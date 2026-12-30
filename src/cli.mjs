@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AGENTS, AGENTS_DIR } from './agents.mjs';
 import { ANSWERS_FILE } from './audit.mjs';
-import { extras, keep, plan, planDepartment, put, tooWide } from './base.mjs';
+import { change, extras, keep, plan, planDepartment, put, tooWide } from './base.mjs';
 import { git, program, readInside } from './read.mjs';
 import { cleanEnv, endAll, hide, remember, statusOf, withLive } from './factories.mjs';
 import { history } from './history.mjs';
@@ -34,6 +34,7 @@ import { assign, whoDoes, chosenFor } from './roles.mjs';
 import { allow, allowed, inShort, roomOf, TERMS } from './standin.mjs';
 import { greets, set, withPresets } from './who.mjs';
 import { goals, toGoals } from './goals.mjs';
+import { planRules, toChange, toRules } from './rules.mjs';
 import { save, saved, teamIn, teamOf } from './teams.mjs';
 import { byNpm, latest, mayLook, newer, update } from './update.mjs';
 
@@ -53,7 +54,7 @@ const JOBS = {
 
 const HELP = `${COMMAND} ${pkg.version}
 Sets up a project for coding agents, and tests it against the OpenFactory standard. Sends nothing.
-"new" and "setup" add the building blocks that are missing, as new files. "run", "start" and "restart" start agents of yours. "task", "answer", "note", "allow" and "board" write down what you say, and a board you turned on is asked with its own commands. All the others only read.
+"new" and "setup" add the building blocks that are missing, as new files. "rules --write" adds a line to the settings of an AI. "run", "start" and "restart" start agents of yours. "task", "answer", "note", "allow" and "board" write down what you say, and a board you turned on is asked with its own commands. All the others only read.
 
   ${COMMAND} new               start a project in an empty folder
   ${COMMAND} setup [folder]    set up a project that has code (--plan shows the files and writes none)
@@ -68,6 +69,7 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
   ${COMMAND} [folder]          look: what works, what is broken, what is missing
   ${COMMAND} report [folder]   the score and the work in numbers (--html > report.html makes a page)
   ${COMMAND} check [folder]    for CI: exit 1 unless every row passes
+  ${COMMAND} rules [folder]    what the rules of your factory refuse, and which AI holds that (--write adds the script and the hooks for it)
   ${COMMAND} pace [folder]     what was shipped, how fast and how much was repair: 7 days against the 7 before (--branch <name>)
   ${COMMAND} goals [folder]    your big pieces of work, and what is off in each: exit 1 when one needs a look
   ${COMMAND} watch [folder]    your own numbers against your own limits: exit 1 when one needs a look (--facts <file>)
@@ -190,6 +192,29 @@ function teamFrom(name) {
   if (kept) return kept;
   if (!/[\\/]/.test(name) && name !== '..' || !fs.existsSync(name) || !fs.statSync(name).isDirectory()) throw new Error(`No team called ${clean(name)}. ${saved().length ? `There are: ${saved().join(', ')}` : `Keep one first: ${COMMAND} save <name>`}. A project's folder works too, as ./path`);
   return teamIn(name, audit(name)).team;
+}
+
+// What the rules refuse and who holds that. With `write`, the script and the line for it in the settings of each AI, and nothing else.
+function tellRules(dir, write) {
+  if (dir === '.' && fs.existsSync('rules') && fs.statSync('rules').isDirectory()) console.error(`There is a folder called rules here too. To look at it as a project: ${COMMAND} ./rules\n`);
+  const { facts } = audit(dir);
+  if (!facts.factory) return say(`This project has no factory, so it has no rules to hold. "${COMMAND} setup" makes one`);
+  const { home } = facts.factory;
+  let mine = [];
+  try { mine = workers(AGENTS, dir); } catch (e) { console.error(clean(e.message)); }
+  const agents = AGENTS.filter((a) => facts.agents.includes(a.id) || mine.some((w) => w.agent === a.id));
+  const show = () => toRules(dir, home, agents, mine.filter((w) => !w.agent).map((w) => w.name));
+  if (!show().rules.length) return console.log(`No rule here refuses anything. A page in ${home}/extensions/ with "kind: rule" can, under "## Refuses": ${COMMAND} guide factory`);
+  const files = planRules(dir, home, agents);
+  const shown = (f) => (f.left ? `${f.file} stays as it is: ${f.left}.` : f.before === null ? `${f.file} is new${f.file.endsWith('.json') ? `:\n${toChange('', f.after)}` : ''}` : f.file.endsWith('.json') ? `${f.file} changes:\n${toChange(f.before, f.after)}` : `${f.file} is renewed.`);
+  if (files.some((f) => f.left)) process.exitCode = 1;
+  if (!write) return console.log(lines(`${show().text}${files.length ? `\n\n"${COMMAND} rules --write" would do this:\n\n${files.map(shown).join('\n')}` : ''}`));
+  for (const f of files) {
+    console.log(lines(shown(f)));
+    if (f.left) continue;
+    try { if (f.before === null) { const { refused: [no] } = put(dir, [{ file: f.file, text: f.after }]); if (no) throw new Error(no.error); } else change(dir, f.file, f.before, f.after); } catch (e) { process.exitCode = 1; console.log(clean(`${f.file} could not be written: ${e.message}`)); }
+  }
+  return console.log(lines(`${files.some((f) => !f.left) ? '\nCommit this, so that your team and each step have it too.\n\n' : files.length ? '\n' : 'Nothing to add.\n\n'}${show().text}`));
 }
 
 // One more department, as new files. It needs the main team, which it stands next to.
@@ -442,7 +467,7 @@ async function runTask(argv) {
       const on = `${COMMAND} run --on ${task.id}`;
       const branch = git(task.work, ['symbolic-ref', '--short', '-q', 'HEAD']).stdout.trim();
       const loose = git(task.work, ['status', '--porcelain']).stdout.trim() !== '';
-      const how = r.failed ? `"${r.at.title}" stopped: ${r.failed.why}\nLog: ${r.failed.log}\nGo on: ${on} ${r.reads ? '--review-with' : '--with'} <worker>` : nothing ? `Done without a change: ${nothing}` : r.end ? 'The workflow is at its end.' : `${r.stop.replace(/[.?!]$/, '')}${/[?!]$/.test(r.stop) ? r.stop.at(-1) : '.'}\n${ask ? `Answer: ${on} --answer "..."` : `Go on after it: ${on} --next <step>`}`;
+      const how = r.failed ? `"${r.at.title}" stopped: ${r.failed.why}\nLog: ${r.failed.log}\n${r.failed.refused ? `Have it taken back: ${on} --next ${r.at.id} --answer "..."\nKeep it and go on: ${on} --next <a later step>` : `Go on: ${on} ${r.reads ? '--review-with' : '--with'} <worker>`}` : nothing ? `Done without a change: ${nothing}` : r.end ? 'The workflow is at its end.' : `${r.stop.replace(/[.?!]$/, '')}${/[?!]$/.test(r.stop) ? r.stop.at(-1) : '.'}\n${ask ? `Answer: ${on} --answer "..."` : `Go on after it: ${on} --next <step>`}`;
       return console.log(lines(`${r.run.steps.findLast((s) => s.handover)?.handover ?? ''}\n\n${how}\n${nothing ? 'Its folder is' : 'The work is in'} ${task.work}, ${branch ? `on the branch ${branch}` : 'on no branch'}${loose ? ', and not all of it is committed' : ''}. Nothing was pushed, merged or put live by OpenFactory.`));
     }
     if (!before) does = assign([{ id: 'builder' }, { id: 'reviewer', reads: true }], { names: await signedIn(names, who !== undefined || chosen.builder), who, chosen });
@@ -453,7 +478,7 @@ async function runTask(argv) {
     console.error(`${worker.name} starts as ${role}. Task: ${task.id}\nFolder: ${task.work}`);
     const s = await step(task, worker, role);
     if (!s.ok || s.verdict === 'not ready') process.exitCode = 1;
-    const go = !s.ok ? `Go on: ${COMMAND} run --on ${task.id} --with <worker>${role === 'reviewer' ? ' --as reviewer' : ''}` : s.verdict === 'not ready' ? `Fix it: ${COMMAND} run --on ${task.id} --with <worker>` : role === 'builder' ? `Review: ${COMMAND} run --on ${task.id} --as reviewer --with <worker>` : s.loose ? `Not committed yet: the work is in ${task.work}, on the branch ${s.branch}` : `The branch: ${s.branch}`;
+    const go = !s.ok ? `${s.refused ? 'Have it taken back' : 'Go on'}: ${COMMAND} run --on ${task.id} --with <worker>${role === 'reviewer' ? ' --as reviewer' : ''}` : s.verdict === 'not ready' ? `Fix it: ${COMMAND} run --on ${task.id} --with <worker>` : role === 'builder' ? `Review: ${COMMAND} run --on ${task.id} --as reviewer --with <worker>` : s.loose ? `Not committed yet: the work is in ${task.work}, on the branch ${s.branch}` : `The branch: ${s.branch}`;
     return console.log(lines(`${s.handover}\n\n${worker.name}, ${role}: ${s.ok ? 'done' : s.why}, ${s.seconds} s, ${s.changed ? 'files changed' : 'no file changed'}${s.ok || !s.lastWords ? '' : `\nIts last words: ${s.lastWords}`}\nLog: ${s.log}\n${go}`));
   } catch (e) { process.exitCode = 2; return console.error(clean(e.message)); }
 }
@@ -537,7 +562,7 @@ async function main(argv) {
   if (argv.includes('--version')) return console.log(pkg.version);
   const ci = argv.indexOf('--compare');
   const from = ci >= 0 ? argv[ci + 1] : null;
-  const unknown = argv.find((a) => a.startsWith('-') && !['--json', '--compare', '--only-broken', '--html', '--plan', '--facts', '--branch', '--from'].includes(a));
+  const unknown = argv.find((a) => a.startsWith('-') && !['--json', '--compare', '--only-broken', '--html', '--plan', '--facts', '--branch', '--from', '--write'].includes(a));
   if (unknown) return fail(`Unknown option ${unknown}`);
   if (ci >= 0 && !from) return fail('--compare needs a file');
   const fi = argv.indexOf('--facts');
@@ -546,7 +571,7 @@ async function main(argv) {
   const ti = argv.indexOf('--from');
   if (ti >= 0 && (!argv[ti + 1] || argv[ti + 1].startsWith('-'))) return fail('--from needs the name of a saved team, or the folder of a project');
   const words = argv.filter((a, i) => (ti < 0 || i !== ti + 1) && (bi < 0 || i !== bi + 1) && !a.startsWith('-') && (ci < 0 || i !== ci + 1) && (fi < 0 || i !== fi + 1));
-  const command = ['audit', 'check', 'guide', 'report', 'watch', 'pace', 'goals', 'add', 'save', ...Object.keys(JOBS)].includes(words[0]) ? words.shift() : 'audit';
+  const command = ['audit', 'check', 'guide', 'report', 'watch', 'pace', 'goals', 'rules', 'add', 'save', ...Object.keys(JOBS)].includes(words[0]) ? words.shift() : 'audit';
 
   if (command === 'guide') {
     const file = GUIDES[words[0] ?? 'setup'];
@@ -558,6 +583,8 @@ async function main(argv) {
   if (words.length > 1) return fail(`One folder at a time: ${words.join(' ')}`);
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return fail(`Not a folder: ${dir}`);
 
+  if (command === 'rules') { const odd = argv.find((a) => a.startsWith('-') && a !== '--write'); return odd ? fail(`rules takes only --write, not ${odd}`) : tellRules(dir, argv.includes('--write')); }
+  if (argv.includes('--write')) return fail('--write goes with rules');
   if (command === 'save') return argv.some((a) => a.startsWith('-')) ? fail('save takes a name and a folder, and no options') : saveTeam(extra, dir);
   if (command === 'add') return addDepartment(extra, dir, argv.includes('--plan'));
   if (command === 'pace') {

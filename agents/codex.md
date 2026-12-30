@@ -22,6 +22,15 @@ How Codex does what [the standard](../STANDARD.md) asks. Checked against https:/
   starts a server fails there, and that says nothing about the project. Put it under "Waiting on you": they can let that one command run outside the sandbox.
   Never make the check skip that part, and never switch network access on without their yes.
 
+**Its hook for [the rules of a factory](../docs/factory.md#a-rule-that-holds-by-itself)**
+- Read on 2026-12-30, https://learn.chatgpt.com/docs/hooks: `PreToolUse` gets `Bash` or `apply_patch` as `tool_name`, and the command or the whole patch in `tool_input.command`. Exit code 2 refuses with what stands on the error output.
+  A hook of a project runs only once the person trusts the project and has allowed exactly this hook with `/hooks`. What a crash does is not said there for a hook on this computer.
+- On Windows we count a rule as not held before it happens: which shell runs the hook there is not said, ours needs one that fills in `$(git ...)`, and nobody could try it. The look at the files after a step stays.
+- Tried on 2026-12-30 with 0.178.0-alpha.5. The program was the real one, in a home folder of its own that trusted a throwaway project. A small local server gave the answers of the model, so no sign-in was used for this part, and `--dangerously-bypass-hook-trust` stood in
+  for the yes in `/hooks`. A command and a patch were refused, also from its `exec` tool, from `apply_patch` in the shell and in a linked worktree. A hook that crashed let the command through, and one nobody had allowed was passed over without a word.
+- Tried the same day with a real sign-in, the way `openfactory run` starts it (`--ignore-user-config`): the hooks of the project don't run there. The look at the files after the step found the refused edit.
+- Tried again that day: a script of the project had written the refused file, and the step failed, also in a project in a folder of a bigger repo. Codex took the file back when its session was told to put that right, and so did a new one that did the step again. One whose task said to run the script and end left the file, and that step failed too.
+
 ## What the audit reads
 
 ```json
@@ -54,6 +63,7 @@ How Codex does what [the standard](../STANDARD.md) asks. Checked against https:/
   "hookEvents": ["SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "PreCompact", "PostCompact", "PreModelRequest", "PostModelRequest", "SubagentStart", "SubagentStop", "Stop"],
   "tools": [{ "file": "(^|/)\\.codex/config\\.toml$", "key": "mcp_servers" }],
   "ci": "openai/codex-action|\\bcodex\\s+exec\\b|@openai/codex",
-  "review": "@codex review|^#+ Code Review Rules"
+  "review": "@codex review|^#+ Code Review Rules",
+  "holds": {"file": ".codex/hooks.json", "at": ["hooks", "PreToolUse"], "entry": {"matcher": "Bash|apply_patch", "hooks": [{"type": "command", "command": "node \"$(git rev-parse --show-toplevel)/{from}{script}\"", "timeout": 15}]}, "steps": false, "windows": false, "person": "start Codex in this project, say that you trust it, then type /hooks and allow this hook. Until then Codex passes it over."}
 }
 ```

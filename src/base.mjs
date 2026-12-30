@@ -1,5 +1,6 @@
 // The building blocks a setup starts with. `setup` and `new` put them in place, so they are there whatever the agent does next.
-// The only part that writes in a project. It makes files that are not there yet: it never changes, replaces or deletes one.
+// The only part that writes in a project. It makes files that are not there yet, and never replaces or deletes one. One thing changes a file that is
+// there: `openfactory rules --write`, which the person typed, adds its line to the settings of an AI and renews its own script.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -101,6 +102,18 @@ export function planDepartment(facts, name) {
 function make(file, text) {
   const fd = fs.openSync(file, 'wx');
   try { fs.writeSync(fd, text); } finally { fs.closeSync(fd); }
+}
+
+/** Changes a file that is there, and only while it still says what the person was shown. */
+export function change(dir, file, before, after) {
+  if (place(dir, file) !== 'inside') throw new Error('it leads out of the project');
+  const fd = fs.openSync(path.join(dir, file), 'r+');
+  try {
+    if (fs.readFileSync(fd, 'utf8') !== before) throw new Error('it was changed a moment ago');
+    const bytes = Buffer.from(after);
+    for (let done = 0; done < bytes.length;) done += fs.writeSync(fd, bytes, done, bytes.length - done, done);
+    fs.ftruncateSync(fd, bytes.length);
+  } finally { fs.closeSync(fd); }
 }
 
 export const tooWide = (dir) => { const at = fs.realpathSync.native(dir); return at === fs.realpathSync.native(os.homedir()) || at === path.parse(at).root; };

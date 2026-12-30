@@ -15,6 +15,11 @@ https://github.com/google-gemini/gemini-cli/tree/main/docs on 2026-12-24.
 | Upkeep on a schedule | Not built in. Run it from a scheduled CI job. |
 | Work with the laptop closed | Not built in. Run it in CI. |
 
+**Its hook for [the rules of a factory](../docs/factory.md#a-rule-that-holds-by-itself)**
+- Read on 2026-12-30, `docs/hooks/` there: `BeforeTool` gets `tool_name` and `tool_input`, with `command` for `run_shell_command` and `file_path` for `write_file` and `replace`. Exit code 2 refuses with what stands on the error output, and any
+  other code goes on with a warning. Its `timeout` is in milliseconds. What the end of that time does is not said. Where trusted folders are switched on, an untrusted project's settings aren't read.
+- **Not tried by us.**
+
 ## What the audit reads
 
 ```json
@@ -34,6 +39,7 @@ https://github.com/google-gemini/gemini-cli/tree/main/docs on 2026-12-24.
   "settings": "(^|/)\\.gemini/settings\\.json$",
   "stops": [{ "file": "(^|/)\\.gemini/settings\\.json$", "text": "\"BeforeTool\"" }],
   "tools": [{ "file": "(^|/)\\.gemini/settings\\.json$", "key": "mcpServers" }],
-  "ci": "run-gemini-cli|\\bgemini\\s+(-p|--prompt)\\b|@google/gemini-cli"
+  "ci": "run-gemini-cli|\\bgemini\\s+(-p|--prompt)\\b|@google/gemini-cli",
+  "holds": {"file": ".gemini/settings.json", "at": ["hooks", "BeforeTool"], "entry": {"matcher": "run_shell_command|write_file|replace", "hooks": [{"name": "openfactory-rules", "type": "command", "command": "node \"$GEMINI_PROJECT_DIR\"/{script}", "timeout": 15000}]}, "person": "trust this folder where Gemini CLI asks for it. It warns once about a new hook."}
 }
 ```

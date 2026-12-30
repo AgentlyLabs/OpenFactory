@@ -153,7 +153,7 @@ export async function talk(run, { words: text, to, workers, tell }) {
   const prompt = `The person who gave this task says to you:
 
 ${text.trim()}
-
+${s.refused ? `\nWhat you did in this step is refused, because it ${s.why}.\n` : ''}
 You are still the ${s.role}, in the same folder and with the same limits: never push, never merge, never put anything live.${reads ? ' You only read here: change no file and commit nothing.' : ''}${said(after)}
 
 If this needs no change${reads ? ' and your verdict stays' : ''}, answer in a few plain sentences and end with one last line, exactly "Only an answer". Otherwise do it. Your last message is then the handover for the next worker, who knows only that, and ends with one last line, exactly one of these:

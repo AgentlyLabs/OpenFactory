@@ -133,8 +133,69 @@ Save as a draft first. Look at the draft on a phone before you publish it.
 | `secrets` | The **names** of the secrets it needs, in capitals with `_` between the words, like `SITE_TOKEN`. Never a value: that stays where you keep your secrets, and one found here fails the check |
 | `asks` | `yes` when a person decides before it is used. Every step that uses it then needs an `Asks` line, unless only a person does that step |
 
+A rule can also say [what it refuses](#a-rule-that-holds-by-itself), and then it is held.
+
 OpenFactory connects to nothing and reads no secret. The page tells people and agents what there is, and the check holds the roles and
 workflows to it. Only the commands of a board are ever run, and only after your yes.
+
+## A rule that holds by itself
+
+A rule is a page that agents are asked to read, and one that forgets it is stopped by nothing. So a page with `kind: rule` can say what it refuses, once, for every AI you use.
+`factory/extensions/database.md`:
+
+```markdown
+---
+name: Our database
+does: keeps the data of our customers
+kind: rule
+---
+# Our database
+
+A migration that ran can't be taken back. Write down the change you need, and the lead adds it.
+
+## Refuses
+- Command: prisma migrate reset*
+- Command: git push --force*, git push -f
+- Edit: migrations/**, except migrations/README.md   Roles: builder, cleaner
+- Decides: node scripts/may-edit.mjs
+```
+
+Then run `openfactory rules --write`, and commit what it adds: one small script, `factory/hold.mjs`, and a line for it in the hook settings of each AI in use here that has hooks: one whose files are in the project, or one of [your workers](run.md#your-workers). It shows each change, takes no line of yours
+away, and doing it twice changes nothing. The script needs Node on the computer and nothing else. It reads the pages each time, so a changed rule holds at once. Whoever is refused hears the first sentence under the title and the name of the page.
+
+| Line | Refuses |
+|---|---|
+| `Command` | A shell command. It is compared as a whole, and `*` stands for anything: `npm test` is only that, `npm test*` is also `npm test -- one.js` |
+| `Edit` | A change to a file, by its path from the top folder of the project. `*` stands for anything here too, so `src/*` is everything under `src/`, and so is `src`. `**/` may also stand for no folder: `**/.env` is each `.env`, at the top too |
+| `Decides` | What a program of yours says no to, for what a pattern can't say |
+
+A line can name several, with a comma and a space between them. A command that has a comma and a space in it goes in backticks. `, except ...` takes something out of a `Command` or an `Edit`. For a command it has to cover the whole of it: with `rm -rf *, except rm -rf dist`,
+`rm -rf dist src` is refused, and so is `rm -rf dist` with one more option. `Roles:` at the end of a line says for whom it holds: without it, for everyone. An AI has a role in a step that OpenFactory starts, and in Claude Code also as the agent of that name.
+
+**How a command is read.** As text, the way a shell would take it apart. `a && b`, `a; b`, `a | b` and `$(a)` are read one by one. Quoted words, the text of a heredoc and comments are no commands, but what `bash -c` is given is one. A path before the
+program's name counts like the name, and `sudo`, `timeout 60`, `npx --yes` or `git -C <folder>` change nothing. A variable that is set is compared only with a pattern that has an `=` in its own first word: `SKIP_CHECKS=*` refuses `SKIP_CHECKS=1 git push`, `export SKIP_CHECKS=1` and `env SKIP_CHECKS=1 git push`, while `node*` lets `node_version=$(cat .nvmrc)` through. `command -v docker` only asks where `docker` is, so it doesn't count as running it. An option in a rule may stand anywhere behind the program, with other words around it: `git push --force*` also refuses
+`git push origin main --force-with-lease`. Short ones may be joined: `rm -rf *` also refuses `rm -r -f build`. The long and the short form of an option are two, so name both.
+Some words are taken for a command though they are none: those of a `case`, of `[[ ]]` and of a list in brackets. `docker*` also refuses `tools=(docker node)`.
+
+**A program that decides** is started without a shell, in the top folder. It gets one JSON on its input, the same for every AI: `{"what":"command","command":"npm run seed","role":"builder","folder":"/home/me/shop"}`, or for files
+`{"what":"edit","paths":["src/a.js"],...}`. `role` is left out when there is none. Exit code 0 lets it happen, and 2 refuses with what it printed as the reason. Any other end lets it happen and says so on the error output of the hook, and so does
+one that takes longer than 5 seconds.
+
+**Who holds it.** `openfactory rules` says it for each AI in use here:
+
+| | Before it happens | After a step that OpenFactory started |
+|---|---|---|
+| `Edit` | In an AI with hooks | In every AI: a file the role may not change makes the step fail, with the rule and the file. Nothing is undone |
+| `Command`, `Decides` | In an AI with hooks | Not looked at. No program that decides is asked then, about files neither |
+
+- **It catches mistakes, and no one who wants to get around it.** A script can do what the command may not, and a command can write a file without the edit being seen before. What must never happen needs a lock at the place where it happens: a protected
+  branch, a database user without that right.
+- **Some AIs wait for your yes** before they run a project's hook, and `openfactory rules` says what to do. Codex passes a hook over until you allowed it, and always in a step that OpenFactory starts.
+- **On Windows, Codex and Antigravity CLI hold no rule before it happens,** as far as we know: nobody could try their hook there. The look at the files after a step is the same.
+- **A fault stops nobody.** A page the script can't read refuses nothing, and `openfactory check` finds it. After a step only files are compared that Git doesn't ignore, and none in a repo inside this one.
+- **A project in a folder of a bigger repo:** its rules hold for the files in that folder, and the rules at the top of the repo hold too. A step works at the top of the repo, where an AI doesn't see the hook settings of a folder below. So there `Command` and `Decides`
+  aren't held, and `Edit` is found after a step that you started from that folder.
+- A rule of a department holds in the whole project too, unless it names roles.
 
 ## A board
 
@@ -256,7 +317,7 @@ openfactory setup --from ours   # in any other one
 ```
 
 `save` keeps the roles, workflows, extensions and departments, and from `.openfactory.json` the limits you watch and what you expect, in `~/.openfactory/teams/`.
-It names the files next to them that stay behind, like a script. The commands and the answers of the project
+It names the files next to them that stay behind, like a script. For rules that refuse something, run `openfactory rules --write` in the new project. The commands and the answers of the project
 stay behind, because the next one has its own. `openfactory save` alone lists your teams, and saving under the same name again renews it for the next project:
 those that started with it keep what they have. A project that has a `factory/` already is left alone, and one
 with an `.openfactory.json` of its own keeps that file.
@@ -292,6 +353,8 @@ build on. It is new and has not run on real pages yet, so read it as a start. It
 |---|---|
 | A step, a role or a page that is named and isn't there, a step nobody reaches or leaves, a field it doesn't know | `instructions` fails |
 | An agent's own file that lets a role do what its page says it doesn't, or the other way round | `instructions` fails |
+| A line under `## Refuses` it doesn't know, a role there that doesn't exist, a rule that an AI in use here isn't told about, and a hook for it that points to nothing | `instructions` fails |
+| A script for the rules that is older than this version's, or was changed by hand | worth a look |
 | A board without `list` or `take`, a placeholder we don't fill in or as the first word, a sign nobody can see in a command, or a second board | `instructions` fails |
 | A step that uses what its role doesn't reach, or that should ask a person and doesn't, and a secret that isn't just a name | `instructions` fails |
 | A way through a workflow on which nobody else reads what a role made, and which way that is | `second-review` fails |

@@ -49,8 +49,9 @@ test('the package runs nothing on install and depends on nothing', () => {
   for (const k of ['preinstall', 'install', 'postinstall', 'prepare']) assert.equal(p.scripts[k], undefined);
   for (const f of fs.readdirSync(path.join(ROOT, 'src'))) assert.ok(!/node:(https?|net|dns|tls)|\bfetch\(|\b(writeFile|appendFile|unlink|rm|rmdir|rename|truncate|copyFile|createWriteStream)(Sync)?\(/.test(read(`src/${f}`).replace(f === 'run.mjs' ? 'fs.rmSync(path.join(own(kind), name), { recursive: true });' : '\0', '')), f);
   // One file makes files, and only with the flag that fails when one is there. The usage reader opens regular files read-only.
-  for (const f of fs.readdirSync(path.join(ROOT, 'src'))) assert.deepEqual([...read(`src/${f}`).matchAll(/\b(?:mkdir|openSync|open|writeSync|write)(?:Sync)?\(.*/g)].filter((m) => !['base.mjs', 'run.mjs'].includes(f) && !m[0].startsWith('write(') && !(f === 'usage.mjs' && ["openSync(file, 'r');", "openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));"].includes(m[0]))).map((m) => m[0]), [], f);
-  assert.deepEqual([...read('src/base.mjs').matchAll(/openSync\(([^)]*)\)/g)].map((m) => m[1]), ["file, 'wx'"]);
+  for (const f of fs.readdirSync(path.join(ROOT, 'src'))) assert.deepEqual([...read(`src/${f}`).matchAll(/\b(?:mkdir|openSync|open|writeSync|write)(?:Sync)?\(.*/g)].filter((m) => !['base.mjs', 'run.mjs'].includes(f) && !m[0].startsWith('write(') && !(f === 'hold.mjs' && /^writeSync\([12], /.test(m[0])) && !(f === 'usage.mjs' && ["openSync(file, 'r');", "openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));"].includes(m[0]))).map((m) => m[0]), [], f);
+  assert.deepEqual([...read('src/base.mjs').matchAll(/openSync\(([^)]*)\)/g)].map((m) => m[1]), ["file, 'wx'", "path.join(dir, file"]); // the second one is "rules --write"
+  assert.deepEqual([...read('src/base.mjs').matchAll(/openSync\(.*('[\w+]+')\)/g)].map((m) => m[1]), ["'wx'", "'r+'"]);
   // `run` keeps its notes in the person's home folder, with the same flag.
   assert.deepEqual([...read('src/run.mjs').matchAll(/openSync\([^,]+, ('\w+')/g)].map((m) => m[1]), ["'wx'", "'wx'", "'r'", "'wx'", "'r'", "'wx'"]);
   // A start or a decision gets its name only once it is whole, with a link, which fails too when one is there. No other file makes links.

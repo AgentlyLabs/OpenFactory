@@ -65,8 +65,9 @@ You run this because of a link, on a project you care about. What holds each pro
 |---|---|---|
 | Runs none of your code | Apart from `run`, `start`, `restart`, an agent, a chat or a sign-in you start from the screen, the agents that say how much of your plan is used, and a status command you wrote down in your home folder for `open`, and the commands of [a board](run.md#work-from-your-board) once you agreed to exactly them, it starts one program, `git` (and for `open` and the places you started also `ps`, to see which are alive and what they started, on a Mac `sysctl` once, to know when it last woke up, on Windows PowerShell when you stop an agent, to be sure that it is that one, and `git` and `npm` to look for a newer version, from outside every project), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
 | Sends nothing | There is no network code in the source. The screen asks `git` and `npm` for the public list of versions, and says nothing about you; `OPENFACTORY_NO_UPDATE_CHECK=1` turns that off | `the package runs nothing on install and depends on nothing` |
-| The audit writes nothing | Only `new` and `setup` make files in a project. `run`, `task`, `answer`, `note`, `board`, `start` and `open` keep their notes in your home folder, and the work of a task is in a worktree there. No code renames anything. Deleted are only a chat or the note of a hidden project, when a person asks, old counts, what a board said before, a task that never began because somebody else has its card, with its empty branch and worktree, and the first name of a note that has its real one | `the package runs nothing on install and depends on nothing` |
+| The audit writes nothing | Only `new`, `setup` and `rules --write` make files in a project. `run`, `task`, `answer`, `note`, `board`, `start` and `open` keep their notes in your home folder, and the work of a task is in a worktree there. No code renames anything. Deleted are only a chat or the note of a hidden project, when a person asks, old counts, what a board said before, a task that never began because somebody else has its card, with its empty branch and worktree, and the first name of a note that has its real one | `the package runs nothing on install and depends on nothing` |
 | A setup changes no file of yours | It opens each file as a new one, which fails when one is there, and follows no link out of the project | `the building blocks never replace a file or leave the project` |
+| Only `rules --write` changes a file | It adds one entry to the hook settings of an AI, shows it, and leaves a file alone that it can't read. It renews its own script unless somebody changed it | `"rules --write" adds the script and one line for each AI in use, beside what the team has, and twice changes nothing` |
 | Stays in the folder | Every path is resolved before it is read | `nothing outside the project is read, and nothing endless` |
 | Shows no keys it recognises | Values are hidden in every output, JSON too | `a key is never printed, wherever it stands` |
 | Can't trick your terminal | Control codes are taken out | `no terminal codes reach the screen` |
@@ -80,7 +81,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 9,200 lines of plain JavaScript, with no build step.
+Under 9,660 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -132,6 +133,8 @@ Under 9,200 lines of plain JavaScript, with no build step.
 | [`src/agents.mjs`](../src/agents.mjs) | Loads `agents/*.md` |
 | [`factories/software/`](../factories/software/factory.json) | The pillars set up for software: its roles, workflows, their texts and the nine rows, held to [STANDARD.md](../STANDARD.md) by a test. The default |
 | [`src/factory.mjs`](../src/factory.mjs) | Reads a factory, yours or the default, and finds what contradicts itself in it |
+| [`src/hold.mjs`](../src/hold.mjs) | What a rule refuses. The same file goes into a project, where the hooks of each AI start it |
+| [`src/rules.mjs`](../src/rules.mjs) | Who holds the rules: the hook settings of each AI, and the look at the files after a step |
 | [`src/standard.mjs`](../src/standard.mjs) | Loads the default factory |
 
 The exact rules are in [the specification](../SPEC.md).

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { ChildProcess, spawnSync } from 'node:child_process';
 import { afterEach } from 'node:test';
 
-for (const key of Object.keys(process.env)) if (/^(GIT_CONFIG_|CLAUDE|AI_AGENT$)/.test(key)) delete process.env[key];
+for (const key of Object.keys(process.env)) if (/^(GIT_CONFIG_|CLAUDE|AI_AGENT$|OPENFACTORY_ROLE$)/.test(key)) delete process.env[key];
 
 const NAME = 'of-tests-';
 const OURS = '.of-tests'; // stands in each of them, so nothing else ever goes, and holds the number of the process that made it

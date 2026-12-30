@@ -14,6 +14,14 @@ How Grok Build does what [the standard](../STANDARD.md) asks. Cursor's docs now 
 | Upkeep on a schedule | Automations, at https://cursor.com/automations. They don't show in the repo. |
 | Work with the laptop closed | Cloud agents, set up in `.cursor/environment.json` |
 
+**Its hook for [the rules of a factory](../docs/factory.md#a-rule-that-holds-by-itself)**
+- Read on 2026-12-30, https://docs.grok.com/build/agents-window/hooks and https://docs.grok.com/build/features/hooks: `preToolUse` in `.cursor/hooks.json` runs for `Shell`, `Write` and `Delete`, from the top of the project. The app refuses with
+  `{"permission":"deny"}`, the terminal with `{"decision":"deny"}`, and both with exit code 2. A crash or the end of its time lets the action go on. The terminal reads the file of the app too, once the person trusts the folder with `/hooks-trust`.
+- Not said there: how the path of a file is called in `Write` and `Delete`, so the script takes any of the usual names.
+- When it is allowed, the script prints nothing and ends with code 0. In the app an answer that is no JSON or doesn't have the right form blocks, whatever `failClosed` says, and `permission` is not marked optional, so `{}` could block everything.
+  No output blocks only with `failClosed`, which our entry doesn't set. In the terminal only a `deny` blocks.
+- **Not tried by us.**
+
 ## What the audit reads
 
 ```json
@@ -40,6 +48,7 @@ How Grok Build does what [the standard](../STANDARD.md) asks. Cursor's docs now 
   "tools": [{ "file": "(^|/)\\.cursor/mcp\\.json$", "key": "mcpServers" }, { "file": "(^|/)\\.grok/config\\.toml$", "key": "mcp_servers" }],
   "ci": "\\bcursor-agent\\b|cursor\\.com/install|\\bgrok\\s+-p\\b",
   "review": "bugbot run|cursor review",
-  "reviewRules": [".cursor/BUGBOT.md"]
+  "reviewRules": [".cursor/BUGBOT.md"],
+  "holds": {"file": ".cursor/hooks.json", "at": ["hooks", "preToolUse"], "first": {"version": 1}, "entry": {"matcher": "Shell|Write|Delete", "command": "node {script}", "timeout": 15}, "person": "trust this folder in the app. In the terminal, type /hooks-trust once."}
 }
 ```
