@@ -626,9 +626,10 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     };
     // Whether it is here now is looked up, whatever its installer said.
     const install = (m) => lend({ ...installWith(m), tell: `${m.title} is installed here by its own installer. Ctrl c stops it.\n\n  ${m.install}`, after: (how) => {
+      lastKey = Date.now(); // the Enter that ended the installer may still be held down
       const has = missing(); const here = !has.some((x) => x.agent === m.agent);
-      state = settle({ ...state, missing: has, ...(here ? { open: null } : {}), note: here ? `· ${m.title} is installed` : how ? `${m.title} was not installed: its installer stopped or did not work. Press Enter to try again` : `The installer of ${m.title} is through, but this terminal does not find it yet. Open a new terminal window and start openfactory there` });
-      if (here) { asking = false; readAccounts(); state = settle({ ...state, on: `account:${m.agent}` }); } // it is in the list only now
+      state = settle({ ...state, missing: has, ...(here ? { open: null } : {}), note: here ? `· ${m.title} is installed` : /could not start/.test(how ?? '') ? how : how ? `${m.title} was not installed: its installer stopped or did not work. Press Enter to try again` : `The installer of ${m.title} is through, but this terminal does not find it yet. Open a new terminal window and start openfactory there` });
+      if (here) { asking = false; readAccounts(); const row = (state.accounts ?? []).find((a) => a.agent === m.agent); state = settle({ ...state, ...(row ? { on: `account:${row.name}` } : { note: `${m.title} is installed. Your own list of workers, workers.json, does not name it, so add it there` }) }); } // it is in the list only now
     } });
     // One whose screen ended before it knew what came of it is asked again now.
     const settleOld = () => { for (const a of unsettled()) askAccount(a).then((x) => { if (left || x.state === 'gone') return; if (x.state === 'out') leaveAccount(a); else { keepAccount(a); asking = false; readAccounts(); } }).catch(() => {}); }; // the next start looks once more
@@ -781,7 +782,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     // The terminal goes to one program of the person's, and comes back when that ends.
     const lend = ({ name, file, args, folder: cwd, env: more = {}, after, tell }) => {
       give();
-      if (tell) stdout.write(`\n${clean(tell)}\n\n`);
+      if (tell) stdout.write(`\n${tell.split('\n').map(clean).join('\n')}\n\n`);
       let done = false;
       const over = (how) => { if (done || left) return; done = true; away = null; const note = tell ? undefined : how; tasksAt = 0; state = { ...state, changed: undefined, diff: undefined, note, ...(note ? { from: 0, paged: false } : {}) }; back(); again(); read(); after?.(how); draw(); };
       const failed = (e) => over(`${name} could not start here: ${e.code === 'ENOENT' && !fs.existsSync(cwd) ? 'the folder is gone' : e.message}`);
@@ -957,7 +958,8 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
         state = settle({ ...state, on: done.length ? `account:${done[0]}` : state.on, note: done.length ? `· ${done.length === 1 ? `${done[0]} is added` : `${done.length} accounts are added`}. Nobody has to sign in again` : state.note });
         return why ? wrong(why) : draw();
       }
-      if (act?.install) return heldNow || pasted ? draw() : install(act.install); // an Enter that is only held down has read nothing
+      // An Enter that is only held down, or comes right after the one before it, has read nothing.
+      if (act?.install) { if (!pasted && Date.now() - lastKey >= STANDS_MS) return install(act.install); state = { ...state, note: 'Read the line first, then press Enter once more' }; return draw(); }
       if (act?.signIn || act?.another) {
         try { return act.signIn ? signIn(state.accounts.find((x) => x.name === act.signIn)) : signIn(newAccount(act.another, readyName(act.another, brandName(act.another)), { later: true }), true); } catch (e) { return wrong(clean(e.message)); }
       }

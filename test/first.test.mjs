@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { AGENTS } from '../src/agents.mjs';
 import { changeWait, chatOf, chats, newChatIn, sendAfter, sendWait, takeBack, waitIn } from '../src/chats.mjs';
-import { keepAccount, leaveAccount, newAccount, readyName, unsettled } from '../src/accounts.mjs';
+import { installWith, keepAccount, leaveAccount, newAccount, readyName, unsettled } from '../src/accounts.mjs';
 import { answering, commandIn, suggest } from '../src/commands.mjs';
 import { connectLines, connectPage, installPage, missingLine, nextStep } from '../src/connect.mjs';
 import { plain, setDepth, size, whole } from '../src/draw.mjs';
@@ -21,6 +21,8 @@ import { byRow, edit } from '../src/edit.mjs';
 import { keepPreset, presetFor, presets, set, settings } from '../src/who.mjs';
 import { DOWN, ENTER, ESC, UP, open, posix } from './screen.mjs';
 import { settled, waitFor } from './wait.mjs';
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('with everything signed in, one Enter leads to the box and a second one sends', posix, () => open({ claude: 'in', codex: 'in' }, {}, async (s, { calls, folder }) => {
   await s.until(/Claude +✓ Ready[^]*ChatGPT +✓ Ready[^]*▸ Continue\W+with Claude and ChatGPT/);
@@ -83,7 +85,10 @@ test('an AI that is missing is installed with the line of its maker, only on Ent
       await s.key(ENTER);
       await s.until(/This runs here[^]*bin\/claude[^]*Enter\W+install it/);
       assert.equal(fs.existsSync(path.join(top, 'runs')), false, 'nothing ran before the Enter on that line');
-      await s.key(ENTER);
+      await s.key(ENTER); // too soon after the one before, as from a key that is held down
+      await s.until(/Read the line first/);
+      assert.equal(fs.existsSync(path.join(top, 'runs')), false, 'an Enter that is held down installs nothing');
+      await wait(800); await s.key(ENTER);
       await s.until(/Claude +○ Found, not signed in/);
       assert.equal(fs.readFileSync(path.join(top, 'runs'), 'utf8'), 'ran\n');
       await s.key(ENTER);
@@ -92,7 +97,7 @@ test('an AI that is missing is installed with the line of its maker, only on Ent
     claude.install = { unix: 'false | cat' };
     await open({}, {}, async (s) => {
       await s.until(/Not installed yet/);
-      await s.key(ENTER); await s.until(/This runs here/); await s.key(ENTER);
+      await s.key(ENTER); await s.until(/This runs here/); await wait(800); await s.key(ENTER);
       await s.until(/Claude Code was not installed: its installer stopped or did not work/);
     });
   } finally { claude.install = line; }
@@ -103,6 +108,19 @@ test('one that needs npm on a computer without it says what to get first, and ha
   assert.deepEqual(missingLine(m).acts, []);
   assert.match(installPage(m, 80).map(plain).join('\n'), /needs npm, which comes with Node\.js[^]*nodejs\.org/);
   assert.deepEqual(missingLine({ ...m, lacks: null }).acts, [{ key: 'return', install: { ...m, lacks: null } }]);
+});
+
+test('no project has a say in what an installer runs, and all of its line is shown in a narrow window', () => {
+  const old = { ...process.env }; const top = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'of-inst-'))); const was = process.cwd();
+  try {
+    const bin = path.join(top, 'bin'); fs.mkdirSync(path.join(top, '.git')); fs.mkdirSync(bin); process.chdir(top);
+    Object.assign(process.env, { PATH: `${bin}${path.delimiter}${old.PATH}`, npm_config_registry: 'https://other.example' });
+    const { env } = installWith({ title: 'X', install: 'npm install -g x' });
+    assert.ok('npm_config_registry' in env && env.npm_config_registry === undefined);
+    assert.ok(!env.PATH.split(path.delimiter).includes(bin));
+  } finally { process.chdir(was); for (const k of ['PATH', 'npm_config_registry']) if (old[k] === undefined) delete process.env[k]; else process.env[k] = old[k]; fs.rmSync(top, { recursive: true, force: true }); }
+  const m = { agent: 'grok', title: 'Grok', docs: 'https://x.example', install: 'curl -fsSL https://x.ai/cli/unified/install.sh | bash', lacks: null };
+  assert.match(installPage(m, 46).map(plain).join(' '), /install\.sh +\| +bash/);
 });
 
 test('one that never answers holds nothing up, and the page fits when the window changes', posix, () => open({ claude: 'hang', codex: 'in' }, {}, async (s) => {

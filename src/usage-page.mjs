@@ -153,7 +153,7 @@ function ownRecords(state, width) {
 function pace(accounts, width, now) {
   const rows = accounts.flatMap((a) => {
     const said = saidOf(a, now);
-    const all = (said?.limits ?? []).filter((l) => l.main).map((l) => ({ l, end: moment(l.resets, said.at), out: runsOut({ limit: l, readings: a.readings, at: said.at, now }) })).filter((x) => x.end > now);
+    const all = (said?.limits ?? []).filter((l) => l.main).map((l) => ({ l, end: moment(l.resets, said.at), out: runsOut({ limit: l, readings: a.readings, at: said.at, now }) })).filter((x) => x.end > now || (x.l.used >= 100 && !x.end));
     // One that is used up stops the account now. Then comes the one that ends first, then the longest one.
     const x = all.filter((r) => r.l.used >= 100).sort((p, q) => q.end - p.end)[0] ?? all.filter((r) => r.out?.at).sort((p, q) => p.out.at - q.out.at)[0] ?? all.sort((p, q) => q.end - p.end)[0];
     return x ? [{ a, ...x }] : [];
@@ -164,7 +164,7 @@ function pace(accounts, width, now) {
     return [...rows.map(({ a, l, end, out }) => {
       const [from, to] = brandOf(a.agent); const n = out?.at ? Math.max(1, Math.min(long - 1, Math.round(((out.at - now) / (end - now)) * long))) : long;
       const bar = l.used >= 100 ? dim('╌'.repeat(long)) : !out ? ink('─'.repeat(long), 'line') : `${Array.from({ length: out.at ? n - 1 : n }, (_, i) => ink('━', mix(from, to, i / long))).join('')}${out.at ? `${ink('●', 'warn')}${dim('╌'.repeat(long - n))}` : ''}`;
-      const words = l.used >= 100 ? ink(`used up, back in ${ahead(end - now)}`, 'warn') : out?.at ? ink(`runs out in ${ahead(out.at - now)}`, 'warn') : out ? dim(`lasts until its ${ofWhat(l.title)} is over`) : dim('too early to say');
+      const words = l.used >= 100 ? ink(end ? `used up, back in ${ahead(end - now)}` : 'used up', 'warn') : out?.at ? ink(`runs out in ${ahead(out.at - now)}`, 'warn') : out ? dim(`lasts until its ${ofWhat(l.title)} is over`) : dim('too early to say');
       return `${pad(nameOf(a, 22), 24)}${bar}  ${cut(words, 32)}`;
     }), `${' '.repeat(24)}${ends(dim('now'), dim('starts again'), long)}`];
   } });

@@ -15,12 +15,15 @@ const canBeMore = (agent) => !!AGENTS.find((a) => a.id === agent)?.account?.home
 export const WORDS = { asking: 'looking …', in: 'ready', out: 'found, not signed in', gone: 'not installed any more', unknown: 'found. It does not say if it is signed in', late: 'found. It did not answer in time' };
 
 /** An agent that is not on this computer: how to get it, from its own docs. Nothing is installed before the person presses Enter on that very line. */
-const canInstall = (m) => !!m.install && !m.lacks;
+const canInstall = (m) => !!m.install && !m.lacks && !m.byHand;
 export const missingLine = (m) => ({ id: `missing:${m.agent}`, of: m, title: `Install ${brandName(m.agent)}`, missing: m, parts: [], acts: canInstall(m) ? [{ key: 'return', install: m }] : [] });
+// All of it is shown, however narrow the window is: nobody says yes to a line that is cut off.
+const line = (m, width) => whole(m.install, width - 3).map((l) => `   ${ink(l, 'pink')}`);
 /** The page of one that is not installed. The command stands alone on its line, so it can be read, and copied. */
 export const installPage = (m, width) => [bold(`Install ${m.title}`), '', ...(canInstall(m)
-  ? [...whole('This runs here, in this terminal. The line is from its own docs:', width), '', `   ${ink(m.install, 'pink')}`, '', `${pill('Enter', 'pink')} ${bold('install it')}`, '', ...whole('Then you are back here and can sign in. Or run the line yourself in another window: this page notices.', width), '', dim(cut(`Its docs: ${m.docs}`, width))]
-  : m.lacks ? [...whole(`Its installer needs ${m.lacks}, which comes with Node.js and is not on this computer:`, width), '', `   ${ink('https://nodejs.org', 'pink')}`, '', ...whole('With that, run this line in a new terminal window:', width), '', `   ${ink(m.install, 'pink')}`, '', dim(cut(`Its docs: ${m.docs}`, width))]
+  ? [...whole('This runs here, in this terminal. The line is from its own docs:', width), '', ...line(m, width), '', `${pill('Enter', 'pink')} ${bold('install it')}`, '', ...whole('Then you are back here and can sign in. Or run the line yourself in another window: this page notices.', width), '', dim(cut(`Its docs: ${m.docs}`, width))]
+  : m.lacks ? [...whole(`Its installer needs ${m.lacks}, which comes with Node.js and is not on this computer:`, width), '', `   ${ink('https://nodejs.org', 'pink')}`, '', ...whole('With that, run this line in a new terminal window:', width), '', ...line(m, width), '', dim(cut(`Its docs: ${m.docs}`, width))]
+  : m.byHand ? [...whole('Run this line in another terminal window. It is from its own docs:', width), '', ...line(m, width), '', dim(cut(`Its docs: ${m.docs}`, width))]
   : [...whole('1. Its own page says how to install it on this computer:', width), '', `   ${ink(m.docs, 'pink')}`, '', ...whole('2. Come back here. This page looks again by itself, and then you can sign in.', width)]), '', dim(cut('OpenFactory installs nothing without your Enter.', width))];
 
 /** The lines of "Connect your AI": what is here, then what is not, and the last one goes on. */
