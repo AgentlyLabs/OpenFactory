@@ -60,7 +60,7 @@ export function weekOf(accounts, now) {
 /** The same week as a small curve for the menu, only of accounts that count the same way. */
 export function weekCurve(accounts, now, width) {
   const all = accounts.map((a) => sumOf(a.used, 7, now)).filter(Boolean); const split = all.filter((s) => s.split); const of = split.length ? split : all;
-  if (!of.length || accounts.some((a) => a.used?.partial)) return [];
+  if (!of.length || weekOf(accounts, now) === 'counting …') return [];
   return curve(of[0].days.map((_, i) => of.reduce((n, s) => n + s.days[i], 0)), width, 3, FLOW);
 }
 
@@ -84,8 +84,8 @@ export function stacked(lists, width, high) {
 }
 // Columns for the days, with the day under each where there is room. Today is not over, and says so.
 function daily(list, days, w, high, grow, lists) {
-  // Wide enough for a curve: the days stand under the points where it turns.
-  if (w >= 70 && days.length === 7) {
+  // Wide enough for a curve: the days stand under the points where it turns. It tells two accounts apart by colour alone, so more of them stay columns.
+  if (w >= 70 && days.length === 7 && (lists.length < 2 || (lists.length < 3 && ink(' ', 'pink') !== ' '))) {
     const spot = (i) => Math.round((i * (w - 1)) / (days.length - 1));
     const under = (words, tone) => { let l = ''; words.forEach((t, i) => { const from = Math.max(size(l) + (i ? 1 : 0), Math.min(w - size(t), spot(i) - (i ? size(t) >> 1 : 0))); l = pad(l, from) + tone(t, i); }); return l; };
     const best = list.indexOf(Math.max(...list));
@@ -154,13 +154,13 @@ function pace(accounts, width, now) {
   const rows = accounts.flatMap((a) => {
     const said = saidOf(a, now);
     const all = (said?.limits ?? []).filter((l) => l.main).map((l) => ({ l, end: moment(l.resets, said.at), out: runsOut({ limit: l, readings: a.readings, at: said.at, now }) })).filter((x) => x.end > now);
-    // The limit that ends first comes first, then the longest one.
-    const x = all.filter((r) => r.out?.at).sort((p, q) => p.out.at - q.out.at)[0] ?? all.sort((p, q) => q.end - p.end)[0];
+    // One that is used up stops the account now. Then comes the one that ends first, then the longest one.
+    const x = all.filter((r) => r.l.used >= 100).sort((p, q) => q.end - p.end)[0] ?? all.filter((r) => r.out?.at).sort((p, q) => p.out.at - q.out.at)[0] ?? all.sort((p, q) => q.end - p.end)[0];
     return x ? [{ a, ...x }] : [];
   });
   if (!rows.length || width < 70) return [];
   return beside(width, { title: 'At this pace, an estimate', tone: rows.some((r) => r.out?.at) ? 'warn' : 'dim', lines: (w) => {
-    const long = Math.max(12, w - 24 - 34);
+    const long = Math.max(8, w - 24 - 34);
     return [...rows.map(({ a, l, end, out }) => {
       const [from, to] = brandOf(a.agent); const n = out?.at ? Math.max(1, Math.min(long - 1, Math.round(((out.at - now) / (end - now)) * long))) : long;
       const bar = l.used >= 100 ? dim('╌'.repeat(long)) : !out ? ink('─'.repeat(long), 'line') : `${Array.from({ length: out.at ? n - 1 : n }, (_, i) => ink('━', mix(from, to, i / long))).join('')}${out.at ? `${ink('●', 'warn')}${dim('╌'.repeat(long - n))}` : ''}`;

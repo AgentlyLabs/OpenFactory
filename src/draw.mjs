@@ -166,8 +166,7 @@ export const FLOW = [VIOLET, [240, 120, 190]];
 export const run = (value, width, [from, to]) => { const n = value > 0 ? Math.max(1, Math.min(width, Math.round((value / 100) * width))) : 0; return Array.from({ length: width }, (_, i) => (i < n ? ink('━', mix(from, to, n < 2 ? 1 : i / (n - 1))) : ink('─', 'line'))).join(''); };
 const DOTS = [[1, 2, 4, 64], [8, 16, 32, 128]];
 /** A curve of fine dots, eight to a sign, brightest along its edge. */
-export function curve(list, width, high, [from, to], grow = 1) {
-  const top = Math.max(...list, 1);
+export function curve(list, width, high, [from, to], grow = 1, top = Math.max(...list, 1)) {
   const at = (x) => { const p = (x / (width * 2 - 1)) * (list.length - 1); const i = Math.floor(p); const t = (p - i) ** 2 * (3 - 2 * (p - i)); return ((list[i] + ((list[i + 1] ?? list[i]) - list[i]) * t) / top) * (high * 4 - 1) * grow; };
   return Array.from({ length: high }, (_, y) => Array.from({ length: width }, (_, x) => {
     let dots = 0; let edge = false;

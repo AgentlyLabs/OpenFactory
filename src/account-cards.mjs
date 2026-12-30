@@ -17,8 +17,8 @@ function drawn(a, w, { now, grow }) {
   const colours = heat(0, a.agent);
   if (s && s.days.some(Boolean)) return [...curve(s.days, w, HIGH, colours, grow), dim(cut(s.split ? `${many(s.fresh)} new tokens in 7 days, ${many(s.today)} today` : `${many(s.tokens)} tokens in 7 days, the cache in it`, w))];
   const past = a.past ?? [];
-  if (past.length > 2) return [...curve(past, w, HIGH, colours, grow), dim(cut('how full its limit was, each time it was asked', w))];
-  const why = ['out', 'gone'].includes(a.state) ? '' : a.state === 'asking' || a.counting ? 'counting …' : s ? 'nothing used in 7 days' : 'does not say what was used each day';
+  if (past.length > 2) return [...curve(past, w, HIGH, colours, grow, 100), dim(cut('how full its limit was, each time it was asked', w))];
+  const why = ['out', 'gone'].includes(a.state) ? '' : a.state === 'asking' || a.counting ? 'counting …' : s || a.used?.days ? 'nothing used in 7 days' : 'does not say what was used each day';
   return [...Array(HIGH - 1).fill(''), ink('·'.repeat(w), 'line'), dim(cut(why, w))];
 }
 

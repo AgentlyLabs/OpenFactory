@@ -83,7 +83,7 @@ const text = (more, width = 100) => usagePage({ accounts, own: [], now, ...more 
 test('the page says what is used now, what needs a look first, and how old each number is', () => {
   const out = text();
   assert.ok(/70%  5 hours[^]*40%  week[^]*30%  5 hours/.test(out));
-  assert.match(out, /Estimate: at this pace it runs out in 45 min/);
+  assert.match(out, /At this pace, an estimate[^]*runs out in 45 min/);
   assert.equal(out.match(/Estimate/g).length, 1); // the other one has too few readings
   assert.match(out, /asked 20 min ago/);
   assert.match(out, /resets in (60 min|1 h)/);
@@ -186,12 +186,15 @@ test('the accounts stand as cards, and one that does not say what was used each 
   assert.doesNotMatch(text(0), /Already signed in on this computer/, 'it is offered once');
   assert.match(text(2), /Enter[^\n]*adds it/);
   assert.equal(choices({ ...state, line: 2 })[2].act.take.length, 1);
+  for (const height of [22, 26, 30]) assert.match(frame({ ...state, line: 2 }, { width: 132, height }).map(plain).join('\n'), /adds it/, 'the chosen card is in the window');
   assert.match(text(0, 80), /Already signed in on this computer/, 'a narrow window keeps the list');
 });
 
 test('at this pace: a mark where a plan runs out, and nothing said too early', () => {
   const a = (name, readings) => ({ name, agent: 'claude-code', title: 'Claude', state: 'in', limits: [five(70, iso(3))], readings, at: now });
   const out = plain(usagePage({ accounts: [a('claude-code', [read(1.5, 20, iso(3)), read(1, 40, iso(3))]), a('work', [])], now }, 110).join('\n'));
+  const used = { ...a('codex', []), agent: 'codex', title: 'Codex', limits: [five(100, iso(1)), { title: 'This week', used: 40, resets: iso(90), main: true }] };
+  assert.match(plain(usagePage({ accounts: [used], now }, 110).join('\n')), /At this pace[^]*ChatGPT[^\n]*used up, back in 1 h/);
   assert.match(out, /At this pace, an estimate[^]*●[^\n]*runs out in[^]*work[^\n]*too early to say/);
 });
 

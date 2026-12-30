@@ -343,7 +343,9 @@ const roomy = ({ width, height }) => width >= 60 && height >= 14;
 /** Where a page starts on the screen: where the person paged to, or so that the chosen line is in sight. */
 export function topOf(state, all, high) {
   const chosen = !state.form && (state.paged || state.open) ? -1 : all.findIndex((l) => l.includes(HERE));
-  return Math.min(Math.max(state.from ?? 0, chosen >= high - 2 ? chosen - high + 6 : 0), Math.max(0, all.length - high));
+  // What is chosen can be a whole card. Its last line has to be in the window, and its first one stays there.
+  let last = chosen; while (chosen >= 0 && all[last + 1]?.includes(HERE)) last += 1;
+  return Math.min(Math.max(state.from ?? 0, last >= high - 2 ? Math.min(chosen, last - high + 6) : 0), Math.max(0, all.length - high));
 }
 /** Whether the open line has been read to its end, the words for the agent included. Only then can an agent get them. */
 export function readToEnd(state, all, dims) {

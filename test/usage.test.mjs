@@ -49,6 +49,10 @@ test('the hours of a day add up to its new tokens, also when an answer goes on l
   const today = count('claude', dir, { now }).by.at(-1);
   assert.deepEqual(today.hours.flatMap((v, h) => (v ? [[h, v]] : [])), [[9, 18], [14, 23]]);
   assert.equal(today.hours.reduce((n, v) => n + v, 0), Object.values(today.split).reduce((n, v) => n + v[0], 0));
+  // An answer that goes on after midnight stays in the last hour of the day it began.
+  const over = (day, hour, out) => JSON.stringify({ type: 'assistant', timestamp: new Date(2026, 11, day, hour, 1).toISOString(), message: { id: 'n', model: 'opus', usage: { input_tokens: 1, output_tokens: out } } });
+  fs.appendFileSync(file, `${over(24, 23, 1)}\n${over(25, 0, 9)}\n`);
+  assert.deepEqual(count('claude', dir, { now }).by.find((d) => d.day.endsWith('-24')).hours.flatMap((v, h) => (v ? [[h, v]] : [])), [[23, 10]]);
   assert.deepEqual(sumOf({ days: [today] }, 7, now).hours.map(Boolean), [false, false, false, false, false, false, true]);
 });
 
@@ -71,9 +75,9 @@ test('a longer count for the same answer, a line that is far too long and a date
   fs.appendFileSync(file, `${line('a', 900)}\n`);
   assert.equal(count('claude', dir, { now }).days[today][''].opus[2], 910);
   // Another window writes the newest counts at this moment: the ones before it still stand, and its own are left alone.
-  fs.mkdirSync(path.join(top, 'home', 'counts', `claude.v3.${now + 50}`));
+  fs.mkdirSync(path.join(top, 'home', 'counts', `claude.v4.${now + 50}`));
   assert.equal(count('claude', dir, { now: now + 10 }).days[today][''].opus[2], 910);
-  assert.ok(fs.existsSync(path.join(top, 'home', 'counts', `claude.v3.${now + 50}`)));
+  assert.ok(fs.existsSync(path.join(top, 'home', 'counts', `claude.v4.${now + 50}`)));
 });
 
 test('Codex says its limits and its days, and one that started again says nothing about now', () => {
@@ -88,9 +92,9 @@ test('counts of the form before this one are neither read nor added to, and go o
   fs.writeFileSync(path.join(dir, 'p', 'one.jsonl'), `${answer('a', 0)}\n`);
   const counts = path.join(top, 'home', 'counts');
   const old = (stamp) => { fs.mkdirSync(path.join(counts, `claude.${stamp}`), { recursive: true }); fs.writeFileSync(path.join(counts, `claude.${stamp}`, 'counts.json'), JSON.stringify({ version: 2, dir, files: { [path.join(dir, 'p', 'one.jsonl')]: 9e9 }, days: { [lastDays(1, now)[0]]: { opus: { read: 9, again: 9, written: 9, answers: 9 } } }, seen: {} })); };
-  old(now - 1000); old(now - 8 * 86_400_000);
+  old(now - 1000); old(now - 8 * 86_400_000); old(`v3.${now - 2000}`); old(`v3.${now - 8 * 86_400_000}`);
   assert.equal(all(count('claude', dir, { now }).days), 1);
-  assert.deepEqual(fs.readdirSync(counts).sort(), [`claude.${now - 1000}`, `claude.v3.${now}`]);
+  assert.deepEqual(fs.readdirSync(counts).sort(), [`claude.${now - 1000}`, `claude.v3.${now - 2000}`, `claude.v4.${now}`]);
 });
 
 test('new tokens and tokens from the cache stand apart, by model and by project, and what was counted is there at once the next time', () => {

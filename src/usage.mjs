@@ -129,7 +129,7 @@ export function count(name, dir, { now = Date.now(), ms = LONG_MS } = {}) {
     const written = Math.min(num(u.output_tokens), WRITTEN - 1);
     const root = rootOf(d.cwd);
     // A later line of the same answer can say that more was written.
-    if (had !== undefined) { const more = written - (had % WRITTEN); const then = span[Math.floor(had / WRITTEN)]; const m = days[then]?.[root]?.[model]; if (more > 0 && m) { m[2] += more; if (hours[then]) hours[then][hour] += more; seen.set(key, had + more); } return; }
+    if (had !== undefined) { const more = written - (had % WRITTEN); const then = span[Math.floor(had / WRITTEN)]; const m = days[then]?.[root]?.[model]; if (more > 0 && m) { m[2] += more; if (hours[then]) hours[then][then === day ? hour : 23] += more; seen.set(key, had + more); } return; }
     seen.set(key, nth.get(day) * WRITTEN + written);
     const m = (((days[day] ??= empty())[root] ??= empty())[model] ??= [0, 0, 0, 0]);
     m[0] += num(u.input_tokens) + num(u.cache_creation_input_tokens); m[1] += num(u.cache_read_input_tokens); m[2] += written; m[3] += 1;
@@ -157,7 +157,7 @@ export function count(name, dir, { now = Date.now(), ms = LONG_MS } = {}) {
     keepNew(to, 'days.json', JSON.stringify({ version: FORM, at: now, partial, days: by }));
     for (const [i, f] of old.entries()) if (i <= read_ || now - Number(f.slice(name.length + 4)) > DAY) discard('counts', f);
     // Counts of the form before this one, once no older copy of this program renews them.
-    for (const f of all()) if (f.startsWith(`${name}.`) && /^\d+$/.test(f.slice(name.length + 1)) && now - Number(f.slice(name.length + 1)) > 7 * DAY) discard('counts', f);
+    for (const f of all()) { const old = f.startsWith(`${name}.`) && /^(?:v(\d+)\.)?(\d+)$/.exec(f.slice(name.length + 1)); if (old && Number(old[1] ?? 0) < FORM && now - Number(old[2]) > 7 * DAY) discard('counts', f); }
   } catch { /* another window keeps the same counts */ }
   return { days, by, partial };
 }
