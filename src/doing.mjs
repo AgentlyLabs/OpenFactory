@@ -1,7 +1,7 @@
 // Who is doing what: every agent of a chat, a task or another tab in one list, those that need the person first. The first page shows its beginning, and the
 // line at the top counts from it.
 import { wantsYou } from './chats.mjs';
-import { beside, bold, cut, dim, ends, ink, pick, pill, size, spinner } from './draw.mjs';
+import { beside, bold, cut, dim, ends, ink, pick, pill, size, spinner, whole } from './draw.mjs';
 import { idOf } from './lines.mjs';
 import { quietFor, quietWords } from './pulse.mjs';
 import { called, mark, named } from './talk.mjs';
@@ -41,7 +41,7 @@ export function doing({ chats = [], factories = [], status = {}, accounts = [], 
       const step = t.steps.findLast((y) => y.role !== 'person') ?? t.steps.at(-1);
       const min = kind === 'work' ? quietFor(t.sign, on) : 0;
       const at = kind === 'work' ? t.sign ?? time(t.since) : time(t.ended);
-      return add({ ...e, task: t.id, n: t.steps.length, kind: min ? 'quiet' : kind, min, agent: step?.agent, who: { agent: step?.agent, name: step?.worker ?? t.flow, label: accounts.find((a) => a.name === step?.worker)?.label }, what: t.task, at, from: kind === 'work' ? time(t.since) : at, stopped: t.why === 'was stopped by you',
+      return add({ ...e, task: t.id, n: t.steps.length, kind: min ? 'quiet' : kind, min, agent: step?.agent, who: { agent: step?.agent, name: step?.worker ?? t.flow, label: accounts.find((a) => a.name === step?.worker)?.label }, instead: step?.instead, what: t.task, at, from: kind === 'work' ? time(t.since) : at, stopped: t.why === 'was stopped by you',
         last: kind === 'work' ? t.last ?? (t.sign ? '' : 'Says what it did only when it is done') : kind === 'done' ? (t.nothing ? 'Done without a change' : 'Done') : t.why === 'was stopped by you' ? 'You stopped it. It can go on from here' : t.why ? `It stopped: ${t.why}` : t.ask ? `It asks: ${t.ask}` : `Your yes is next${t.at ? `: ${t.at.title}` : ''}`, ...(kind === 'work' ? { stop: { task: t.id, n: t.steps.at(-1)?.n } } : {}) });
     };
     (s.needs ?? []).forEach(row('needs')); (s.working ?? []).forEach(row('work')); (s.apart?.rests ?? []).forEach(row('done'));
@@ -68,7 +68,7 @@ export const nowRow = (e, w, tick) => { const end = e.kind === 'quiet' ? ink(`qu
 export function doingPage(s, { width, line, tick }) {
   const all = doing(s);
   const row = (e, w) => { const names = Math.min(22, Math.floor(w * 0.3)); const name = nameOf(e, names); const end = ago(e, s.now);
-    return [pick(all[line] === e, ends(`${signOf(e, tick)} ${name}${' '.repeat(Math.max(1, names + 1 - size(name)))}${bold(cut(e.what, Math.max(6, w - names - size(end) - 5)))}`, dim(end), w)), ends(`    ${(e.kind === 'quiet' ? (l) => ink(l, 'warn') : dim)(cut(says(e), w - 6 - Math.min(20, size(e.place))))}`, dim(cut(e.place, 20)), w)]; };
+    return [pick(all[line] === e, ends(`${signOf(e, tick)} ${name}${' '.repeat(Math.max(1, names + 1 - size(name)))}${bold(cut(e.what, Math.max(6, w - names - size(end) - 5)))}`, dim(end), w)), ends(`    ${(e.kind === 'quiet' ? (l) => ink(l, 'warn') : dim)(cut(says(e), w - 6 - Math.min(20, size(e.place))))}`, dim(cut(e.place, 20)), w), ...(e.instead ? whole(e.instead, w - 4).map((l) => dim(`    ${l}`)) : [])]; };
   if (!all.length) return beside(width, { title: '', lines: () => ['', bold('Nobody works right now'), dim('Every agent stands here while it works, in a chat or for a factory.'), '', `${pill('t', 'pink')}  start a chat`, ''] });
   return ORDER.flatMap((k) => { const some = all.filter((e) => e.kind === k); return !some.length ? [] : beside(width, { title: `${KINDS[k][0]}, ${some.length}`, tone: KINDS[k][1], lines: (w) => some.flatMap((e) => row(e, w)) }); });
 }

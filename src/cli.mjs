@@ -15,6 +15,7 @@ import { depthOf, show } from './open.mjs';
 import { frame, leftOf, SAID, soonest } from './screen.mjs';
 import { accounts, askAccount, usable } from './accounts.mjs';
 import { howItWent, ownWork } from './analytics.mjs';
+import { agree, allChanged, ask, boardOf, boardOn, rowsOf, toOwnBoard } from './board.mjs';
 import { chats } from './chats.mjs';
 import { setDepth } from './draw.mjs';
 import { lastDays, usage } from './usage.mjs';
@@ -26,7 +27,7 @@ import { installed, list, load, shortOf, standing, start, step, workers } from '
 import { auditInTime } from './limit.mjs';
 import { limitProblem, toWatch, watch } from './watch.mjs';
 import { inWords, look, meant, restartPlace, roleOf, startPlaces, states, stay, stopPlace, toPlaces, toRestart, toTasks } from './crew.mjs';
-import { addTask, flowFor, move, taskId, needs, tasks as listed } from './list.mjs';
+import { addTask, flowFor, move, ofBoard, taskId, needs, tasks as listed } from './list.mjs';
 import { answer as answerTo, goesNow, need, noteFor, toNeed, toNeeds } from './needs.mjs';
 import { byPerson, doerOf, flowOf, follow as goAlong, talk, teamOf as rolesOf, whereTo, before as earlier } from './flow.mjs';
 import { assign, whoDoes, chosenFor } from './roles.mjs';
@@ -52,7 +53,7 @@ const JOBS = {
 
 const HELP = `${COMMAND} ${pkg.version}
 Sets up a project for coding agents, and tests it against the OpenFactory standard. Sends nothing.
-"new" and "setup" add the building blocks that are missing, as new files. "run", "start" and "restart" start agents of yours. "task", "answer", "note" and "allow" write down what you say. All the others only read.
+"new" and "setup" add the building blocks that are missing, as new files. "run", "start" and "restart" start agents of yours. "task", "answer", "note", "allow" and "board" write down what you say, and a board you turned on is asked with its own commands. All the others only read.
 
   ${COMMAND} new               start a project in an empty folder
   ${COMMAND} setup [folder]    set up a project that has code (--plan shows the files and writes none)
@@ -96,6 +97,8 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
       --at <n>                only when it still stands at step n, as "needs <id>" writes it
   ${COMMAND} note <id> "<words>"
                               words for a task that runs or waits its turn: the next step reads them, once
+  ${COMMAND} board [on|off]    the board of this project, its commands and what is on it. "on" agrees to exactly these commands, on this computer:
+                              places then take cards from it, and write on them how it goes. "off" takes that back
   ${COMMAND} start <role>      start a place: it keeps running when this terminal closes, and has one step after another of that role
                               done by a fresh agent. --count <n> starts several, --with <worker> says which AI. macOS and Linux
   ${COMMAND} allow <worker>    let it stand in, in every project, when the worker of a place has no room. Several names at once are fine
@@ -316,6 +319,26 @@ async function tellAllow(argv) {
   } catch (e) { return say(clean(e.message)); }
 }
 
+// The board of this project: which commands its page names, whether the person agreed to them, and what is on it.
+async function tellBoard(argv) {
+  leaveHook();
+  if (argv.length > 1 || (argv.length && !['on', 'off'].includes(argv[0]))) return fail('board takes on, off or nothing. For a folder called board: ./board');
+  if (fs.existsSync('board') && fs.statSync('board').isDirectory()) console.error(`There is a folder called board here too. To look at it as a project: ${COMMAND} ./board\n`);
+  for (const [s, n] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.once(s, () => process.exit(n)); // and with us what we started
+  try {
+    const project = git('.', ['rev-parse', '--show-toplevel']).stdout.trim() || '.';
+    if (argv[0] === 'off') { agree(project, null); return console.log('Off: none of its commands is run from now on. A task that came from it goes on, and what its card has to hear waits until the board is on again.'); }
+    const board = boardOf(project);
+    if (!board) return say(`This project has no board, as it was last committed. A page in factory/extensions/ with "kind: board" makes one: ${COMMAND} guide factory`);
+    if (argv[0] === 'on') {
+      agree(project, board.commands);
+      return console.log(lines(`These commands are run from now on, for this project on this computer:\n${rowsOf(board.commands)}\nWhen the page changes one of them, none is run until you agree again. To take it back: ${COMMAND} board off`));
+    }
+    const on = !!boardOn(project);
+    return console.log(lines(toOwnBoard(project, board, { on, tasks: ofBoard(project), ...(on ? { heard: await ask(project, board) } : {}) })));
+  } catch (e) { return say(clean(e.message)); }
+}
+
 // What waits for the person, their answer to it, and words for a task that goes on. None of these starts an agent.
 function tellNeeds(command, argv) {
   leaveHook();
@@ -338,7 +361,8 @@ function tellNeeds(command, argv) {
     if (command === 'answer') return console.log(lines(answerTo(id, { text, next, at: at === undefined ? undefined : Number(at) })));
     if (command === 'note') return console.log(clean(noteFor(id, text)));
     const now = id === undefined ? needs() : need(id);
-    return console.log(json >= 0 ? JSON.stringify({ version: 1, tool: pkg.version, [id === undefined ? 'needs' : 'need']: clean(now) }, null, 2) : id === undefined ? toNeeds(now, width) : toNeed(now, width));
+    const boards = id === undefined ? allChanged() : [];
+    return console.log(json >= 0 ? JSON.stringify({ version: 1, tool: pkg.version, [id === undefined ? 'needs' : 'need']: clean(now), ...(boards.length ? { boards: clean(boards) } : {}) }, null, 2) : id === undefined ? toNeeds(now, width, boards) : toNeed(now, width));
   } catch (e) { return say(clean(e.message)); }
 }
 
@@ -500,6 +524,7 @@ const paint = (s, colour) => (process.stdout.isTTY && !process.env.NO_COLOR ? `\
 async function main(argv) {
   if (argv[0] === 'run' && !argv.includes('--help')) return runTask(argv.slice(1));
   if (['task', 'tasks', 'start', 'agents', 'look', 'stop', 'restart'].includes(argv[0]) && !argv.includes('--help')) return runCrew(argv[0], argv.slice(1));
+  if (argv[0] === 'board' && !argv.includes('--help')) return tellBoard(argv.slice(1));
   if (argv[0] === 'allow' && !argv.includes('--help')) return tellAllow(argv.slice(1));
   if (['needs', 'answer', 'note'].includes(argv[0]) && !argv.includes('--help')) return tellNeeds(argv[0], argv.slice(1));
   // A person who starts it plainly gets the screen. An agent has no terminal, and gets the audit.

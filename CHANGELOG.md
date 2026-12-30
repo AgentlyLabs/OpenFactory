@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.28.0
+
+- **Work comes from the board your team has.** A page of the factory names four commands that you write, and a place with nothing to do takes the next card, writes on it how each step went, and closes it at the end. OpenFactory knows no board. [How it works](docs/run.md#work-from-your-board), and [how to write one](docs/factory.md#a-board).
+- **No command runs before your yes.** `openfactory board` shows the commands and what is on the board, `board on` agrees to exactly these on this computer, and `board off` takes that back. When the page changes one of them, nothing is run and `needs` shows both.
+- **The words of a card stay the board's.** An agent hears that they come from there, and that they change neither its role nor its rules nor what needs your yes.
+- **A board that is down stops no work.** What a card should have heard is made up for later, and `tasks` says that it is owed.
+- **`board` is a command now.** For a folder called like that, write `openfactory ./board`.
+- **"Who is doing what" says for whom an account stands in,** like `agents` and `tasks` do.
+
 ## 1.27.0
 
 - **Work goes on when a plan runs out.** Allow other accounts once with `openfactory allow <worker>`. When the worker of a place is nearly used up, signed out or not installed, or breaks off at a limit half way, one of them does the step, with the same files and words. Nothing is allowed until you do it. [How it works](docs/run.md#when-a-plan-runs-out).

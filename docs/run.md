@@ -73,6 +73,7 @@ just as [`run`](#follow-a-whole-workflow) does, and takes the next. With nothing
 | `task "<task>"` | Puts a task on the list. `--workflow <name>` can be left out when there is only one |
 | `task --first <id>`, `task --back <id>` | Puts one before the others, or takes it off the list, until it is begun. `--first` also puts one on again |
 | `tasks` | The list, and what each task waits for. `--json` for a program. `--at-once <n>` says how many tasks of a project may be in work |
+| `board` | The board your team has: `on` lets places take cards from it. [How](#work-from-your-board) |
 | `needs`, `answer`, `note` | What waits for you, your answer, and words for a task that goes on. [How](#what-needs-you) |
 | `agents` | Every place in every project, and the task and step it is on. `--json` for a program |
 | `allow <worker>` | Lets an account stand in when the worker of a place has no room. [How](#when-a-plan-runs-out) |
@@ -98,6 +99,28 @@ just as [`run`](#follow-a-whole-workflow) does, and takes the next. With nothing
 - What an agent cut loose from itself is not found when you stop its place.
 - The list is in `~/.openfactory/order/`, the places are in `~/.openfactory/agents/`. Nothing cleans up for you, and the name of a place is not given twice.
 - On Windows `start` refuses. A server that ends all your programs when you sign out ends places too: on Linux with systemd, `loginctl enable-linger` prevents that.
+
+## Work from your board
+
+```bash
+openfactory board
+openfactory board on
+openfactory board off
+```
+
+Your team keeps its work on a board already? [A page of your factory](factory.md#a-board) names the commands that reach it. A place with nothing to do then takes the next card by itself,
+writes on it how it goes, and closes it at the end.
+
+- **No command runs before your yes.** `board` shows them, `board on` agrees to exactly these, for this project on this computer. When the page changes one, nothing is run any more, and
+  `needs` shows the old and the new ones. The page counts as it was last committed. Your yes covers the commands as they stand there, not what a script they call does later.
+- **A place asks at most once in three minutes,** for all places of the project together, and only when it has nothing to do and [the limit](#a-list-of-tasks-and-places-that-work-on-it) leaves room.
+- **It takes the first card it can begin.** One without a workflow goes the way the page names as usual. `board` says why a card is not taken.
+- **Somebody else was faster?** Then nothing of it stays here, and it is not asked for again for half an hour.
+- **A card is taken once.** After its task is done, or you took it off the list, it stays on our list and doesn't come back by itself. Go on with `run --on <id>`, or put it on again with `task --first <id>`.
+- **Its words are the board's, not yours.** The agent hears that, and that nothing in them changes its role, its rules or what needs your yes. That tells it, and can't force it: let only people you trust write cards.
+- **After each step the card gets a note:** which step, who did it, how it ended and what comes next, or what it waits for. That includes a question an agent asks. At the end it gets the last handover. Whoever reads the board reads this.
+- **A board that doesn't answer stops no work.** What it should have heard is tried again after 1, 5, 15 and 60 minutes, then every four hours. `tasks` and `board` say what is owed.
+- **`off` while a task is in work:** the work goes on. What the card should hear waits until the board is on again.
 
 ## When a plan runs out
 
