@@ -84,7 +84,7 @@ test('the page says what is used now, what needs a look first, and how old each 
   const out = text();
   assert.ok(/70%  5 hours[^]*40%  week[^]*30%  5 hours/.test(out));
   assert.match(out, /At this pace, an estimate[^]*runs out in 45 min/);
-  assert.equal(out.match(/Estimate/g).length, 1); // the other one has too few readings
+  assert.equal(out.match(/runs out in/g).length, 1); // the other one has too few readings
   assert.match(out, /asked 20 min ago/);
   assert.match(out, /resets in (60 min|1 h)/);
   assert.match(out, /resets some day/);
