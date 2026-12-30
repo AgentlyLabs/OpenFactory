@@ -16,8 +16,8 @@ import { claim, home, installed, keepNew, lastNumber, list, lives, load, own, pa
 import { doneBy } from './roles.mjs';
 import { git } from './read.mjs';
 import { lastOf, pulseOf, quietFor } from './pulse.mjs';
-import { allowed, ASK, brokeAtLimit, whoHasRoom } from './standin.mjs';
-import { KINDS, plain } from './tasks.mjs';
+import { allowed, ASK, brokeAtLimit, roomOf, whoHasRoom } from './standin.mjs';
+import { KINDS, OVER, plain } from './tasks.mjs';
 import { atOnce, settings } from './who.mjs';
 
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url));
@@ -83,6 +83,7 @@ export async function stay(name, workers) {
   let [limit, limitAt, sound] = [3, -Infinity, ''];
   const broke = new Map(); // how often in a row each worker broke off here
   let [after, rest] = [0, null]; // when its own worker broke off last, and how long it would rest if nobody else were allowed
+  const low = new Map(); // workflows whose time came while the plan had too little left, and when that was
   let faulty = null; // the pages of a commit that have a mistake
 
   /** Whether the next step of a task only reads, and what was done before it. */
@@ -93,17 +94,22 @@ export async function stay(name, workers) {
     while (owed.length) { owed[0](); owed.shift(); }
     if (!fs.existsSync(p.project)) throw new Error(`The folder of the project is not here: ${p.project}`);
     if (clock() - limitAt > 5000) [limit, limitAt] = [atOnce(), clock()];
-    const t0 = work.next(limit);
+    const due = () => work.due(limit, (id) => !(Math.abs(Date.now() - low.get(id)) < 60_000));
+    const t0 = work.next(limit) ?? due();
     if (!t0) { tell(''); return 1500; }
     if (await overloaded()) { tell('this computer is overloaded, so no new step starts. Its processors have no pause'); return 5000; }
     const spare = allowed().some((n) => n !== p.worker);
-    const pause = (why, ms) => { work.leave(t0.id); tell(why, ms); return ms; };
+    const pause = (why, ms) => { if (t0.due) work.noRoom(t0, why); else work.leave(t0.id); tell(why, ms); return ms; };
     if (!spare && rest && clock() < rest.at) return pause(rest.why, rest.at - clock());
-    const { worker, stands, none, until } = await whoHasRoom({ name: p.worker, all: workers(p.project), project: p.project, after, ...(spare ? kindOf(t0.id) : {}) });
+    const { worker, stands, none, until } = await whoHasRoom({ name: p.worker, all: workers(p.project), project: p.project, after, ...(!spare ? {} : t0.due ? { reads: t0.due.reads } : kindOf(t0.id)) });
     if (none) return pause(none, Math.max(60_000, Math.min(ASK, until - Date.now())));
     if (stands && !allowed().includes(worker.name)) return 0; // taken back while the others were asked
-    const next = work.next(limit); // only now: other places took work in the seconds that passed
-    if (!next || (spare && (next.id !== t0.id || next.last !== t0.last))) return 200;
+    if (t0.due) {
+      const { left } = await roomOf(worker);
+      if (left < t0.due.time.leaves && typeof left === 'number') { work.noRoom(t0, `${worker.name} had ${Math.round(left)}% of its plan left, and it takes ${t0.due.time.leaves}%`); low.set(t0.due.id, Date.now()); return 1500; }
+    }
+    const next = work.next(limit) ?? due(); // only now: other places took work in the seconds that passed
+    if (!next || ((spare || t0.due || next.due) && (next.id !== t0.id || next.last !== t0.last))) return 200;
     // Work that was begun goes its way. Something new starts from the pages of now, so they have to be right.
     const head = next.begins ? git(p.project, ['rev-parse', '-q', '--verify', 'HEAD']).stdout.trim() : sound;
     if (next.begins && (!head || head !== sound)) {
@@ -113,7 +119,7 @@ export async function stay(name, workers) {
     let [s, id] = [null, next.id];
     try {
       busy = true;
-      const t = await work.take(limit, spare ? next.id : undefined);
+      const t = await work.take(limit, spare ? next.id : undefined, next.due);
       if (!t) return 200;
       id = t.run.id;
       tell('');
@@ -151,7 +157,7 @@ export async function stay(name, workers) {
     if (!now?.cards.length || key === passed || !board || !idle()) return;
     if (!now.cards.some((c) => { const way = work.isFree(c.id) ? wayOf(p.project, board, c) : {}; return way.flow && (way.role ?? p.role) === p.role && work.add(c, way.flow, most); })) passed = key;
   }
-  (async () => { for (; ; await wait(1500)) try { await cards(); } catch { /* the work goes on, and this is tried again */ } })();
+  (async () => { for (; ; await wait(1500)) for (const does of [work.leaveOut, cards]) try { await does(); } catch { /* the work goes on, and this is tried again */ } })();
   while (isHere()) {
     let ms = 5000;
     try { ms = await round(); } catch (e) { tell(clean(e.message)); }
@@ -264,7 +270,7 @@ export function waitsFor(t, places, { brief = false } = {}) {
   const rows = (...all) => (brief ? all[0].replace(/(\. \S+)?:$/, '') : all.join(`\n${' '.repeat(13)}`));
   if (t.state === 'working') return `${t.step}, ${t.place ?? t.worker ?? 'somebody'}${t.by ? ` (${t.by})` : ''}, began ${when(t)}`;
   if (t.state === 'needs you') return rows(KINDS[t.kind], ...behind(t.why), ...(t.repair ? [`To get it back: ${t.repair}`, `To drop it: openfactory task --back ${t.short}`] : [`Then: openfactory ${t.go}`]));
-  if (t.state === 'done') return `done, on the branch ${t.branch}`;
+  if (['done', OVER].includes(t.state)) return `${t.state}, on the branch ${t.branch}`;
   if (t.state === 'taken back') return 'taken off the list by you';
   const there = placesFor(t, places);
   const is = `${t.step ?? 'a person'} ${t.state === 'next' ? 'is next' : 'comes first'}`;
@@ -276,10 +282,10 @@ export function waitsFor(t, places, { brief = false } = {}) {
 }
 /** The list of tasks as text. What is done is only counted. */
 export function toTasks(all, places) {
-  const some = all.filter((t) => !['taken back', 'done'].includes(t.state) || t.owed);
-  const done = all.filter((t) => t.state === 'done').length;
+  const some = all.filter((t) => !['taken back', 'done', OVER].includes(t.state) || t.owed);
+  const [done, over] = ['done', OVER].map((state) => all.filter((t) => t.state === state).length);
   const most = process.stdout.isTTY ? Math.max(20, Math.min(70, process.stdout.columns - 14)) : 70;
-  return [byProject(some, (its) => its.map((t) => `  ${t.state.padEnd(9)}  ${cut(short(t.task, 70), most)}\n${' '.repeat(13)}${t.short}: ${waitsFor(t, places)}${t.card ? `\n${behind(`${cardLine(t)}`).map((l) => `${' '.repeat(13)}${l}`).join('\n')}` : ''}`).join('\n')), done ? `Done: ${done}. "openfactory tasks --json" has them too` : ''].filter(Boolean).join('\n\n');
+  return [byProject(some, (its) => its.map((t) => `  ${t.state.padEnd(9)}  ${cut(short(t.task, 70), most)}\n${' '.repeat(13)}${t.short}: ${waitsFor(t, places)}${t.card ? `\n${behind(`${cardLine(t)}`).map((l) => `${' '.repeat(13)}${l}`).join('\n')}` : ''}`).join('\n')), done || over ? `${[...(done ? [`Done: ${done}`] : []), ...(over ? [`Out of time: ${over}`] : [])].join('. ')}. "openfactory tasks --json" has them too` : ''].filter(Boolean).join('\n\n');
 }
 
 // What the agent of a step says, in words and in whole lines, each thing once. `over` when nothing comes after it.

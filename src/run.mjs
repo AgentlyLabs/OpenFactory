@@ -470,6 +470,13 @@ function refusedBefore(run, key, from, to) {
   };
 }
 
+// A step that was cut off has no time of its own: it worked until the last file it wrote.
+const lasted = (run, s) => s.seconds ?? Math.max(0, ...['start', 'pid', 'out', 'md', 'log'].map((end) => { try { return (fs.statSync(path.join(run.at, `${s.n}.${end}`)).mtimeMs - fs.statSync(path.join(run.at, `${s.n}.start`)).mtimeMs) / 1000; } catch { return 0; } }));
+/** For how many seconds agents worked on a task, all steps together. */
+export const spent = (run) => run.steps.filter((s) => s.role !== 'person' && !s.running).reduce((n, s) => n + lasted(run, s), 0);
+/** How much of its time a run by schedule has left, in milliseconds. It ends with that once: when a person goes on with it after that, it has no limit. */
+const leftFor = (run) => (run.schedule?.most && !run.steps.some((s) => s.over) ? Math.max(1000, (run.schedule.most * 60 - spent(run)) * 1000) : Infinity);
+
 /** Where the program of a worker is. It is asked before anything is kept or made, so a worker that is gone leaves no trace. */
 export const installed = (worker, dirs) => (dirs.every((d) => find(worker.command, d)) ? find(worker.command, dirs[0]) : stop(`${worker.command} is not installed, or is inside the project`));
 
@@ -508,10 +515,11 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
     const own = { ...apart(process.env), ...worker.env, OPENFACTORY_ROLE: role };
     const env = worker.push ? own : pushless(own, run.work);
     const held = () => fs.existsSync(at('held'));
+    const [mine, left] = [worker.minutes * 60000, leftFor(run)];
     const [o, e] = [at(worker.speaks ? 'out' : 'md'), at('log')].map((f) => fs.openSync(f, 'wx', 0o600));
     let r;
     try {
-      r = await finish(file, [...(session ? worker.run.resume : worker.run)[mode], ...(worker.speaks ? worker.run.events : [])].map((a) => (a === '{task}' ? text : a === '{session}' ? session : a)), { cwd: run.work, env, stdio: ['ignore', o, e] }, worker.minutes * 60000, (pid) => { claim(at('pid'), String(pid)); return !held(); });
+      r = await finish(file, [...(session ? worker.run.resume : worker.run)[mode], ...(worker.speaks ? worker.run.events : [])].map((a) => (a === '{task}' ? text : a === '{session}' ? session : a)), { cwd: run.work, env, stdio: ['ignore', o, e] }, Math.min(mine, left), (pid) => { claim(at('pid'), String(pid)); return !held(); });
     } finally { fs.closeSync(o); fs.closeSync(e); }
     if (!r.why && held()) r.why = 'you';
     const after = state(run.work, at('after'));
@@ -524,7 +532,8 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
     const judged = judge?.(handover, { changed: !same });
     const verdict = !judge && role === 'reviewer' ? /^verdict: (ready|not ready)\.?$/i.exec(lastLine(handover))?.[1].toLowerCase() : undefined;
     const broke = r.error ? r.error.message : r.code !== 0 ? `ended with code ${r.code ?? r.signal}${heard?.error ? `: ${line(heard.error)}` : ''}` : heard?.error ? `ended with an error: ${line(heard.error)}` : heard && !heard.done ? 'ended before it was done' : '';
-    const plain = r.why === 'time' ? `stopped after ${worker.minutes} minutes` : r.why === 'you' ? 'was stopped by you' : broke || (other ? 'answered in another session, so it does not remember this task'
+    const over = r.why === 'time' && left <= mine;
+    const plain = over ? `ran out of time: the whole run may take ${run.schedule.most} minutes at most` : r.why === 'time' ? `stopped after ${worker.minutes} minutes` : r.why === 'you' ? 'was stopped by you' : broke || (other ? 'answered in another session, so it does not remember this task'
       : mode === 'reviewer' && !same ? (before && after ? 'the reviewer changed files, so this review does not count' : 'Git could not compare the files, so this review does not count')
         : !handover ? 'said nothing at the end' : judge ? judged.why ?? '' : role === 'reviewer' && !verdict ? 'the review ended without a verdict' : '');
     // Said before anything else: the next step begins from these files, and would take them as they are.
@@ -538,6 +547,6 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
     const fault = !!why && !refused && !r.why && (((broke || !handover) && seconds() < SOON) || limit);
     // In the list nobody sees what else it said, so its last words are part of the reason.
     const words = fault && more?.place && !heard?.error ? line(lastLine(end(at('log'), 600) || handover)).slice(0, 200) : '';
-    return { ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ok: !why, why: words ? `${why}: ${words}` : why, ...(refused?.files ? { refused: { from, to, files: refused.files } } : {}), ...(r.why === 'you' ? { told: true } : {}), ...(fault ? { fault, ...(limit && spare ? { passes: true } : {}) } : {}), verdict, ...(why ? {} : judged), changed: !same, handover };
+    return { ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ok: !why, why: words ? `${why}: ${words}` : why, ...(refused?.files ? { refused: { from, to, files: refused.files } } : {}), ...(r.why === 'you' ? { told: true } : {}), ...(over ? { over } : {}), ...(fault ? { fault, ...(limit && spare ? { passes: true } : {}) } : {}), verdict, ...(why ? {} : judged), changed: !same, handover };
   }
 }

@@ -19,18 +19,18 @@ const json = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8'));
 const short = (text, most) => (text.length > most ? `${text.slice(0, most - 1)}…` : text);
 
 const pages = new Map(); // what the last commit of a project says, so Git is asked for it once
-/** The board on the page of a project as it was last committed, or null. It throws when the factory has a fault. */
-export function boardOf(project) {
+/** The pages of a project as they were last committed: its `board` or null, and in `timed` the workflows with a time. It throws when the factory has a fault. */
+export function pagesOf(project) {
   const head = git(project, ['rev-parse', '-q', '--verify', 'HEAD']).stdout.trim();
   if (!head || pages.get(project)?.head !== head) {
     const is = { head, ways: new Map() };
-    try { const f = factoryOf(project); const x = [...f.extensions.values()].find((e) => e.kind === 'board'); is.board = x ? { name: x.name, file: `${f.home}/${x.file}`, ...x.board } : null; } catch (e) { is.wrong = e; }
+    try { const f = factoryOf(project); const x = [...f.extensions.values()].find((e) => e.kind === 'board'); is.board = x ? { name: x.name, file: `${f.home}/${x.file}`, ...x.board } : null; is.timed = [...f.workTypes.values()].filter((w) => w.time).map((w) => ({ ...w, file: `${f.home}/${w.file}` })); } catch (e) { is.wrong = e; }
     pages.set(project, is);
   }
-  const { board, wrong } = pages.get(project);
-  if (wrong) throw wrong;
-  return board;
+  if (pages.get(project).wrong) throw pages.get(project).wrong;
+  return pages.get(project);
 }
+export const boardOf = (project) => pagesOf(project).board;
 
 // The yes of the person: the newest one for this folder counts, and `commands` is null once it was taken back.
 const saidOf = (project) => kept('boards').filter((v) => v.project === project);

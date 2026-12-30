@@ -62,7 +62,7 @@ const role = (s, r) => ({ id: `role:${r.id}`, of: r, title: r.name, live: true, 
   ['What that means', ['It is suggested when you give work, and used by "openfactory run". One you name there still wins. A task that has begun stays with who works on it.', 'This is your own choice, kept in your home folder. The project does not hold it.']]] });
 
 /** The tasks nobody is at and nobody is asked about, the newest first. */
-export const through = (s) => (s.tasks ?? []).filter((t) => ['end', 'done', 'paused', 'new'].includes(t.state)).slice(-6).reverse();
+export const through = (s) => (s.tasks ?? []).filter((t) => ['end', 'done', 'over', 'paused', 'new'].includes(t.state)).slice(-6).reverse();
 /** The way into a factory: the building blocks first, then the person's agent, which fits them to the project. */
 export function begin(s) {
   if (s.built) return [{ id: 'setup', of: 'setup', title: 'The building blocks are in place', state: 'good', built: s.built, parts: [['Next', ['Your agent fits them to this project: it fills in what is open, tries the check, and tells you what it did.']]], verb: 'Fit them to this project', task: `${s.built.ask} When the check holds, commit these files, so that the first task can begin.` }];

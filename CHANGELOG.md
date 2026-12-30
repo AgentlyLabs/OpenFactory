@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.30.0
+
+- **A workflow can start at its time by itself.** A line like `every: Monday 08:00` at the top of its page says when. `until`, `at most` and `leaves` are its limits: how late it may begin, how long agents may work on it, and how much of the plan has to be left. [How it works](docs/run.md#work-that-starts-at-its-time).
+- **Nothing starts before your yes.** `openfactory schedule on <workflow>` agrees to exactly this time and these limits, on this computer. `openfactory schedule` shows when each comes next and how the last runs ended.
+- **Never twice at once, and never for nothing.** While a task of the same workflow is open, the next run is left out. After three runs in a row without a result it pauses itself, and `needs` says why.
+- **`check` finds** a time nobody can read, a limit that isn't one, and a workflow with a time that always needs a person. No verdict changes for a workflow without a time.
+- **`schedule` is a command now.** For a folder called like that, write `openfactory ./schedule`.
+
 ## 1.29.0
 
 - **A rule of the factory holds by itself.** A page with `kind: rule` can say what it refuses, under `## Refuses`: a `Command`, an `Edit`, or a program of yours that `Decides`, for everyone or for some `Roles`. It is written once and holds for every AI. [How it works](docs/factory.md#a-rule-that-holds-by-itself).

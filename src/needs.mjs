@@ -2,7 +2,7 @@
 // list of tasks says it, and an answer is written down where `run --on` writes it: here is only how both read, and that nothing old is answered.
 import fs from 'node:fs';
 import path from 'node:path';
-import { cardLine, toChanged } from './board.mjs';
+import { cardLine } from './board.mjs';
 import { goesOn, states, waitsFor } from './crew.mjs';
 import { cut, whole, wrap } from './draw.mjs';
 import { byPerson, doerOf, whereTo } from './flow.mjs';
@@ -11,7 +11,7 @@ import { alone, enlist, move, taskId, taskOnList } from './list.mjs';
 import { doneBy } from './roles.mjs';
 import { had, leave, load } from './run.mjs';
 import { since } from './screen.mjs';
-import { calledOf, KINDS, plain, readerOf } from './tasks.mjs';
+import { calledOf, KINDS, OVER, plain, readerOf } from './tasks.mjs';
 
 const ME = 'openfactory';
 const statusOf = (id) => taskOnList(id) ?? alone(load(id));
@@ -22,9 +22,9 @@ const quote = (text, width) => text.split('\n').flatMap((l) => { const c = clean
 const waits = (t) => `waits ${since(t.since, Date.now())}`;
 const asks = (t) => (t.kind === 'question' ? 'What is asked' : t.kind === 'yes' ? 'What waits for your yes' : 'Why it is stuck');
 
-/** The list as text, and after it each board whose page changed since the person agreed to it. */
-export function toNeeds(all, width, boards = []) {
-  if (boards.length) return [...(all.length ? [toNeeds(all, width)] : []), ...boards.map(toChanged)].join('\n\n');
+/** The list as text, and after it `more` that waits: a board or a schedule whose page changed since the person agreed to it, or one that paused. */
+export function toNeeds(all, width, more = []) {
+  if (more.length) return [...(all.length ? [toNeeds(all, width)] : []), ...more].join('\n\n');
   if (!all.length) return 'Nothing waits for you.';
   // Two projects can have the same name, and then the whole folder says which one it is.
   const name = (t) => { const own = (x) => path.basename(x.project); return cut(one(all.some((x) => x.project !== t.project && own(x) === own(t)) ? t.project : own(t)), width - 34); };
@@ -81,7 +81,7 @@ export function toNeed(t, width) {
 /** What happens now, after a word of the person. */
 export function goesNow(id) {
   const [t, places] = [statusOf(id), states()];
-  return goesOn(t, places) ? `A place goes on with it: ${ME} tasks` : t.state === 'done' ? 'The task is done.' : `${t.state === 'needs you' ? 'Now it waits for you: ' : ''}${waitsFor(t, places)}`;
+  return goesOn(t, places) ? `A place goes on with it: ${ME} tasks` : ['done', OVER].includes(t.state) ? `The task is ${t.state}.` : `${t.state === 'needs you' ? 'Now it waits for you: ' : ''}${waitsFor(t, places)}`;
 }
 
 const large = (s) => s.charAt(0).toUpperCase() + s.slice(1);

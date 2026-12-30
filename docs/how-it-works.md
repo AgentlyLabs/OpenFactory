@@ -74,14 +74,14 @@ You run this because of a link, on a project you care about. What holds each pro
 | Brings nothing along | No dependencies, no install scripts | `the package runs nothing on install and depends on nothing` |
 
 In a terminal, an audit that fails offers to open your coding agent, and so do `new`, `setup` and `fix`. That happens only when you pick one.
-[`run`](run.md) starts the agent you name, and says what it may do. [`start`](run.md#a-list-of-tasks-and-places-that-work-on-it) keeps a place running, which starts your agent for one step after another of the tasks you put on the list. [`answer` and `note`](run.md#what-needs-you) only write down what you say, and start no agent. The screen starts one only when you open a line and press its number: your
+[`run`](run.md) starts the agent you name, and says what it may do. [`start`](run.md#a-list-of-tasks-and-places-that-work-on-it) keeps a place running, which starts your agent for one step after another of the tasks you put on the list, and of [the workflows whose time you agreed to](run.md#work-that-starts-at-its-time). [`answer` and `note`](run.md#what-needs-you) only write down what you say, and start no agent. The screen starts one only when you open a line and press its number: your
 own agent, in this terminal, with the words you see there and by its usual rules.
 
 One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a project you don't trust, run it from another folder and add the path.
 
 ## The source
 
-Under 9,660 lines of plain JavaScript, with no build step.
+Under 9,910 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -97,6 +97,7 @@ Under 9,660 lines of plain JavaScript, with no build step.
 | [`src/factories.mjs`](../src/factories.mjs) | The list of your factories, and how each one is doing |
 | [`src/crew.mjs`](../src/crew.mjs) | Places, which keep running and have the steps of one role done: start, list, look, stop and restart |
 | [`src/board.mjs`](../src/board.mjs) | The board of your team: your yes to its commands, how they are run, and what a card still has to hear |
+| [`src/schedule.mjs`](../src/schedule.mjs) | Workflows that start at their time: when that is, your yes to it, and how both read |
 | [`src/standin.mjs`](../src/standin.mjs) | Which accounts you allowed to stand in, how much room each has, and who does the next step |
 | [`src/list.mjs`](../src/list.mjs) | The list of tasks: what comes next, who has it, and how many are in work at once |
 | [`src/flow.mjs`](../src/flow.mjs) | Takes a task along the steps of a workflow, until a person is needed |

@@ -15,7 +15,7 @@ import { depthOf, show } from './open.mjs';
 import { frame, leftOf, SAID, soonest } from './screen.mjs';
 import { accounts, askAccount, usable } from './accounts.mjs';
 import { howItWent, ownWork } from './analytics.mjs';
-import { agree, allChanged, ask, boardOf, boardOn, rowsOf, toOwnBoard } from './board.mjs';
+import { agree, allChanged, ask, boardOf, boardOn, rowsOf, toChanged, toOwnBoard } from './board.mjs';
 import { chats } from './chats.mjs';
 import { setDepth } from './draw.mjs';
 import { lastDays, usage } from './usage.mjs';
@@ -27,11 +27,12 @@ import { installed, list, load, shortOf, standing, start, step, workers } from '
 import { auditInTime } from './limit.mjs';
 import { limitProblem, toWatch, watch } from './watch.mjs';
 import { inWords, look, meant, restartPlace, roleOf, startPlaces, states, stay, stopPlace, toPlaces, toRestart, toTasks } from './crew.mjs';
-import { addTask, flowFor, move, ofBoard, taskId, needs, tasks as listed } from './list.mjs';
+import { addTask, flowFor, move, ofBoard, schedules, taskId, needs, tasks as listed, waitingSchedules } from './list.mjs';
 import { answer as answerTo, goesNow, need, noteFor, toNeed, toNeeds } from './needs.mjs';
 import { byPerson, doerOf, flowOf, follow as goAlong, talk, teamOf as rolesOf, whereTo, before as earlier } from './flow.mjs';
 import { assign, whoDoes, chosenFor } from './roles.mjs';
 import { allow, allowed, inShort, roomOf, TERMS } from './standin.mjs';
+import { agreeTime, termsOf, toSchedule, toWaiting } from './schedule.mjs';
 import { greets, set, withPresets } from './who.mjs';
 import { goals, toGoals } from './goals.mjs';
 import { planRules, toChange, toRules } from './rules.mjs';
@@ -54,7 +55,7 @@ const JOBS = {
 
 const HELP = `${COMMAND} ${pkg.version}
 Sets up a project for coding agents, and tests it against the OpenFactory standard. Sends nothing.
-"new" and "setup" add the building blocks that are missing, as new files. "rules --write" adds a line to the settings of an AI. "run", "start" and "restart" start agents of yours. "task", "answer", "note", "allow" and "board" write down what you say, and a board you turned on is asked with its own commands. All the others only read.
+"new" and "setup" add the building blocks that are missing, as new files. "rules --write" adds a line to the settings of an AI. "run", "start" and "restart" start agents of yours. "task", "answer", "note", "allow", "board" and "schedule" write down what you say, and a board you turned on is asked with its own commands. All the others only read.
 
   ${COMMAND} new               start a project in an empty folder
   ${COMMAND} setup [folder]    set up a project that has code (--plan shows the files and writes none)
@@ -101,6 +102,8 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
                               words for a task that runs or waits its turn: the next step reads them, once
   ${COMMAND} board [on|off]    the board of this project, its commands and what is on it. "on" agrees to exactly these commands, on this computer:
                               places then take cards from it, and write on them how it goes. "off" takes that back
+  ${COMMAND} schedule          the workflows of this project that have a time: when each comes next, and how the last runs ended
+                              "on <workflow>" agrees to exactly this time and its limits, on this computer. "off <workflow>" takes that back
   ${COMMAND} start <role>      start a place: it keeps running when this terminal closes, and has one step after another of that role
                               done by a fresh agent. --count <n> starts several, --with <worker> says which AI. macOS and Linux
   ${COMMAND} allow <worker>    let it stand in, in every project, when the worker of a place has no room. Several names at once are fine
@@ -364,6 +367,29 @@ async function tellBoard(argv) {
   } catch (e) { return say(clean(e.message)); }
 }
 
+// The workflows of this project that have a time: when they come, how they went, and the person's yes to them.
+async function tellSchedule([does, id, ...more]) {
+  leaveHook();
+  if ((does !== undefined && !['on', 'off'].includes(does)) || more.length || (does && !id)) return fail('schedule takes on <workflow>, off <workflow> or nothing. For a folder called schedule: ./schedule');
+  if (fs.existsSync('schedule') && fs.statSync('schedule').isDirectory()) console.error(`There is a folder called schedule here too. To look at it as a project: ${COMMAND} ./schedule\n`);
+  try {
+    const project = git('.', ['rev-parse', '--show-toplevel']).stdout.trim() || '.';
+    if (does === 'off') { agreeTime(project, id, null); return console.log(`Off: ${clean(id)} does not start by itself any more. A run that has begun goes on.`); }
+    const all = schedules(project);
+    const w = all.find((x) => x.id === id);
+    if (does && !w) return say(`No workflow ${clean(id)} with a time, as it was last committed. There are: ${all.map((x) => x.id).join(', ') || 'none'}`);
+    if (w?.yes === 'on' && !w.none) return console.log(lines(`It is on already, with ${termsOf(w.time.says)}`));
+    if (w) agreeTime(project, id, w.time.says);
+    if (!all.length) return console.log(`No workflow here has a time, as it was last committed. A line like "every: Monday 08:00" at the top of its page gives it one: ${COMMAND} guide factory`);
+    // Only what is on has to know how much room there is, and asking for it can take seconds.
+    const now = (w ? schedules(project).filter((x) => x.id === id) : all);
+    const mine = states().filter((p) => p.project === project && !['stopped', 'lost'].includes(p.state) && now.some((x) => x.yes === 'on' && x.role === p.role));
+    const known = withPresets(workers(AGENTS, project));
+    const rooms = await Promise.all(mine.map(async (p) => { const r = known.some((x) => x.name === p.worker) ? await roomOf(known.find((x) => x.name === p.worker)) : { why: 'away' }; return { ...p, left: r.left, says: inShort(r) }; }));
+    return console.log(lines(`${w ? 'You agreed to this, for this project on this computer. When the page changes the time or a limit, it waits until you agree again.\n\n' : ''}${toSchedule(now, Object.fromEntries(now.map((x) => [x.role, rooms.filter((p) => p.role === x.role)])))}`));
+  } catch (e) { return say(clean(e.message)); }
+}
+
 // What waits for the person, their answer to it, and words for a task that goes on. None of these starts an agent.
 function tellNeeds(command, argv) {
   leaveHook();
@@ -386,8 +412,8 @@ function tellNeeds(command, argv) {
     if (command === 'answer') return console.log(lines(answerTo(id, { text, next, at: at === undefined ? undefined : Number(at) })));
     if (command === 'note') return console.log(clean(noteFor(id, text)));
     const now = id === undefined ? needs() : need(id);
-    const boards = id === undefined ? allChanged() : [];
-    return console.log(json >= 0 ? JSON.stringify({ version: 1, tool: pkg.version, [id === undefined ? 'needs' : 'need']: clean(now), ...(boards.length ? { boards: clean(boards) } : {}) }, null, 2) : id === undefined ? toNeeds(now, width, boards) : toNeed(now, width));
+    const [boards, times] = id === undefined ? [allChanged(), waitingSchedules()] : [[], []];
+    return console.log(json >= 0 ? JSON.stringify({ version: 1, tool: pkg.version, [id === undefined ? 'needs' : 'need']: clean(now), ...(boards.length ? { boards: clean(boards) } : {}), ...(times.length ? { schedules: clean(times) } : {}) }, null, 2) : id === undefined ? toNeeds(now, width, [...boards.map(toChanged), ...times.map(toWaiting)]) : toNeed(now, width));
   } catch (e) { return say(clean(e.message)); }
 }
 
@@ -550,6 +576,7 @@ async function main(argv) {
   if (argv[0] === 'run' && !argv.includes('--help')) return runTask(argv.slice(1));
   if (['task', 'tasks', 'start', 'agents', 'look', 'stop', 'restart'].includes(argv[0]) && !argv.includes('--help')) return runCrew(argv[0], argv.slice(1));
   if (argv[0] === 'board' && !argv.includes('--help')) return tellBoard(argv.slice(1));
+  if (argv[0] === 'schedule' && !argv.includes('--help')) return tellSchedule(argv.slice(1));
   if (argv[0] === 'allow' && !argv.includes('--help')) return tellAllow(argv.slice(1));
   if (['needs', 'answer', 'note'].includes(argv[0]) && !argv.includes('--help')) return tellNeeds(argv[0], argv.slice(1));
   // A person who starts it plainly gets the screen. An agent has no terminal, and gets the audit.
