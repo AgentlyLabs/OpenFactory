@@ -10,6 +10,7 @@ import { audit } from '../src/audit.mjs';
 import { plan } from '../src/base.mjs';
 import { readFactory } from '../src/factory.mjs';
 import { CLI, pkg, project, row } from './helpers.mjs';
+import { waitFor } from './wait.mjs';
 
 const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
 const read = (dir, f) => fs.readFileSync(path.join(dir, f), 'utf8');
@@ -201,8 +202,8 @@ test('a test file starts without the session of the agent that runs it, and so d
   const session = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'url.nowhere::.pushInsteadOf', GIT_CONFIG_VALUE_0: '', GIT_CONFIG_PARAMETERS: "'a.b=c'", CLAUDECODE: '1', CLAUDE_CONFIG_DIR: '/nowhere', CLAUDE_CODE_SESSION_ID: 'x', AI_AGENT: 'x' };
   const say = 'console.log(JSON.stringify(Object.keys(process.env)))';
   const code = `import ${JSON.stringify(new URL('./tmp.mjs', import.meta.url).href)}; import { spawnSync } from 'node:child_process'; ${say}; spawnSync(process.execPath, ['-e', ${JSON.stringify(say)}], { stdio: 'inherit' });`;
-  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', env: { ...process.env, ...session, OF_STAYS: '1' } });
-  const both = r.stdout.trim().split('\n').map((l) => JSON.parse(l));
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...session, OF_STAYS: '1' } }); // or it reports as a part of this run
+  const both = r.stdout.split('\n').filter((l) => l.startsWith('[')).map((l) => JSON.parse(l));
   assert.equal(both.length, 2, r.stderr);
   for (const keys of both) { assert.deepEqual(keys.filter((k) => /^(GIT_CONFIG_|CLAUDE|AI_AGENT$)/.test(k)), []); assert.ok(keys.includes('OF_STAYS')); }
 });
@@ -222,8 +223,6 @@ for (const [how, signal, args] of [['stopped by a time limit', 'SIGTERM', []], [
     for (const key of ['TMPDIR', 'TMP', 'TEMP']) env[key] = top;
     const child = spawn(process.execPath, [...args, '--test-name-pattern=a step that was killed is on record', fileURLToPath(new URL('./run.test.mjs', import.meta.url))], { stdio: 'ignore', env });
     let ended = false; child.once('exit', () => { ended = true; });
-    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-    const until = async (what, ms) => { for (const from = Date.now(); Date.now() - from < ms; await wait(10)) if (what()) return true; return false; };
     // The runner writes down its own number and the one of its worker.
     const started = () => { try {
       const at = path.join(top, fs.readdirSync(top)[0]); const home = path.join(at, fs.readdirSync(at).find((n) => n.startsWith('of-home-')), 'runs');
@@ -236,11 +235,10 @@ for (const [how, signal, args] of [['stopped by a time limit', 'SIGTERM', []], [
     const clear = () => { for (const pid of [child.pid, its?.runner, its?.worker]) if (pid) try { process.kill(pid, 'SIGKILL'); } catch { /* gone already */ } };
     process.on('exit', clear);
     try {
-      assert.ok(await until(() => { its = started(); return its?.worker; }, 20_000), 'the worker never started');
+      await waitFor(() => { its = started(); return its?.worker; }, 'the worker start');
       if (signal) child.kill(signal);
-      await until(() => ended, 5000);
-      await until(() => !alive(its.runner) && !alive(its.worker), 5000);
-      assert.deepEqual({ ended, left: Object.keys(its).filter((k) => alive(its[k])) }, { ended: true, left: [] });
+      const left = () => Object.keys(its).filter((k) => alive(its[k]));
+      await waitFor(() => ended && !left().length, () => `the end of all: ended ${ended}, left ${left()}`);
     } finally { clear(); process.off('exit', clear); }
   });
 }
@@ -265,7 +263,7 @@ for (const [how, signal] of [['that is stopped ends what its programs left', 'SI
         assert.ok(alive(its.node)); // nobody could end it
         spawnSync(process.execPath, ['--input-type=module', '-e', `import ${JSON.stringify(new URL('./tmp.mjs', import.meta.url).href)};`]);
       }
-      for (let i = 0; i < 100 && (alive(its.node) || alive(its.sleep)); i += 1) await new Promise((done) => setTimeout(done, 20));
+      await waitFor(() => !alive(its.node) && !alive(its.sleep), 'the end of what it left');
       assert.deepEqual([alive(its.sleep), alive(its.node), fs.existsSync(its.dir)], [false, false, false]);
     } finally { for (const pid of [child.pid, its.sleep, its.node]) try { process.kill(pid, 'SIGKILL'); } catch { /* gone already */ } }
   });
@@ -283,7 +281,7 @@ test('a stopped test file does not work on through tests that never wait', { ski
 
 test('a test file whose runner is gone first leaves no folder behind', { skip: process.platform === 'win32' }, async () => {
   const code = `import ${JSON.stringify(new URL('./tmp.mjs', import.meta.url).href)}; import test from 'node:test'; import fs from 'node:fs'; import os from 'node:os';
-    fs.writeSync(2, os.tmpdir()); for (let i = 0; i < 100; i += 1) test('t' + i, () => new Promise((done) => setTimeout(done, 50)));`;
+    fs.writeSync(2, os.tmpdir()); for (const i of Array(100).keys()) test('t' + i, () => new Promise((done) => setTimeout(done, 50)));`;
   const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NODE_TEST_CONTEXT: 'child-v8' } });
   const over = new Promise((done) => child.once('exit', done));
   const dir = await new Promise((done) => child.stderr.once('data', (d) => done(String(d))));
