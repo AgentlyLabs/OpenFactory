@@ -244,3 +244,51 @@ for (const [how, signal, args] of [['stopped by a time limit', 'SIGTERM', []], [
     } finally { clear(); process.off('exit', clear); }
   });
 }
+
+// Two programs in groups of their own, and the one that started `sleep` has ended.
+const LEAVES = `import ${JSON.stringify(new URL('./tmp.mjs', import.meta.url).href)}; import { spawn } from 'node:child_process'; import os from 'node:os';
+  const o = { detached: true, stdio: ['ignore', 'pipe', 'inherit'] }; const first = (c) => new Promise((done) => c.stdout.once('data', (d) => done(Number(d))));
+  const sh = spawn('/bin/sh', ['-c', 'sleep 60 >/dev/null & echo $!; exit 0'], o); const over = new Promise((done) => sh.once('exit', done));
+  const sleep = await first(sh); await over;
+  const node = await first(spawn(process.execPath, ['-e', 'console.log(process.pid); setInterval(() => {}, 1000)'], o));
+  console.log('left ' + JSON.stringify({ dir: os.tmpdir(), sleep, node })); setInterval(() => {}, 1000);`;
+for (const [how, signal] of [['that is stopped ends what its programs left', 'SIGTERM'], ['that is killed leaves its programs to the next one', 'SIGKILL']]) {
+  test(`a test file ${how}`, { skip: process.platform === 'win32' }, async () => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', LEAVES], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const its = await new Promise((done, no) => { let all = ''; child.stdout.on('data', (d) => { all += d; const m = /^left (.*)\n/m.exec(all); if (m) done(JSON.parse(m[1])); }); child.once('exit', () => no(new Error(`ended early: ${all}`))); });
+    const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    try {
+      assert.deepEqual([alive(its.sleep), alive(its.node)], [true, true]);
+      child.kill(signal);
+      await new Promise((done) => child.once('exit', done));
+      if (signal === 'SIGKILL') {
+        assert.ok(alive(its.node)); // nobody could end it
+        spawnSync(process.execPath, ['--input-type=module', '-e', `import ${JSON.stringify(new URL('./tmp.mjs', import.meta.url).href)};`]);
+      }
+      for (let i = 0; i < 100 && (alive(its.node) || alive(its.sleep)); i += 1) await new Promise((done) => setTimeout(done, 20));
+      assert.deepEqual([alive(its.sleep), alive(its.node), fs.existsSync(its.dir)], [false, false, false]);
+    } finally { for (const pid of [child.pid, its.sleep, its.node]) try { process.kill(pid, 'SIGKILL'); } catch { /* gone already */ } }
+  });
+}
+
+test('a stopped test file does not work on through tests that never wait', { skip: process.platform === 'win32' }, async () => {
+  const code = `import ${JSON.stringify(new URL('./tmp.mjs', import.meta.url).href)}; import test from 'node:test'; import fs from 'node:fs';
+    for (let i = 0; i < 40; i += 1) test('t' + i, () => { fs.writeSync(2, 'x'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); });`;
+  const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'ignore', 'pipe'], env });
+  let ran = ''; child.stderr.on('data', (d) => { if (!ran) child.kill('SIGTERM'); ran += d; });
+  assert.equal(await new Promise((done) => child.once('close', done)), 143);
+  assert.ok(ran.length < 20, `${ran.length} of 40 tests ran`);
+});
+
+test('a test file whose runner is gone first leaves no folder behind', { skip: process.platform === 'win32' }, async () => {
+  const code = `import ${JSON.stringify(new URL('./tmp.mjs', import.meta.url).href)}; import test from 'node:test'; import fs from 'node:fs'; import os from 'node:os';
+    fs.writeSync(2, os.tmpdir()); for (let i = 0; i < 100; i += 1) test('t' + i, () => new Promise((done) => setTimeout(done, 50)));`;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NODE_TEST_CONTEXT: 'child-v8' } });
+  const over = new Promise((done) => child.once('exit', done));
+  const dir = await new Promise((done) => child.stderr.once('data', (d) => done(String(d))));
+  assert.ok(fs.existsSync(dir));
+  child.stdout.destroy(); child.stderr.destroy();
+  await over;
+  assert.equal(fs.existsSync(dir), false);
+});
