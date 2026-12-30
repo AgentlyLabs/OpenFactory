@@ -171,6 +171,19 @@ test('whoever built goes on building, and whoever read goes on reading', () => {
   assert.match(again.stderr, /Write: b as writer[\s\S]*Read: c as editor/);
 });
 
+test('what a person said reaches whoever gets the step done, in their order, also after one that broke off and one that asked', () => {
+  const r = rig("const [why,then]=['it broke on phones','small ones'].map((x)=>told.indexOf(x));fs.appendFileSync('heard.txt',why<0?'n':then<0||then>why?'y':'x');const n=fs.readFileSync('heard.txt','utf8').length;if(n===2)process.exit(1);console.log(n===3?'Ask: Which phones?':'Wrote it\\nNext: read')", "console.log('Fine\\nNext: publish')");
+  const heard = () => fs.readFileSync(path.join(r.home, 'runs', r.id(), 'work', 'heard.txt'), 'utf8');
+  r.run('x', '--workflow', 'page');
+  assert.match(r.run('--on', r.id(), '--next', 'write', '--answer', 'it broke on phones').stdout, /"Write" stopped: ended with code 1/);
+  assert.match(r.run('--on', r.id()).stdout, /needs an answer: Which phones\?/);
+  assert.match(r.run('--on', r.id(), '--answer', 'small ones').stdout, /"Publish" is for lead/);
+  assert.equal(heard(), 'nyyy');
+  // It is done now, so the next time only what is said then counts.
+  r.run('--on', r.id(), '--next', 'write');
+  assert.equal(heard(), 'nyyyn');
+});
+
 test('what a person did reaches the next worker, a half done step is still called that, and the screen shows what waits', () => {
   const r = rig("fs.appendFileSync('page.txt','x');console.log(told.replaceAll('Next:','next is')+'\\nNext: read')", "console.log('Fine\\nNext: publish')");
   r.run('x', '--workflow', 'page');
