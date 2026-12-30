@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.26.0
 
 - **One list of everything that waits for you.** `openfactory needs` shows it over all your projects, the longest wait first: a question, a yes to go on, or stuck work, and what exactly is asked. `openfactory needs <id>` shows one of them whole, with the last handover, how to see the change, and the ways to go on. [How it works](docs/run.md#what-needs-you).
 - **Answer right there.** `openfactory answer <id> "<text>"` answers a question or tells the agent that does a stuck step again, and `--next <step>` goes on after a step that was yours. A place takes it from there. What no longer waits is left as it is.
