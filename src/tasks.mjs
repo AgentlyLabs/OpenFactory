@@ -9,7 +9,10 @@ const said = (text) => (text ?? '').split('\n').map((l) => clean(l).trim()).filt
 /** How long something took, in the largest unit that says enough. */
 export const took = (s) => (s < 90 ? `${Math.max(0, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
 
-export const plain = (title) => title.replace(/^\d+[.)]\s+/, ''); // the page counts its steps, the screen shows their order
+// The page counts its steps, the screen shows their order. A title comes from a page of the project and stands in lines of ours, so nothing unseen is in it.
+export const plain = (title) => seen(clean(title)).replace(/^\d+[.)]\s+/, '');
+/** When a step ended. What waits for the person waits since then, on every page. */
+const endOf = (s) => new Date(Date.parse(s.began) + (s.seconds ?? 0) * 1000).toISOString();
 export const KINDS = { question: 'a question', yes: 'a yes', stuck: 'stuck' }; // how a task can wait for the person
 export const LOST = 2; // how often the same step may be cut off before a person has to look
 /** What a task that was begun needs next. When that is the person, `kind` says how: a question, a yes to go on, or stuck work. */
@@ -19,7 +22,7 @@ export function standsAt(run) {
   const now = run.steps.at(-1);
   if (now?.running) return { state: 'working', step: called(now), role: now.role, worker: now.worker, place: now.place, since: now.began };
   const last = standing(run.steps).at(-1);
-  const since = last ? new Date(Date.parse(last.began) + (last.seconds ?? 0) * 1000).toISOString() : null;
+  const since = last ? endOf(last) : null;
   const me = shortOf(run.id);
   const you = (kind, why, next, asked = why) => ({ state: 'needs you', kind, step: last && called(last), role: last?.role, why: seen(clean(why)), asked: seen(clean(asked)), n: last?.n ?? 0, ...(next ? { next } : {}),
     go: !run.flow ? `run --on ${me} --with <worker>${last.role === 'reviewer' ? ' --as reviewer' : ''}` : `answer ${me} ${next ? `--next ${next}` : '"..."'}`, since: since ?? new Date(written(path.join(run.at, 'task.json')).mtimeMs).toISOString() });
@@ -59,9 +62,9 @@ export function taskOf(t) {
   const from = order.indexOf(last?.running || !last?.ok ? last?.step : to.at?.id);
   let again = false; // a place tries again by itself
   try { again = !!last && !last.ok && !last.running && !!t.at && (t.listed || !!last.place) && standsAt(t).state === 'ready'; } catch { /* a page of an older kind */ }
-  const state = !last ? 'new' : last.running ? 'running' : again ? 'paused' : !last.ok ? 'failed' : last.ask ? 'asks' : to.end ? 'end' : to.stop ? 'waits' : t.flow ? 'paused' : 'done';
+  const state = !last ? (to.stop ? 'waits' : 'new') : last.running ? 'running' : again ? 'paused' : !last.ok ? 'failed' : last.ask ? 'asks' : to.end ? 'end' : to.stop ? 'waits' : t.flow ? 'paused' : 'done';
   return {
-    id: t.id, short: shortOf(t.id), listed: !!t.listed, n: last?.n ?? 0, notes: unread(t).flatMap((x) => said(x.words)), task: t.task.split('\n').map(clean).join('\n'), flow: t.flow?.id ?? null, state, since: last?.began ?? null, talks: talkable(t).map((s) => ({ n: s.n, worker: s.worker, title: t.flow ? called(s.step) : s.role === 'reviewer' ? 'Review' : 'Build', role: s.role })), branch: t.branch, work: t.work, base: t.base, steps, ask: last?.ask ?? null, stop: to.stop ?? null, stuck: !!to.stuck, nothing: (to.end && last.nothing) || null, why: state === 'failed' ? last.why : '', person: last?.role === 'person', reads: last?.reads ?? last?.role === 'reviewer', verdict: last?.verdict ?? null, worker: last?.worker ?? null,
+    id: t.id, short: shortOf(t.id), listed: !!t.listed, n: last?.n ?? 0, notes: unread(t).flatMap((x) => said(x.words)), task: t.task.split('\n').map(clean).join('\n'), flow: t.flow?.id ?? null, state, since: last?.began ?? null, ended: last?.running ? null : last?.began ? endOf(last) : !last && state === 'waits' ? standsAt(t).since : null, talks: talkable(t).map((s) => ({ n: s.n, worker: s.worker, title: t.flow ? called(s.step) : s.role === 'reviewer' ? 'Review' : 'Build', role: s.role })), branch: t.branch, work: t.work, base: t.base, steps, ask: last?.ask ?? null, stop: to.stop ?? null, stuck: !!to.stuck, nothing: (to.end && last.nothing) || null, why: state === 'failed' ? last.why : '', person: last?.role === 'person', reads: last?.reads ?? last?.role === 'reviewer', verdict: last?.verdict ?? null, worker: last?.worker ?? null,
     at: at ? { id: at.id, title: plain(at.title), full: at.title, by: at.by, asks: at.asks, next: at.next.map((n) => n.to), page: t.flow.file, roles: at.by.map((r) => t.flow.roles[r]?.file).filter(Boolean), own: at.by.length === 1 && !!(t.flow.roles[at.by[0]]?.edits || t.flow.roles[at.by[0]]?.reviews) } : null,
     ways: t.flow ? [...t.flow.steps.map((s) => ({ id: s.id, title: plain(s.title) })), { id: 'end', title: 'The end: this task is done' }] : [],
     ahead: from < 0 || to.end ? [] : t.flow.steps.slice(from + (last?.running || !last?.ok ? 1 : 0)).map((s) => ({ title: plain(s.title), by: s.by.map((r) => (t.does?.[r] ? `${r}, ${t.does[r]}` : r)).join(', ') })),

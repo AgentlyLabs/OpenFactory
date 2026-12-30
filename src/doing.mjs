@@ -40,7 +40,7 @@ export function doing({ chats = [], factories = [], status = {}, accounts = [], 
       if (!t) return add({ ...e, kind, agent: x.agent, who: { name: x.who || x.short }, what: x.what, last: x.why ?? '', at: time(x.since), from: time(x.since) });
       const step = t.steps.findLast((y) => y.role !== 'person') ?? t.steps.at(-1);
       const min = kind === 'work' ? quietFor(t.sign, on) : 0;
-      const at = kind === 'work' ? t.sign ?? time(t.since) : time(t.since) + (t.steps.at(-1)?.seconds ?? 0) * 1000;
+      const at = kind === 'work' ? t.sign ?? time(t.since) : time(t.ended);
       return add({ ...e, task: t.id, n: t.steps.length, kind: min ? 'quiet' : kind, min, agent: step?.agent, who: { agent: step?.agent, name: step?.worker ?? t.flow, label: accounts.find((a) => a.name === step?.worker)?.label }, what: t.task, at, from: kind === 'work' ? time(t.since) : at, stopped: t.why === 'was stopped by you',
         last: kind === 'work' ? t.last ?? (t.sign ? '' : 'Says what it did only when it is done') : kind === 'done' ? (t.nothing ? 'Done without a change' : 'Done') : t.why === 'was stopped by you' ? 'You stopped it. It can go on from here' : t.why ? `It stopped: ${t.why}` : t.ask ? `It asks: ${t.ask}` : `Your yes is next${t.at ? `: ${t.at.title}` : ''}`, ...(kind === 'work' ? { stop: { task: t.id, n: t.steps.at(-1)?.n } } : {}) });
     };

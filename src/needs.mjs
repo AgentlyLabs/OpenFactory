@@ -69,7 +69,7 @@ export function toNeed(t, width) {
   return [`${t.short}  ${mine ? `${KINDS[t.kind]}, ${waits(t)}` : 'does not wait for you'}\n  Project: ${one(t.project)}\n  Long id: ${t.id}`,
     part('The task', ...quote(t.task, width)),
     mine ? part(asks(t), ...quote(t.asked, width), ...(t.log ? [`  Log: ${t.log}`] : [])) : part('Where it stands', `  ${waitsFor(t, states())}`),
-    ...(t.notes.length ? [part('Your words on the way', ...t.notes.flatMap((x) => [...quote(x.words, width), `    ${x.step ? `read by the step "${one(x.step)}"` : 'nobody has read this yet: the next step an agent does will'}`]))] : []),
+    ...(t.notes.length ? [part('Your words on the way', ...t.notes.flatMap((x) => [...quote(x.words, width), `    ${x.step ? `read by the step "${one(x.step)}"` : ['done', 'taken back'].includes(t.state) ? 'nobody read this, and no step comes any more' : 'nobody has read this yet: the next step an agent does will'}`]))] : []),
     ...(t.handover ? [part(`The last handover, from ${one(t.handover.role)}, ${one(t.handover.worker)}`, ...quote(t.handover.text, width))] : []),
     ...(t.see.length ? [part('The work', `  Branch: ${t.branch}`, `  Folder: ${one(t.folder)}`, ...t.see.map((c, i) => `  ${i ? 'Files not committed yet' : 'See the change'}: ${clean(c)}`))] : []),
     ...(t.ways.length ? [part('Ways to go on', ...t.ways.flatMap((w) => [`  ${clean(w.command)}`, `      ${one(w.does)}`]))] : [])].join('\n\n');

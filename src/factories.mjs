@@ -156,11 +156,13 @@ export function fromTasks(tasks, folder, odd = []) {
     tasks: mine,
     working: mine.filter((t) => t.state === 'running').map((t) => ({ task: t.id, who: `${t.steps.at(-1).role}, ${t.steps.at(-1).worker}`, what: t.task, since: t.since })),
     needs: [...odd.filter((t) => isIn({ project: t.project }, folder)).map((t) => ({ short: t.short, who: '', what: `${t.task}: ${t.why}`, since: t.since, closed: true, repair: t.repair, begins: !t.damaged })),
-      ...mine.filter((t) => ['failed', 'asks', 'waits'].includes(t.state) && !odd.some((o) => o.id === t.id)).map((t) => ({ task: t.id, short: t.short, who: t.person ? t.flow : t.worker, what: `${t.task}: ${t.state === 'failed' ? t.why : t.stop}`, since: t.since }))],
+      ...mine.filter((t) => ['failed', 'asks', 'waits'].includes(t.state) && !odd.some((o) => o.id === t.id)).map((t) => ({ task: t.id, short: t.short, who: t.person ? t.flow : t.worker, what: `${t.task}: ${t.state === 'failed' ? t.why : t.stop}`, since: t.ended }))],
   });
 }
+// The longest wait first, like in `openfactory needs`. What doesn't say since when it waits comes after those.
+const longest = (needs) => needs.map((x) => [Date.parse(x.since ?? '') || Infinity, x]).sort(([a], [b]) => (a === b ? 0 : a - b)).map(([, x]) => x);
 /** A factory with its tasks as they are now. They are cheap to read, so the screen does it every few seconds. */
-export const withTasks = (s, tasks, folder, odd) => { const own = fromTasks(tasks, folder, odd); return { ...s, tasks: own.tasks, working: [...s.apart.working, ...own.working], needs: [...s.apart.needs, ...own.needs], live: s.apart.live || own.working.length > 0 }; };
+export const withTasks = (s, tasks, folder, odd) => { const own = fromTasks(tasks, folder, odd); return { ...s, tasks: own.tasks, working: [...s.apart.working, ...own.working], needs: longest([...s.apart.needs, ...own.needs]), live: s.apart.live || own.working.length > 0 }; };
 
 /** How one factory is doing now. What could not be read says why, and never counts as fine. */
 export async function statusOf(factory, cli, now = () => Date.now()) {

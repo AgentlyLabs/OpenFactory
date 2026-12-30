@@ -249,7 +249,7 @@ function way(x, w, now, tick) {
     const words = i === last ? s.said.flatMap((l) => whole(l, w - 4)) : wrap(s.said[0] ?? '', w - 4, 2).filter(Boolean);
     return [...asked, ends(`${mark} ${bold(cut(s.title, 30))}  ${dim(cut(who, Math.max(4, w - 48)))}`, dim(time), w), ...(s.why ? [`    ${ink(cut(s.why, w - 4), 'bad')}`] : []), ...words.map((l) => `    ${i === last ? l : dim(l)}`), ...(s.ask ? whole(`Asked: ${s.ask}`, w - 4).map((l) => `    ${ink(l, 'warn')}`) : []),
       ...(s.next ? [`    ${s.back ? ink(cut(`↩ sent back to ${s.next}`, w - 4), 'warn') : dim(cut(`→ ${s.next}`, w - 4))}`] : [])];
-  }), ...(x.notes?.length ? [...x.notes.flatMap((t) => whole(t, w - 4)).map((l) => `${ink('▎', 'pink')} ${l}`), dim('  Your words for the next step an agent does')] : []), ...x.ahead.map((s) => dim(cut(`· ${s.title}  ${s.by}`, w)))];
+  }), ...(x.notes?.length ? [...x.notes.flatMap((t) => whole(t, w - 4)).map((l) => `${ink('▎', 'pink')} ${l}`), dim(cut(`  ${['end', 'done'].includes(x.now) ? 'Nobody read this, and no step comes any more' : 'Your words for the next step an agent does'}`, w))] : []), ...x.ahead.map((s) => dim(cut(`· ${s.title}  ${s.by}`, w)))];
 }
 // The files of a setup come in one after the other, and the rows with them.
 function arrived(b, w, tick) {

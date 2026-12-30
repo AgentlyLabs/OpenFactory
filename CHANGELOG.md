@@ -8,6 +8,7 @@
 - **Each task has a short id,** like `k7m2`. It stays the same, and works wherever the long one does. `tasks` names it, and the shorter commands.
 - **On the screen a stuck task of the list goes back to a place,** with your words for it. `o` still has an agent you choose do it at once. A task whose folder is gone, or that could not begin, shows there too, and one that a place does again by itself no longer counts as waiting for you.
 - **A project with a task that waits for you joins the screen by itself,** unless you took it off there.
+- **The Work page counts a wait from when the step ended,** not from when it began, and has the longest wait first. A task whose first step needs your yes stands there too.
 - **What an agent says can't pass for a line of ours.** In `tasks` its words stand behind a `│` too, and signs that turn text around no longer reach the screen.
 - **What you say after a step broke off reaches the next try too,** also when that one breaks off again.
 - **`needs`, `answer` and `note` are commands now.** For a folder called like that, write `openfactory ./needs`.

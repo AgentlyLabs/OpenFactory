@@ -286,6 +286,7 @@ test('what is wrong with one task is said at that task, and the others go on', u
   await until(() => r.steps(last).at(-1)[1] === 'publish');
   for (const id of [gone, half]) r.good('task', '--back', id);
   assert.deepEqual([gone, half].map((id) => r.task(id).state), ['taken back', 'taken back']);
+  fs.writeFileSync(path.join(r.home, 'load'), ''); // so that no place begins it before it is put first and looked at
   r.good('task', '--first', r.add('one more'));
   assert.deepEqual(r.places().map((p) => p.state), ['waiting', 'waiting']);
 });

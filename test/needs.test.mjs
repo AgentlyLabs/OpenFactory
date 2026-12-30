@@ -3,10 +3,11 @@ import './tmp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { CLI } from './helpers.mjs';
-import { shortOf } from '../src/run.mjs';
+import { load, shortOf } from '../src/run.mjs';
 import { standsAt, taskLine, taskOf } from '../src/tasks.mjs';
 import { hide, NOTHING, remember, withLive, withTasks } from '../src/factories.mjs';
 import { toTasks, waitsFor } from '../src/crew.mjs';
@@ -14,7 +15,7 @@ import { frame } from '../src/screen.mjs';
 import { commandOf, fill, formOf } from '../src/form.mjs';
 import { linesOf } from '../src/lines.mjs';
 import { ENTER, open } from './screen.mjs';
-import { CALM, rig, role, STAY, unix, until, WRITE } from './places.mjs';
+import { CALM, PAGE, rig, role, STAY, unix, until, WRITE } from './places.mjs';
 import { commit } from './helpers.mjs';
 import { pathToFileURL } from 'node:url';
 
@@ -264,6 +265,56 @@ test('on the Work page a task of the list is answered there, and what was never 
   const lines = linesOf(s, 'Work');
   assert.deepEqual(lines.slice(0, 2).map((l) => l.acts.map((a) => a.run)), [[['task', '--first', 'k7m2'], ['task', '--back', 'k7m2']], [['task', '--back', shortOf('t1')]]]);
   assert.equal(s.needs.length, 2);
+});
+
+test('the Work page says how long each task waits, and in which order, as "needs" does', (t) => {
+  const at = fs.mkdtempSync(path.join(os.tmpdir(), 'of-run-'));
+  fs.writeFileSync(path.join(at, 'task.json'), '{}');
+  const now = Date.parse('2026-12-26T12:00:00Z');
+  const ago = (min) => new Date(now - min * 60_000).toISOString();
+  fs.utimesSync(path.join(at, 'task.json'), new Date(ago(20)), new Date(ago(20)));
+  const flow = { id: 'page', file: 'f', roles: { writer: { edits: true } }, steps: [{ id: 'write', title: '1. Write', by: ['writer'], next: [{ to: 'end' }], asks: [] }] };
+  const run = (id, steps, more = {}) => ({ id, at, listed: true, task: id, project: '/one', base: 'a'.repeat(40), branch: 'b', work: '/w', flow, steps, ...more });
+  const asked = (began, seconds) => [{ n: 1, step: 'write', role: 'writer', worker: 'w', place: 'writer-1', ok: true, seconds, began: ago(began), handover: '', ask: 'Which?' }];
+  // One that worked for long and asked just now, one whose first step is a yes, and one that asked long ago.
+  const runs = [run('long', asked(45, 2400)), run('gated', [], { flow: { ...flow, steps: [{ ...flow.steps[0], gate: true }] } }), run('old', asked(31, 60))];
+  const odd = [{ id: 'gone', short: 'k7m2', project: '/one', task: 'gone', why: 'Its folder is gone', damaged: true, since: ago(1) }];
+  const s = withTasks({ ...NOTHING, at: now, apart: { working: [], needs: [{ who: 'x', what: 'no time', since: null }, { who: 'x', what: 'own', since: ago(10) }], live: true } }, runs, '/one', odd);
+  assert.deepEqual(s.needs.map((x) => [x.task ?? x.what.split(':')[0], x.since]), [['old', ago(30)], ['gated', ago(20)], ['own', ago(10)], ['long', ago(5)], ['gone', ago(1)], ['no time', null]]);
+  for (const r of runs) assert.equal(s.needs.find((x) => x.task === r.id).since, standsAt(r).since);
+  const page = frame({ factories: [{ name: 'one', folder: '/one' }], status: { '/one': s }, accounts: [], chats: [], at: 1, tab: 2, from: 0, line: 0, now }, { width: 110, height: 60 }).join('\n');
+  assert.match(page, /Needs you, 6[^]*old[^]*30 min[^]*gated[^]*20 min[^]*long[^]*5 min/);
+  const yes = taskLine(taskOf(runs[1])).acts[0].form;
+  assert.deepEqual(commandOf(formOf(yes, taskOf(runs[1]), ['w'])).args, ['answer', 'gated', '--at', '0', '--next', 'write']);
+});
+
+test('the title of a step turns no line of ours around, and a note nobody read promises no reader once the task is closed', unix, async (t) => {
+  const page = PAGE.replace('## 1. Write', '## 1. Write\u202eit').replaceAll('Next: write,', 'Next: write-it,').replace('## 3. Publish', '## 3. Pub\u2066lish').replaceAll('Next: publish', 'Next: pub-lish');
+  const r = rig(t, { files: { 'factory/workflows/page.md': page }, writer: `if(told.includes('take long')&&!told.includes('mind the spoon')){${STAY}}else console.log('Open\\nAsk: Which tea?')` });
+  const [ask, long] = [r.add('ask me'), r.add('take long')];
+  const outs = [r.good('note', ask, 'x'), r.good('needs', ask), r.good('tasks')];
+  r.good('start', 'writer', '--count', '2');
+  await until(() => listed(r).length === 1 && r.task(long).state === 'working');
+  outs.push(r.good('needs'), r.good('needs', ask), r.good('needs', long), r.good('tasks'), r.good('agents'), r.good('note', long, 'mind the cup'));
+  r.good('stop', 'all');
+  outs.push(r.good('answer', ask, 'tea'), r.good('needs', ask), r.good('needs', long));
+  for (const out of outs) assert.doesNotMatch(out, /[\u202a-\u202e\u2066-\u2069]/);
+  assert.match(outs[0], /The step "Writeit" comes next/);
+  assert.match(outs[8], /"Writeit" is at work[^]*"Read"/);
+  assert.match(outs.at(-1), /mind the cup\n +nobody has read this yet: the next step/);
+  r.good('run', '--on', long, '--next', 'end');
+  assert.match(r.good('needs', long), /mind the cup\n +nobody read this, and no step comes any more/);
+  // The page of the task says the same.
+  const was = process.env.OPENFACTORY_HOME;
+  process.env.OPENFACTORY_HOME = r.home;
+  try {
+    const dir = fs.realpathSync.native(r.dir);
+    const s = withTasks({ ...NOTHING, at: Date.now(), apart: { working: [], needs: [], live: true } }, [load(long)], dir);
+    const open = linesOf(s, 'Work')[0];
+    const out = frame({ factories: [{ name: 'one', folder: dir }], status: { [dir]: s }, accounts: [], chats: [], at: 1, tab: 2, from: 0, line: 0, now: Date.now(), open }, { width: 110, height: 90 }).join('\n');
+    assert.match(out, /mind the cup[^]*Nobody read this, and no step comes any more/);
+    assert.doesNotMatch(out, /Your words for the next step/);
+  } finally { if (was === undefined) delete process.env.OPENFACTORY_HOME; else process.env.OPENFACTORY_HOME = was; }
 });
 
 test('a question is read and answered on the screen, and a place goes on with it', unix, () => open({ claude: 'in' }, { fresh: false }, async (s, { top, folder, start }) => {
