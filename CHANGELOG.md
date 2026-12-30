@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.26.0
+
+- **One list of everything that waits for you.** `openfactory needs` shows it over all your projects, the longest wait first: a question, a yes to go on, or stuck work, and what exactly is asked. `openfactory needs <id>` shows one of them whole, with the last handover, how to see the change, and the ways to go on. [How it works](docs/run.md#what-needs-you).
+- **Answer right there.** `openfactory answer <id> "<text>"` answers a question or tells the agent that does a stuck step again, and `--next <step>` goes on after a step that was yours. A place takes it from there. What no longer waits is left as it is.
+- **Words for a task that is running.** `openfactory note <id> "<words>"` leaves them for the next step, which reads them once. A running step is not interrupted.
+- **Each task has a short id,** like `k7m2`. It stays the same, and works wherever the long one does. `tasks` names it, and the shorter commands.
+- **On the screen a stuck task of the list goes back to a place,** with your words for it. `o` still has an agent you choose do it at once. A task whose folder is gone, or that could not begin, shows there too, and one that a place does again by itself no longer counts as waiting for you.
+- **A project with a task that waits for you joins the screen by itself,** unless you took it off there.
+- **The Work page counts a wait from when the step ended,** not from when it began, and has the longest wait first. A task whose first step needs your yes stands there too.
+- **What an agent says can't pass for a line of ours.** In `tasks` its words stand behind a `│` too, and signs that turn text around no longer reach the screen.
+- **What you say when you send work back stays until that step is done,** also when an agent breaks off or asks you something first. It stands in the order you said it. Found and fixed by [@juno-kyojin](https://github.com/juno-kyojin) in #50.
+- **`needs`, `answer` and `note` are commands now.** For a folder called like that, write `openfactory ./needs`.
+
 ## 1.25.0
 
 - **A list of tasks, and places that work on it.** `openfactory task` puts a task on the list, `start builder` starts a place that keeps running and has one step after another done, and `tasks`, `agents`, `look`, `stop` and `restart` show and steer them. A task waits for you where `run` stops too. [How it works](docs/run.md#a-list-of-tasks-and-places-that-work-on-it). Not on Windows yet.

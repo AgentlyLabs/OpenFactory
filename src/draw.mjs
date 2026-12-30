@@ -34,8 +34,10 @@ export function broken(text, most) {
 }
 export const plain = (s) => s.replace(/\x1b\[[\d;]*m|\u0001/g, '');
 export const size = (s) => { const p = plain(s); if (NARROW.test(p)) return p.length; let n = 0; for (const s1 of signs(p)) n += wide(s1); return n; };
-/** One line of any text. Every row of the screen comes through here, so no line break or tab from outside can move what stands under it. */
-export const oneLine = (s) => (/[\t\n\v\f\r\u0085\u2028\u2029]/.test(s) ? s.replace(/ *[\t\n\v\f\r\u0085\u2028\u2029]+\s*/g, ' ') : s);
+const TURNS = /[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+/** One line of any text. Every row of the screen comes through here, so no line break or tab from outside can move what stands under it,
+ *  and no unseen sign can turn the words around or shift the edge of a card. */
+export const oneLine = (t) => { const s = t.replace(TURNS, ''); return (/[\t\n\v\f\r\u0085\u2028\u2029]/.test(s) ? s.replace(/ *[\t\n\v\f\r\u0085\u2028\u2029]+\s*/g, ' ') : s); };
 /** Shortens plain words. A line with colours is cut only as a last resort, and loses them. */
 export function cut(text, most) {
   const s = oneLine(text);

@@ -70,8 +70,8 @@ test('tasks join what waits and who works, and an open one follows what happens'
   const part = { ...run(built), project: top, folder: 'one/' };
   assert.deepEqual(['one', 'two', ''].map((d) => withTasks(base, [part], path.join(top, d)).tasks.length), [1, 0, 1]);
   assert.equal(withTasks(base, [{ ...part, project: top.replaceAll(path.sep, '/'), folder: '' }], top).tasks.length, 1);
-  const state = { factories: [{ name: 'One', folder: '/one' }], at: 1, tab: 2, line: 1, status: { '/one': asks } };
-  const open = settle({ ...state, open: choices(state)[1] }, true);
+  const state = { factories: [{ name: 'One', folder: '/one' }], at: 1, tab: 2, line: 0, status: { '/one': asks } }; // it says since when it waits, so it stands before the one that doesn't
+  const open = settle({ ...state, open: choices(state)[0] }, true);
   assert.deepEqual(open.open.acts.map((a) => a.key), ['a']);
   const runs = withTasks(base, [run(did(1, 'build', 'builder', 'c', { ask: 'CSV?' }), did(2, 'build', 'person', 'you', { answer: 'CSV', next: 'build' }), did(3, 'build', 'builder', 'c', { ok: false, running: true }))], '/one');
   const later = settle({ ...open, status: { '/one': runs } });

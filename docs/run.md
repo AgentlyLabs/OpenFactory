@@ -73,13 +73,14 @@ just as [`run`](#follow-a-whole-workflow) does, and takes the next. With nothing
 | `task "<task>"` | Puts a task on the list. `--workflow <name>` can be left out when there is only one |
 | `task --first <id>`, `task --back <id>` | Puts one before the others, or takes it off the list, until it is begun. `--first` also puts one on again |
 | `tasks` | The list, and what each task waits for. `--json` for a program. `--at-once <n>` says how many tasks of a project may be in work |
+| `needs`, `answer`, `note` | What waits for you, your answer, and words for a task that goes on. [How](#what-needs-you) |
 | `agents` | Every place in every project, and the task and step it is on. `--json` for a program |
 | `look <name>` | What its agents say, step after step. Ctrl-C ends only the looking |
 | `stop <name>` | Ends the place and the step it is on, with all it started. Another place can do that step again. One that is down already stays stopped. A role or `all` works too, in every project |
 | `restart <name>` | Starts it again. A role or `all` starts only the places that went down by themselves, like after a restart of the computer |
 
 - **A task waits for you where `run` stops:** at a question, at a step of a role that neither edits nor reviews, like merging, before something you decide
-  about first, and when a step ended without a usable result. `tasks` says which, with the command that goes on: `run --on <id> --answer "..."` or `--next <step>`. A place does the rest.
+  about first, and when a step ended without a usable result. `tasks` says which, with the command that goes on, and [`needs`](#what-needs-you) lists only those, over all projects. A place does the rest.
 - **One step is only ever done by one place.** When a place is cut off, its step is done again from the last handover, but only once its agent is
   surely gone too. That agent has no time limit any more, and `stop <name>` ends it. A step that was cut off twice waits for you.
 - **A fault doesn't end a place.** Something wrong with one task, like a folder that is gone, makes that task wait for you, with the command that repairs or drops it. What was not committed in such a folder is gone.
@@ -96,6 +97,35 @@ just as [`run`](#follow-a-whole-workflow) does, and takes the next. With nothing
 - What an agent cut loose from itself is not found when you stop its place.
 - The list is in `~/.openfactory/order/`, the places are in `~/.openfactory/agents/`. Nothing cleans up for you, and the name of a place is not given twice.
 - On Windows `start` refuses. A server that ends all your programs when you sign out ends places too: on Linux with systemd, `loginctl enable-linger` prevents that.
+
+## What needs you
+
+```bash
+openfactory needs
+openfactory needs k7m2
+openfactory answer k7m2 "Green tea"
+openfactory note p3xw "Keep the old address working"
+```
+
+`needs` lists what waits for you in every project, the longest wait first. Tasks you gave with `run` are on it too. Each has a short id, its project, how long it waits, and what is asked:
+
+| Kind | What it is | How you go on |
+|---|---|---|
+| **a question** | An agent asked something | `answer <id> "<text>"`. The one who asked goes on |
+| **a yes** | A step of yours, like a merge, or one you decide about first | `answer <id> --next <step>`. `end` closes the task. A text with it reaches whoever comes next |
+| **stuck** | A step that ended without a usable result, or broke off too often | `answer <id> --next <step>` has it done again. So does `answer <id> "<words>"`, and the agent that does it gets your words |
+
+- **`needs <id>` shows one whole:** the question or the reason, the last handover, where the work is, how to see the change, and each way to go on as a command to copy.
+- **An answer starts no agent.** It is written down, and a place goes on. When none is there for that step, it says how to start one. A task of `run` joins the list with your answer, so the account of that place goes on with it.
+  One without a workflow goes on with `run --on <id> --with <worker>`, or is closed with `--next end`.
+- **Nothing old is answered.** What no longer waits, or was answered in another window, stays as it is, and the command says so. The commands of `needs <id>` carry `--at <n>`, the step the task stood at when you read it.
+  Without it, an answer goes to the question that is open now, and the command repeats that question.
+- **`note` is for a task that runs or waits its turn.** It interrupts nothing and says which step reads it. That step gets your words once, marked as yours. When it breaks off or asks you something, the one that does it again gets them too.
+  `needs <id>` and the page of the task show them.
+- **The short id is made from the long one,** so it never changes, and works wherever the long one does. When one fits two tasks, both are named and nothing happens: use the long one.
+- **Begins your text with dashes?** Put `--` before it: `answer k7m2 -- "--force is fine"`.
+- `--json` gives a program the same.
+- On the screen, the Work page has them under "Needs you": open one, read it, and answer it there. A project with something that waits joins the screen by itself, unless you took it off there.
 
 ## Choose an AI for each role
 

@@ -122,8 +122,11 @@ export function commandOf(form) {
   if (form.kind === 'preset') return !v('name') ? { missing: 'name' } : { args: [{ name: v('name'), account: v('account'), model: v('model') ?? '' }, form.was] };
   if (form.kind === 'label') return { args: [form.of, v('label') ?? ''] };
   if (form.kind === 'account') return !v('name') ? { missing: 'name' } : { args: [v('agent'), v('name')] };
-  if (form.kind === 'answer') return !v('answer') ? { missing: 'answer' } : { args: ['run', '--on', form.task, '--answer', v('answer')] };
+  // A task of the list is only answered, and a place goes on with it. Any other goes on right there.
+  const answer = ['answer', form.task, ...(form.n === undefined ? [] : ['--at', String(form.n)])];
+  if (form.kind === 'answer') return !v('answer') ? { missing: 'answer' } : form.listed ? { args: [...answer, '--', v('answer')] } : { args: ['run', '--on', form.task, '--answer', v('answer')] };
   if (form.kind === 'again') return { args: ['run', '--on', form.task, ...(form.flow ? [form.reads ? '--review-with' : '--with', v('who')] : ['--with', v('who'), '--as', form.reads ? 'reviewer' : 'builder'])] };
+  if (form.listed) return { args: [...answer, '--next', v('next'), ...(v('say') ? ['--', v('say')] : [])] };
   return { args: ['run', '--on', form.task, '--next', v('next'), ...(v('say') ? ['--answer', v('say')] : [])] };
 }
 

@@ -6,44 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { bornOf, lives, load, self, stopStep } from '../src/run.mjs';
+import { bornOf, lives, load, self, shortOf, stopStep } from '../src/run.mjs';
 import { open } from './screen.mjs';
-import { CLI, commit, project } from './helpers.mjs';
-
-// The agents here are small Node programs. None of them outlives five minutes, whatever happens to the test.
-const STAY = 'setTimeout(()=>{},300000);';
-const unix = { skip: process.platform === 'win32' };
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
-const until = async (what, ms = 40_000) => { for (const since = Date.now(); !what(); await wait(50)) assert.ok(Date.now() - since < ms, `waited too long for ${what}`); };
-const role = (name, more) => `---\nname: ${name}\ndoes: works\n${more}\n---\n# ${name}\n`;
-const PAGE = '---\nname: Page\ndoes: a\nstarts: b\ndone: c\n---\n## 1. Write\n- By: writer\n## 2. Read\n- By: editor\n- Next: write, when it is wrong\n- Next: publish, when it is fine\n## 3. Publish\n- By: lead\n- Next: end\n';
-const WRITE = "fs.appendFileSync('page.txt','x');console.log('Wrote it\\nNext: read')";
-const FINE = "console.log('Fine\\nNext: publish')";
-
-// In the process of a place a minute is a second, and how busy the computer is, the test says: tests run on busy computers too.
-const CALM = "import fs from 'node:fs';import os from 'node:os';import path from 'node:path';if(process.argv.includes('--stay')){const s=globalThis.setTimeout;globalThis.setTimeout=(f,ms,...a)=>s(f,ms===3000?20:ms>=60000&&ms<=1800000?ms/60:ms,...a);const n={user:0,nice:0,sys:0,irq:0,idle:0};os.cpus=()=>{n[fs.existsSync(path.join(process.env.OPENFACTORY_HOME,'load'))?'user':'idle']+=1e9;return [{times:{...n}}]}}";
-function rig(t, { writer = WRITE, editor = FINE, limit, files = {} } = {}) {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'of-home-'));
-  const as = (js) => ['-e', `const fs=require('fs');const told=process.argv[1];const mark=(f)=>fs.appendFileSync(${JSON.stringify(home)}+'/'+f,process.pid+'\\n');${js}`, '{task}'];
-  fs.writeFileSync(path.join(home, 'workers.json'), JSON.stringify({ workers: [{ name: 'w', command: process.execPath, run: { builder: as(writer), reviewer: as(editor) } }] }));
-  const dir = commit(project({ 'AGENTS.md': '# x\n', 'factory/factory.json': { openfactory: 1 }, 'factory/roles/writer.md': role('Writer', 'edits: yes'), 'factory/roles/editor.md': role('Editor', 'reviews: yes'), 'factory/roles/lead.md': role('Lead', 'edits: no'), 'factory/workflows/page.md': PAGE, ...files }));
-  const calm = path.join(home, 'calm.mjs');
-  fs.writeFileSync(calm, CALM);
-  const env = { ...process.env, OPENFACTORY_HOME: home, NODE_OPTIONS: `--import ${pathToFileURL(calm).href}` };
-  const call = (...args) => spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: 'utf8', env });
-  const good = (...args) => { const s = call(...args); assert.equal(s.status, 0, s.stderr); return s.stdout; };
-  if (limit) good('tasks', '--at-once', String(limit));
-  const at = (id, f) => path.join(home, 'runs', id, f);
-  const marks = (f) => { try { return fs.readFileSync(path.join(home, f), 'utf8').trim().split('\n').map(Number); } catch { return []; } };
-  if (process.platform !== 'win32') t.after(() => call('stop', 'all'));
-  const tasks = () => JSON.parse(good('tasks', '--json')).tasks;
-  return { home, dir, env, call, good, at, marks, tasks, add: (words) => good('task', words).trim().split(': ')[1], task: (id) => tasks().find((x) => x.id === id), places: () => JSON.parse(good('agents', '--json')).places,
-    steps: (id) => fs.readdirSync(path.join(home, 'runs', id)).filter((f) => /^\d+\.start$/.test(f)).map((f) => parseInt(f, 10)).sort((a, b) => a - b).map((n) => { try { const s = JSON.parse(fs.readFileSync(at(id, `${n}.json`), 'utf8')); return [s.step, s.next ?? s.ask ?? s.why]; } catch { return [JSON.parse(fs.readFileSync(at(id, `${n}.start`), 'utf8')).step, null]; } }),
-    pid: (name, n = 1) => JSON.parse(fs.readFileSync(path.join(home, 'agents', name, `${n}.start`), 'utf8')).pid };
-}
-// Ends a place the way a computer that goes down does: with its agent, and without a word.
-const cutOff = async (r, name, agent) => { const pid = r.pid(name); process.kill(pid, 'SIGKILL'); try { process.kill(-agent, 'SIGKILL'); } catch { /* it has ended */ } await until(() => !alive(pid) && !alive(agent)); };
+import { CLI, commit } from './helpers.mjs';
+import { alive, CALM, cutOff, FINE, rig, role, STAY, unix, until, wait, WRITE } from './places.mjs';
 
 test('many places that start at once do each step of a task once, back from a review too', unix, async (t) => {
   const r = rig(t, { writer: `mark('wrote');setTimeout(()=>{${WRITE}},300)`, editor: `mark('read');console.log(fs.readFileSync('page.txt','utf8').length<2?'Too thin\\nNext: write':'Fine\\nNext: publish')` });
@@ -59,7 +25,7 @@ test('many places that start at once do each step of a task once, back from a re
   assert.ok(r.places().every((p) => p.state === 'waiting'));
   assert.ok(!fs.existsSync(path.join(r.dir, 'page.txt')));
   // The step nobody was started for is the person's, who says when it is done.
-  assert.match(r.good('tasks'), new RegExp(`needs you +a page on tea\\n +${id}: "3\\. Publish" is for lead\\. Then: openfactory run --on ${id} --next end`));
+  assert.match(r.good('tasks'), new RegExp(`needs you +a page on tea\\n +${shortOf(id)}: a yes\\n +│ "3\\. Publish" is for lead\\n +Then: openfactory answer ${shortOf(id)} --next end`));
   r.good('run', '--on', id, '--next', 'end');
   assert.equal(r.task(id).state, 'done');
 });
@@ -139,7 +105,7 @@ test('a question waits in the list, and the answer is all a place needs to go on
   r.good('start', 'writer'); r.good('start', 'editor');
   await until(() => r.task(id).state === 'needs you');
   assert.equal(r.task(id).tries, undefined);
-  assert.match(r.good('tasks'), /needs an answer: Which tea\?[^\n]* Then: openfactory run --on \S+ --answer/);
+  assert.match(r.good('tasks'), /: a question\n +│ [^\n]*needs an answer: Which tea\?\n +Then: openfactory answer \S{4} "\.\.\."/);
   assert.match(r.good('run', '--on', id, '--answer', 'green tea'), /Written down/);
   await until(() => r.steps(id).at(-1)[1] === 'publish');
   assert.deepEqual(r.steps(id).map((s) => s[0]), ['write', 'write', 'write', 'read']); // the second is the person's
@@ -307,7 +273,7 @@ test('what is wrong with one task is said at that task, and the others go on', u
   assert.equal(r.task(tree), undefined);
   assert.deepEqual([gone, half].map((id) => r.task(id).state), ['needs you', 'needs you']);
   const text = r.good('tasks');
-  assert.match(text, new RegExp(`needs you +gone\\n +${gone}: Its folder \\S+ is gone\\. Then: openfactory task --back ${gone}`));
+  assert.match(text, new RegExp(`needs you +gone\\n +${shortOf(gone)}: stuck\\n +│ Its folder \\S+ is gone\\n +Then: openfactory task --back ${shortOf(gone)}`));
   assert.match(text, /task\.json can't be read/);
   // The command it names makes a lost worktree again, and the work goes on.
   fs.rmSync(r.at(last, 'work'), { recursive: true });
@@ -320,6 +286,7 @@ test('what is wrong with one task is said at that task, and the others go on', u
   await until(() => r.steps(last).at(-1)[1] === 'publish');
   for (const id of [gone, half]) r.good('task', '--back', id);
   assert.deepEqual([gone, half].map((id) => r.task(id).state), ['taken back', 'taken back']);
+  fs.writeFileSync(path.join(r.home, 'load'), ''); // so that no place begins it before it is put first and looked at
   r.good('task', '--first', r.add('one more'));
   assert.deepEqual(r.places().map((p) => p.state), ['waiting', 'waiting']);
 });
@@ -355,7 +322,7 @@ test('a worker that breaks off costs no task, and its place tries again later', 
   await until(() => r.marks('tried').length === 3);
   await until(() => r.places()[0].why);
   assert.ok(r.tasks().every((x) => ['next', 'waiting'].includes(x.state)), JSON.stringify(r.tasks()));
-  assert.match(r.good('tasks'), /Broke off once: ended with code 1[^\n]*\. No writer goes on now\. writer-1: w broke off: said nothing at the end/);
+  assert.match(r.good('tasks'), /Broke off once:\n +│ ended with code 1[^\n]*\n +No writer goes on now\. writer-1:\n +│ w broke off: said nothing at the end/);
   fs.writeFileSync(path.join(r.home, 'up'), '');
   await until(() => all.every((id) => r.steps(id).at(-1)?.[1] === 'read'));
 });
