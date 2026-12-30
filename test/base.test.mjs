@@ -212,3 +212,35 @@ test('every test file takes the session out before it loads anything else', () =
   const late = fs.readdirSync(dir).filter((f) => f.endsWith('.test.mjs') && /^import .*$/m.exec(fs.readFileSync(path.join(dir, f), 'utf8'))?.[0] !== "import './tmp.mjs';");
   assert.deepEqual(late, []);
 });
+
+// A real test that starts a runner with a worker, cut off while both are at work: by a signal, as a time limit and Ctrl+C do, or by its own failed check.
+const FAILS = `data:text/javascript,${encodeURIComponent("import assert from 'node:assert/strict'; assert.match = () => { throw new Error('made to fail'); };")}`;
+for (const [how, signal, args] of [['stopped by a time limit', 'SIGTERM', []], ['stopped with Ctrl+C', 'SIGINT', []], ['that fails halfway', null, ['--import', FAILS]]]) {
+  test(`a test ${how} leaves no program running`, { skip: process.platform === 'win32' }, async () => {
+    const env = { ...process.env }; delete env.NODE_TEST_CONTEXT; // or it takes itself for a part of this run
+    const top = fs.mkdtempSync(path.join(os.tmpdir(), 'of-cut-'));
+    for (const key of ['TMPDIR', 'TMP', 'TEMP']) env[key] = top;
+    const child = spawn(process.execPath, [...args, '--test-name-pattern=a step that was killed is on record', fileURLToPath(new URL('./run.test.mjs', import.meta.url))], { stdio: 'ignore', env });
+    let ended = false; child.once('exit', () => { ended = true; });
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    const until = async (what, ms) => { for (const from = Date.now(); Date.now() - from < ms; await wait(10)) if (what()) return true; return false; };
+    // The runner writes down its own number and the one of its worker.
+    const started = () => { try {
+      const at = path.join(top, fs.readdirSync(top)[0]); const home = path.join(at, fs.readdirSync(at).find((n) => n.startsWith('of-home-')), 'runs');
+      const run = path.join(home, fs.readdirSync(home)[0]);
+      if (!fs.existsSync(path.join(run, 'work', 'half.txt'))) return null; // the first thing the worker does
+      return { runner: JSON.parse(fs.readFileSync(path.join(run, '1.start'), 'utf8')).pid, worker: Number(fs.readFileSync(path.join(run, '1.pid'), 'utf8')) };
+    } catch { return null; } };
+    const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    let its;
+    const clear = () => { for (const pid of [child.pid, its?.runner, its?.worker]) if (pid) try { process.kill(pid, 'SIGKILL'); } catch { /* gone already */ } };
+    process.on('exit', clear);
+    try {
+      assert.ok(await until(() => { its = started(); return its?.worker; }, 20_000), 'the worker never started');
+      if (signal) child.kill(signal);
+      await until(() => ended, 5000);
+      await until(() => !alive(its.runner) && !alive(its.worker), 5000);
+      assert.deepEqual({ ended, left: Object.keys(its).filter((k) => alive(its[k])) }, { ended: true, left: [] });
+    } finally { clear(); process.off('exit', clear); }
+  });
+}
