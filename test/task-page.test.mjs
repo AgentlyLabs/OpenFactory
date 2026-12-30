@@ -17,6 +17,7 @@ import { load, reported, said, standing } from '../src/run.mjs';
 import { choices, frame, readToEnd } from '../src/screen.mjs';
 import { taskLine, taskOf } from '../src/tasks.mjs';
 import { CLI, project } from './helpers.mjs';
+import { waitFor } from './wait.mjs';
 
 const now = Date.parse('2026-12-26T12:00:00Z');
 const began = '2026-12-26T11:50:00Z';
@@ -299,8 +300,7 @@ test('while it works its steps can be read, and nothing can be said to it', { sk
   const r = rig();
   const child = spawn(process.execPath, [CLI, 'run', 'SLEEP'], { cwd: r.dir, env: r.env, stdio: 'ignore' });
   const over = new Promise((done) => child.on('exit', done));
-  let live = null;
-  for (let i = 0; i < 100 && live?.items[0]?.state !== 'done'; i++) { await new Promise((w) => setTimeout(w, 100)); try { live = r.within(() => liveOf(load(r.id()))); } catch { /* not there yet */ } }
+  const live = await waitFor(() => { try { const l = r.within(() => liveOf(load(r.id()))); return l?.items[0]?.state === 'done' && l; } catch { return null; /* not there yet */ } }, 'its first step');
   assert.deepEqual(live.items.map((i) => [i.what, i.state]), [['Read a.txt', 'done']]);
   assert.match(r.go('--on', r.id(), '--say', 'hello').stderr, /can't reach it before it ends/);
   child.kill('SIGTERM');

@@ -182,7 +182,7 @@ test('every test file keeps its folders in one that goes with it', () => {
 // A busy computer takes many times as long. So what will come is waited for in one way, which looks until it is there and gives up late.
 test('no test counts its own looks at what will come, or gives it a time of its own', () => {
   const dir = path.dirname(fileURLToPath(import.meta.url));
-  const short = [/\bfor \(let (\w+) = 0; \1 < \d+\b.*\bsetTimeout\(/, /\bPromise\.race\(.*\bsetTimeout\(/, /\bsetTimeout\(endAll,/];
+  const short = [/\bfor \(let (\w+) = 0; \1 < \d+\b.*\bsetTimeout\(/, /\bwhile \(.*\bsetTimeout\(/, /\bPromise\.race\(.*\bsetTimeout\(/, /\bsetTimeout\(endAll,/];
   const found = fs.readdirSync(dir).filter((f) => f.endsWith('.mjs')).flatMap((f) => read(dir, f).split('\n').flatMap((l, i) => (!l.includes('const short = [') && short.some((r) => r.test(l)) ? [`${f}:${i + 1}`] : [])));
   assert.deepEqual(found, []);
 });

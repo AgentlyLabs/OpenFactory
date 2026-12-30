@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { waitFor } from './wait.mjs';
 
 const top = fs.mkdtempSync(path.join(os.tmpdir(), 'of-more-'));
 process.env.OPENFACTORY_HOME = path.join(top, 'of');
@@ -87,7 +88,7 @@ test('the programs are asked and answer in their own way', { skip: process.platf
     assert.ok(!kinds().some((k) => k.value === 'antigravity')); // one for each computer
     const talk = async (agent, command, words) => {
       const id = newChatIn(top, words, new Date(Date.now() + (agent === 'antigravity' ? 5000 : 0)));
-      for (const w of [words, 'and now?']) { send(id, row(agent, command), w, { file: path.join(bin, command), env: process.env }); for (let i = 0; i < 200 && !chatOf(id).turns.at(-1).done; i++) await new Promise((r) => setTimeout(r, 25)); for (let i = 0; i < 200 && chatOf(id).running; i++) await new Promise((r) => setTimeout(r, 25)); }
+      for (const w of [words, 'and now?']) { send(id, row(agent, command), w, { file: path.join(bin, command), env: process.env }); await waitFor(() => { const c = chatOf(id); return c.turns.at(-1).done && !c.running; }, 'the end of the answer'); }
       return chatOf(id).turns.map((t) => [t.items.at(-1)?.text, t.session]);
     };
     const [one, two] = await talk('grok-build', 'grok', '--always-approve "hi"');

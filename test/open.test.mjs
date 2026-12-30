@@ -13,6 +13,7 @@ import { pace, paceOfList, paces, verdict } from '../src/pace.mjs';
 import { arrange, choices, frame, inside, opening, page, readToEnd, settle, TABS, topOf } from '../src/screen.mjs';
 import { watch } from '../src/watch.mjs';
 import { CLI, complete, project } from './helpers.mjs';
+import { waitFor } from './wait.mjs';
 
 const now = Date.parse('2026-12-25T12:00:00Z');
 const fine = { at: now, rows: [{ id: 'a', title: 'Rules', state: 'pass' }], findings: [], numbers: [], working: [], needs: [], problems: [], pace: null };
@@ -325,16 +326,16 @@ test('a status command is never a program of the project, nor finds one', { skip
 test('a command that hangs, or leaves something running, ends with what it started', { skip: process.platform === 'win32' }, async () => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'of-hang-')));
   const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-  const gone = async (pid) => { for (let i = 0; i < 40 && alive(pid); i += 1) await new Promise((r) => { setTimeout(r, 50); }); return !alive(pid); };
+  const gone = (pid) => waitFor(() => !alive(pid), `the end of ${pid}`);
   const pid = () => Number(fs.readFileSync(path.join(dir, 'pid'), 'utf8'));
   const sh = (script, o) => ask('sh', ['-c', script], dir, o);
-  assert.match((await sh('sleep 60 & echo $! > pid; wait', { ms: 700 })).error, /no answer in 0.7 s/);
+  assert.match((await sh('sleep 600 & echo $! > pid; wait', { ms: 700 })).error, /no answer in 0.7 s/);
   assert.ok(await gone(pid()));
-  assert.deepEqual(await sh('sleep 60 & echo $! > pid; echo "{}"'), { value: {} });
+  assert.deepEqual(await sh('sleep 600 & echo $! > pid; echo "{}"'), { value: {} });
   assert.ok(await gone(pid()));
   fs.rmSync(path.join(dir, 'pid'));
-  const waits = sh('sleep 60 & echo $! > pid; wait');
-  while (!fs.existsSync(path.join(dir, 'pid')) || !pid()) await new Promise((r) => { setTimeout(r, 20); });
+  const waits = sh('sleep 600 & echo $! > pid; wait');
+  await waitFor(() => fs.existsSync(path.join(dir, 'pid')) && pid(), 'its number');
   endAll();
   assert.equal((await waits).error, 'stopped');
   assert.ok(await gone(pid()));
