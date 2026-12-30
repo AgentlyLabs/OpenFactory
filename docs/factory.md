@@ -106,6 +106,26 @@ Everything else under the heading is text for whoever does it: only a line that 
 code block or a comment. Numbers in front of a step's name and capital letters don't
 matter.
 
+## A workflow with a time
+
+These lines at the top of a workflow let it start by itself, [once you said yes to them](run.md#work-that-starts-at-its-time) with `openfactory schedule on <workflow>`. An `upkeep` could have:
+
+```text
+every: Monday 08:00
+until: 18:00
+at most: 90 minutes
+leaves: 50 percent
+```
+
+| At the top | Means |
+|---|---|
+| `every` | When it comes, in the time of the computer: a day of the week, `day` or `weekday` (Monday to Friday) with a time like `07:30`, or `6 hours` |
+| `until` | After this time that day's run isn't begun any more. One before the time of `every` means the next morning. Not with hours |
+| `at most` | How many minutes agents may work on one run, all its steps and rounds together |
+| `leaves` | How much of the plan has to be left to begin. Without it: 30 percent |
+
+It has to have a way to its end without a person for when nothing needs doing: a first step that looks, with `- Next: end, when nothing needs doing`, or a step that may change something, which can say that nothing has to. A department's workflow can't have a time.
+
 ## An extension
 
 Roles and workflows are the same for any kind of work. What differs is what they build on: a team that ships code has a host, one that writes
@@ -355,6 +375,7 @@ build on. It is new and has not run on real pages yet, so read it as a start. It
 | An agent's own file that lets a role do what its page says it doesn't, or the other way round | `instructions` fails |
 | A line under `## Refuses` it doesn't know, a role there that doesn't exist, a rule that an AI in use here isn't told about, and a hook for it that points to nothing | `instructions` fails |
 | A script for the rules that is older than this version's, or was changed by hand | worth a look |
+| A time nobody can read, a limit that isn't one, and a workflow with a time that can't end without a person when nothing needs doing | `instructions` fails |
 | A board without `list` or `take`, a placeholder we don't fill in or as the first word, a sign nobody can see in a command, or a second board | `instructions` fails |
 | A step that uses what its role doesn't reach, or that should ask a person and doesn't, and a secret that isn't just a name | `instructions` fails |
 | A way through a workflow on which nobody else reads what a role made, and which way that is | `second-review` fails |

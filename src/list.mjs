@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { boardOn, PAUSES, takeCard, tellCard, unheard } from './board.mjs';
 import { factoryOf, flowOf, whereTo } from './flow.mjs';
-import { clean } from './keys.mjs';
-import { begin, bornOf, breaks, claim, folderFor, home, keepNew, list, lives, load, MOST_BREAKS, newTask, own, self, shortOf, undo } from './run.mjs';
-import { LOST, plain, standsAt } from './tasks.mjs';
+import { clean, seen as visible } from './keys.mjs';
+import { begin, bornOf, breaks, claim, folderFor, home, keepNew, list, lives, load, MOST_BREAKS, newTask, own, self, shortOf, spent, standing, undo } from './run.mjs';
+import { beginsWith, dueNow, nextOf, onTime, projectsAgreed, timedOf, TIMES, WEEK } from './schedule.mjs';
+import { LOST, OVER, plain, standsAt } from './tasks.mjs';
 
 const json = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 const known = new Map();
@@ -18,7 +19,7 @@ function order() {
   if (at !== from) { known.clear(); [top, from] = [0, at]; }
   if (!top && fs.existsSync(at)) top = Math.max(0, ...fs.readdirSync(at).filter((f) => /^\d+\.json$/.test(f)).map((f) => parseInt(f, 10)));
   while (fs.existsSync(path.join(at, `${top + 1}.json`))) top += 1;
-  for (let n = 1; n <= top; n += 1) if (!known.has(n)) { const e = json(path.join(at, `${n}.json`)); if (typeof e?.id === 'string' && typeof e.does === 'string') known.set(n, { ...e, n }); }
+  for (let n = 1; n <= top; n += 1) if (!known.has(n)) { const e = json(path.join(at, `${n}.json`)); if ((typeof e?.id === 'string' && typeof e.does === 'string') || e?.does === 'left') known.set(n, { ...e, n }); }
   return [...known.values()].sort((a, b) => a.n - b.n);
 }
 /** Writes down what `choose` says to, given every decision so far, or nothing. */
@@ -48,7 +49,7 @@ function read(t) {
   if (last.does === 'back') return { ...about, state: 'taken back', since: last.at };
   if (run.base) {
     const its = { ...about, branch: run.branch, folder: run.work };
-    if (isOver(t)) return { ...its, state: 'done', since: last.at };
+    if (isOver(t)) return { ...its, state: standing(run.steps).at(-1)?.over ? OVER : 'done', since: last.at };
     if (!fs.existsSync(path.join(run.work, '.git'))) return { ...its, state: 'needs you', damaged: true, why: `Its folder ${run.work} is gone, and with it what was not committed`, repair: `git -C "${run.project}" worktree add -f "${run.work}" ${run.branch}`, since: last.at };
     return { ...its, ...standsAt(run), passes: !!run.steps.at(-1)?.passes, room: hasRoom(run, entries), last: run.last };
   }
@@ -76,7 +77,7 @@ function statusOf(t) {
 // Those in work first, in the order they were begun, then those that wait: what was put first, the newest such word before the others.
 function tasksOf(all, look, keep = () => true) {
   const by = new Map();
-  for (const e of all) { const t = by.get(e.id) ?? { id: e.id, project: e.project, words: e.words ?? e.id, entries: [], first: 0, open: 0 }; t.entries.push(e); if (e.does === 'first') t.first = e.n; if (e.does === 'open') t.open ||= e.n; by.set(e.id, t); }
+  for (const e of all) if (e.id) { const t = by.get(e.id) ?? { id: e.id, project: e.project, words: e.words ?? e.id, entries: [], first: 0, open: 0 }; t.entries.push(e); if (e.does === 'first') t.first = e.n; if (e.does === 'open') t.open ||= e.n; by.set(e.id, t); }
   const tasks = [...by.values()].filter((t) => t.entries.at(-1).does !== 'refused' && keep(t)).map((t) => ({ ...t, ...look(t) }));
   return [...tasks.filter((t) => t.state !== 'waiting').sort((a, b) => a.open - b.open), ...tasks.filter((t) => t.state === 'waiting').sort((a, b) => b.first - a.first)];
 }
@@ -99,10 +100,59 @@ export function needs() {
   return [...all, ...more].filter((t) => t.state === 'needs you').sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
 }
 
+// How a run by schedule ended, in `why`. `none` when it brought nothing, and `open` while nobody can say yet.
+function fared(t, now) {
+  if (t.state === 'needs you' && t.kind === 'stuck') return { none: true, why: `got stuck: ${t.why}` };
+  if (t.state === 'needs you') return { ...(now - Date.parse(t.since) > WEEK ? { none: true } : { open: true }), why: `waits for you${now - Date.parse(t.since) > WEEK ? ' for more than a week' : ''}: ${t.asked}` };
+  if (t.state === 'taken back') return { open: true, why: 'taken off the list by you' };
+  if (t.state === OVER) return { none: true, why: 'out of time' };
+  if (t.state !== 'done') return { open: true, why: t.state === 'working' ? 'at work' : 'goes on when a place takes it' };
+  const { flow, steps: all } = load(t.id);
+  const steps = standing(all);
+  const [last, before] = [steps.at(-1), steps.findLast((s) => s.role !== 'person')];
+  // The end is the person's to say only where the page has it. Closed anywhere else, the work did not go through.
+  if (last.role === 'person' && !(before?.ok && !before.ask && flow.steps.find((s) => s.id === last.step)?.next.some((n) => n.to === 'end'))) return { none: true, why: 'you closed it before it was through' };
+  if (last.role === 'person' || steps.some((s) => s.changed)) return { why: 'done' };
+  // Asked for in the first line: before the last one, a project may want a line of its own.
+  const reason = last.nothing ?? last.handover.trim().split('\n').slice(0, -1)[0]?.trim();
+  return reason ? { why: `nothing needed doing: ${visible(clean(reason)).replace(/\.$/, '').slice(0, 200)}` } : { none: true, why: 'said that nothing needed doing, and not why' };
+}
+/** The runs of a workflow by its schedule, the oldest first, and what was left out. */
+function runsOf(all, w, now) {
+  const mine = all.filter((e) => e.project === w.project && e.schedule === w.id);
+  const had = new Set(mine.filter((e) => e.id).map((e) => e.day));
+  return mine.flatMap((e) => (e.id ? [runOf(all, e, now)] : e.open && had.has(e.day) ? [] : [{ began: e.at, out: true, why: `${e.open ? 'not begun' : 'left out'}: ${e.why}` }]));
+}
+function runOf(all, e, now) {
+  const t = tasksOf(all.filter((x) => x.id === e.id), statusOf)[0];
+  let seconds = 0;
+  try { seconds = spent(load(e.id)); } catch { /* what is wrong with it is said already */ }
+  return { id: e.id, short: shortOf(e.id), began: e.at, seconds: Math.round(seconds), ...fared(t, now) };
+}
+// Counted from the yes on, so a new yes begins anew. One that still comes to a result ends the pause too. Read from the newest back, and only as far as
+// it takes: the places ask this again and again.
+function brought(all, w, now) {
+  const none = [];
+  for (const e of all.filter((x) => x.id && x.project === w.project && x.schedule === w.id && Date.parse(x.at) >= w.since).reverse()) {
+    const r = runOf(all, e, now);
+    if (!r.none && !r.open) break;
+    if (r.none && none.unshift(r) === TIMES) return { none };
+  }
+  return {};
+}
+const dueOf = (all, w, now) => dueNow(w.time, { now, since: w.since, had: all.filter((e) => e.project === w.project && e.schedule === w.id && !e.open && Date.parse(e.at) >= w.since).map((e) => e.day) });
+/** Every workflow of a project with a time: its yes, its runs, when it is due and comes next, and in `none` those it paused for. */
+export function schedules(project, now = Date.now()) {
+  const all = order();
+  return timedOf(project).map((w) => { const runs = runsOf(all, w, now); return { ...w, role: beginsWith(w).role, runs, next: nextOf(w.time, { now, since: w.since }), ...(w.yes === 'on' ? { due: dueOf(all, w, now), ...brought(all, w, now) } : {}) }; });
+}
+/** The schedules that wait for the person, over all projects: paused, or with a page that changed. */
+export const waitingSchedules = () => projectsAgreed().flatMap((p) => { try { return fs.existsSync(p) ? schedules(p).filter((w) => w.none || w.yes === 'changed') : []; } catch { return []; } });
+
 /** The long name of a task, from its short or its long one. What is neither comes back as it is, for whoever asked to refuse. */
 export function taskId(word) {
   const at = path.join(home(), 'runs');
-  const all = [...new Set([...(fs.existsSync(at) ? fs.readdirSync(at) : []).filter((f) => fs.existsSync(path.join(at, f, 'task.json'))), ...order().map((e) => e.id)])];
+  const all = [...new Set([...(fs.existsSync(at) ? fs.readdirSync(at) : []).filter((f) => fs.existsSync(path.join(at, f, 'task.json'))), ...order().map((e) => e.id).filter(Boolean)])];
   if (all.includes(word)) return word;
   const some = all.filter((id) => shortOf(id) === word.toLowerCase());
   if (some.length > 1) throw new Error(`${word} fits ${some.length === 2 ? 'two' : some.length} tasks: ${some.join(' and ')}. Nothing was changed. Use the long one`);
@@ -166,11 +216,43 @@ export function taker({ name, project, role }) {
   const isFree = (all, card) => { const its = new Map(all.filter((e) => e.project === project && e.card === card).map((e) => [e.id, all.findLast((x) => x.id === e.id)])); return [...its.values()].every((e) => e.does === 'refused' && Math.abs(Date.now() - Date.parse(e.at)) > AGAIN); };
   const fits = (all, limit) => tasksOf(all, look, here).filter((t) => inWork(t) || (t.card && t.begins)).length < limit;
   const fresh = (id) => { seen.delete(id); return tasksOf(order().filter((e) => e.id === id), look)[0]; };
+  // The runs of this project that `run` began and that are not over. One that is over is read again only when a file was added.
+  const past = new Map();
+  function offList(all) {
+    const [at, on] = [path.join(home(), 'runs'), new Set(all.map((e) => e.id))];
+    return (fs.existsSync(at) ? fs.readdirSync(at) : []).filter((id) => !on.has(id)).flatMap((id) => {
+      const n = files(id);
+      if (past.get(id) === n) return [];
+      try { const r = load(id); if (!r.listed && r.project === project && !['done', OVER].includes(standsAt(r).state)) return [r]; past.set(id, n); } catch { /* one that can't be read holds up nothing */ }
+      return [];
+    });
+  }
+  // A task of this workflow that is not over, whoever gave it, also one that `run` began.
+  const openOf = (all, w) => tasksOf(all, look, here).find((t) => !['done', OVER].includes(t.state) && (t.workflow === w.id || t.entries[0].schedule === w.id))
+    ?? offList(all).find((r) => r.flow?.id === w.id);
+  const isDue = (all, w, day) => { const slot = dueOf(all, w, Date.now()); return slot && (!day || slot.day === day) ? slot : null; };
+  const leaveOut = (w, day, why, more) => decide((all) => (!isDue(all, w, day) || (more && all.some((e) => e.project === project && e.schedule === w.id && e.day === day && e.open)) ? null : { does: 'left', id: null, project, schedule: w.id, day, why, ...more }));
   return {
+    /** A workflow whose time has come, when there is nothing else to do and none of its tasks is open. `may` says which are asked. */
+    due(limit, may = () => true) {
+      const all = order();
+      if (choose(all, limit) || !fits(all, limit)) return undefined;
+      for (const w of onTime(project)) {
+        const slot = may(w.id) && isDue(all, w);
+        if (!slot || openOf(all, w) || brought(all, w, Date.now()).none) continue;
+        const way = beginsWith(w);
+        if (way.role === role) return { id: `${w.id} ${slot.day}`, begins: true, due: { ...w, ...way, day: slot.day } };
+      }
+      return undefined;
+    },
+    /** Writes down each run that is left out because an earlier one is still open. This is looked at during a step too. */
+    leaveOut() { const all = order(); for (const w of onTime(project)) { const slot = isDue(all, w); const open = slot && openOf(all, w); if (open) leaveOut(w, slot.day, `${shortOf(open.id)} of the same workflow was not over`); } },
+    /** Writes down once that a run could not begin, because the plan had no room. It still can, as long as its time is not over. */
+    noRoom: ({ due: w }, why) => leaveOut(w, w.day, why, { open: true }),
     /** What there is to do, if anything. */
     next(limit) {
       const all = order();
-      for (const t of tasksOf(all, look, here)) if (t.state === 'done') decide((now) => (now.findLast((e) => e.id === t.id && e.does === 'done')?.steps === t.last ? null : { does: 'done', id: t.id, project, steps: t.last }));
+      for (const t of tasksOf(all, look, here)) if (['done', OVER].includes(t.state)) decide((now) => (now.findLast((e) => e.id === t.id && e.does === 'done')?.steps === t.last ? null : { does: 'done', id: t.id, project, steps: t.last }));
       return choose(all, limit);
     },
     /** Whether one more card may be begun. */
@@ -203,9 +285,16 @@ export function taker({ name, project, role }) {
       }
     },
     /** The task to do a step of, with its folder made and its card taken, or `only` this one. Null when there is none any more. */
-    async take(limit, only) {
+    async take(limit, only, due) {
       let t;
-      decide((all) => { t = choose(all, limit, only); return !t || t.room && !t.begins ? null : { does: 'open', id: t.id, project, place: name, steps: t.begins ? 0 : load(t.id).last, ...self() }; });
+      if (due) {
+        const { day, flow, time } = due;
+        const id = newTask(project, `${due.name}: ${due.does}`, { flow, listed: true, schedule: { every: time.says.every, ...(time.most ? { most: time.most } : {}) } });
+        // All of it is asked again with every decision so far known, so of two places only one begins it.
+        const may = (all) => isDue(all, due, day) && !choose(all, limit) && fits(all, limit) && !openOf(all, due) && onTime(project).some((w) => w.id === due.id && w.since === due.since);
+        if (!decide((all) => (may(all) ? { does: 'open', id, project, words: due.name, schedule: due.id, day, place: name, steps: 0, ...self() } : null))) { undo(id); return null; }
+        t = { ...fresh(id), begins: true };
+      } else decide((all) => { t = choose(all, limit, only); return !t || t.room && !t.begins ? null : { does: 'open', id: t.id, project, place: name, steps: t.begins ? 0 : load(t.id).last, ...self() }; });
       if (!t) return null;
       if (t.begins) try {
         const { card } = load(t.id);

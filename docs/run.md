@@ -84,6 +84,7 @@ just as [`run`](#follow-a-whole-workflow) does, and takes the next. With nothing
 | `task --first <id>`, `task --back <id>` | Puts one before the others, or takes it off the list, until it is begun. `--first` also puts one on again |
 | `tasks` | The list, and what each task waits for. `--json` for a program. `--at-once <n>` says how many tasks of a project may be in work |
 | `board` | The board your team has: `on` lets places take cards from it. [How](#work-from-your-board) |
+| `schedule` | The workflows that start at their time: `on <workflow>` is your yes. [How](#work-that-starts-at-its-time) |
 | `needs`, `answer`, `note` | What waits for you, your answer, and words for a task that goes on. [How](#what-needs-you) |
 | `agents` | Every place in every project, and the task and step it is on. `--json` for a program |
 | `allow <worker>` | Lets an account stand in when the worker of a place has no room. [How](#when-a-plan-runs-out) |
@@ -131,6 +132,29 @@ writes on it how it goes, and closes it at the end.
 - **After each step the card gets a note:** which step, who did it, how it ended and what comes next, or what it waits for. That includes a question an agent asks. At the end it gets the last handover. Whoever reads the board reads this.
 - **A board that doesn't answer stops no work.** What it should have heard is tried again after 1, 5, 15 and 60 minutes, then every four hours. `tasks` and `board` say what is owed.
 - **`off` while a task is in work:** the work goes on. What the card should hear waits until the board is on again.
+
+## Work that starts at its time
+
+```bash
+openfactory schedule
+openfactory schedule on upkeep
+openfactory schedule off upkeep
+```
+
+[A page of your factory](factory.md#a-workflow-with-a-time) says when a workflow comes, like `every: Monday 08:00`. A place with nothing to do then begins it, as a task like any other.
+
+- **Nothing starts before your yes.** `schedule on` agrees to exactly this time and these limits, for this project on this computer. When the page changes one of them, it waits for a new yes, and `needs` shows both.
+  The page counts as it was last committed.
+- **`schedule` shows each one:** when it comes next, how the last runs ended, how long agents worked on them, and how much is left of the plan. When no place runs, nothing starts, and it says so.
+- **A place has to run,** for the role of the first step. There is no other timer. Was the computer off or asleep? Then it starts once when a place is there again, however many runs were missed, unless `until` has passed.
+- **Never twice at once.** While a task of the same workflow is not over, whoever gave it, the next run is left out, and `schedule` says so. One that waits for you counts too.
+- **Your own work goes first,** and the plan has to have room: at least 30% of its nearest limit, or what `leaves` says. With less it waits for room, until `until` or its next time. An account that doesn't say how much is left doesn't hold it up.
+- **`at most` counts the time agents work,** in all steps together, and not how long the task waits for a place or for you. Then the step at work is stopped, its work stays, and the task ends as "out of time". It asks you nothing. When you go on with it, it has no
+  limit any more.
+- **It pauses itself after three runs in a row without a result,** and `needs` says why each of them ended. `schedule on` has it go on, `schedule off` ends it. A result is a change that went through its workflow, or a reason why nothing needed doing. A run that failed, got
+  stuck, ran out of time, was closed halfway or waited for you for more than a week is none. One that was left out doesn't count. When one of the three still comes to a result, the pause ends too.
+- **It says yes to nothing.** A step of yours, or a question, waits for you as always.
+- **When the clock is changed twice a year, no run is lost and none comes twice.** A time in the hour that is missing comes an hour later that day, and one in the hour that comes twice comes the first time. With hours, like `6 hours`, the time between two runs stays the same, counted from your yes.
 
 ## When a plan runs out
 

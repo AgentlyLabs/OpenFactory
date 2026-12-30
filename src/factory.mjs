@@ -12,7 +12,7 @@ const MOST = 50; // pages of each kind, and steps on a page
 const LONG = 300; // letters in one fact
 const FIELDS = {
   roles: { needs: ['name', 'does'], may: ['never', 'use', 'edits', 'reviews', 'hands-to', 'reaches', 'at-once', 'model'] },
-  workflows: { needs: ['name', 'does', 'starts', 'done'], may: [] },
+  workflows: { needs: ['name', 'does', 'starts', 'done'], may: ['every', 'until', 'at most', 'leaves'] },
   extensions: { needs: ['name', 'does', 'kind'], may: ['secrets', 'asks', 'list', 'take', 'note', 'close', 'workflow'] },
 };
 /** The folders of a factory that hold pages. */
@@ -85,6 +85,30 @@ function boardIn(head, say) {
   return { commands, ...(head.workflow ? { workflow: slug(head.workflow) } : {}) };
 }
 
+// The lines of a time, also with a capital letter or a space too many: a limit that is passed over without a word would be no limit.
+const TIMED = /^(every|until|at(?:[^\S\n]|-)*most|leaves)[^\S\n]*:/gim;
+// A limit that is passed over all the same: without its colon, in quotes, or set in, where it belongs to the line above it.
+const LOOSE = /^(?!(?:until|at(?:[^\S\n]|-)*most|leaves)[^\S\n]*:)[^\S\n]*["'-]?[^\S\n]*(?:until|at(?:[^\S\n]|-)*most|leaves)\b["' \t:]*\d.*$/im;
+const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+/** When a workflow starts by itself, and its limits. `says` has the lines as they stand there, for that is what a person agrees to. Null without a time. */
+function timeIn(head, say) {
+  const [every, until, most, leaves] = FIELDS.workflows.may.map((k) => head[k]);
+  const lost = Object.entries({ until, 'at most': most, leaves }).filter(([, v]) => v !== undefined).map(([k]) => k);
+  if (every === undefined) { if (lost.length) say(`"${lost[0]}" goes with a time, and this workflow has none: add "every".`); return null; }
+  const clock = (v) => { const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(v ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const [day, at] = every.toLowerCase().split(/\s+/);
+  const hours = Number(/^([1-9]\d{0,2}) hours?$/i.exec(every)?.[1] ?? 0);
+  const on = day === 'day' ? DAYS.map((_, i) => i) : day === 'weekday' ? [1, 2, 3, 4, 5] : [DAYS.indexOf(day)];
+  if (!hours && (on[0] < 0 || clock(at) === null || every.split(/\s+/).length > 2)) say(`"every" is a time nobody can read: "${every.slice(0, 40)}". Write it like "Monday 08:00", "day 01:00", "weekday 07:30" or "6 hours".`);
+  if (until !== undefined && hours) say('"until" goes with a time of the day, and not with hours.');
+  else if (until !== undefined && (clock(until) === null || clock(until) === clock(at))) say(`"until" has to be another time of the day, like 06:00, and not "${until.slice(0, 40)}".`);
+  const minutes = /^([1-9]\d{0,3}) minutes?$/i.exec(most ?? '')?.[1];
+  if (most !== undefined && !minutes) say(`"at most" has to be a number of minutes, like "90 minutes", and not "${most.slice(0, 40)}".`);
+  const percent = /^(\d{1,2}|100) ?(?:percent|%)$/i.exec(leaves ?? '30 percent')?.[1];
+  if (percent === undefined) say(`"leaves" has to be a part of the plan, like "50 percent", and not "${leaves.slice(0, 40)}".`);
+  return { ...(hours ? { hours } : { on, at: clock(at) }), ...(until === undefined ? {} : { until: clock(until) }), ...(minutes ? { most: Number(minutes) } : {}), leaves: Number(percent), says: Object.fromEntries(Object.entries({ every, until, 'at most': most, leaves }).filter(([, v]) => v !== undefined)) };
+}
+
 /** `list` holds the names of the files under the factory's folder, `read` gives one of them. A department may use the extensions of the
  * factory it stands in, which are `shared`. `home` is the folder, for a message that names a second page. */
 export function readFactory(list, read, main, home) {
@@ -105,7 +129,8 @@ export function readFactory(list, read, main, home) {
       const id = slug(clean(file.slice(kind.length + 1, -3)));
       const say = bad(file);
       const text = read(file).split(/\r?\n/).map(clean).join('\n'); // before anything is taken from it, so nothing taken can hold a key
-      const head = frontmatter(text);
+      const head = frontmatter(kind === 'workflows' ? text.replace(TIMED, (_, k) => `${/^at/i.test(k) ? 'at-most' : k.toLowerCase()}:`) : text);
+      if (head?.['at-most'] !== undefined) { head['at most'] = head['at-most']; delete head['at-most']; }
       if (!id || !NAME.test(kind === 'extensions' ? `x${id}` : id) || id === 'person') { say(`Needs a file name of letters, numbers and dashes${kind === 'extensions' ? '' : ' that starts with a letter'}, and "person" is taken.`); return []; }
       if (taken.has(id)) { say(`Is the second page called "${id}".`); return []; }
       taken.add(id);
@@ -173,7 +198,15 @@ export function readFactory(list, read, main, home) {
     for (const s of steps) if (!ahead.has(s.id)) say(`No step leads to "${s.id}". Add a line to the step before it: "- Next: ${s.id}, when ...".`, s.line);
     const stuck = steps.filter((s) => ahead.has(s.id) && !back.has(s.id));
     if (stuck.length) say(`The work never gets to the end from here: ${stuck.map((s) => `"${s.id}"`).join(', ')}. The last of them needs "- Next: end".`, stuck[0].line);
-    return [id, { id, file, name: head.name || id, does: head.does || '', steps }];
+    const time = timeIn(head, say);
+    const loose = time && LOOSE.exec(text.split(/^---\s*$/m)[1])?.[0].trim();
+    if (loose) say(`Nothing reads the line "${loose.slice(0, 40)}" as a limit. Start the line with its name and a colon, like "at most: 90 minutes".`);
+    if (time && main) say('Only a workflow of the main factory starts by itself, so a department\'s has no "every".');
+    // An agent that may change something can say that nothing has to change, which ends the work. One that only reads needs a way to the end.
+    const alone = (s) => s.by.length === 1 && (roles.get(s.by[0])?.edits || roles.get(s.by[0])?.reviews) && !s.uses.some((x) => reach.get(x)?.asks);
+    const quiet = walk(steps.slice(0, 1).map((s) => s.id), (id) => { const s = by.get(id); return !s || !alone(s) ? [] : !s.reads && roles.get(s.by[0]).edits ? ['end'] : s.next.map((n) => n.to); });
+    if (time && steps.length && !quiet.has('end')) say('Has a time, and no way to its end without a person when nothing needs doing. Let the first step look, and give it "- Next: end, when nothing needs doing".');
+    return [id, { id, file, name: head.name || id, does: head.does || '', steps, ...(time ? { time } : {}) }];
   }));
   for (const { file, board } of boards) if (board.workflow && !workTypes.has(board.workflow)) bad(file)(`"workflow" is "${board.workflow}", and there is no such page in workflows/.`);
   return { name: own.name, title: own.title, standard: own.standard, roles, workTypes, extensions, problems };
