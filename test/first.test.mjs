@@ -290,7 +290,7 @@ test('every new page fits its window, with and without colour', () => {
 const modelOf = (c) => (c.args.includes('--model') ? c.args[c.args.indexOf('--model') + 1] : '');
 const alone = (c) => c.args.lastIndexOf('auto') > 0;
 
-test('a waiting message goes with what stood beside it, never with what the one before it had', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls }) => {
+const besideIt = (lag) => () => open({ claude: 'in' }, { fresh: false, lag }, async (s, { calls }) => {
   await s.until(/✻ Claude/);
   await s.type('first slow'); await s.key(ENTER);
   await s.until(/It answers/);
@@ -302,7 +302,9 @@ test('a waiting message goes with what stood beside it, never with what the one 
   await s.until(/three +✻ Claude · asks first/);
   await s.until(/❯ three[^]*Done\./);
   assert.deepEqual(calls().map((c) => [c.told, modelOf(c), alone(c)]), [['first slow', '', false], ['two', 'opus', true], ['three', '', false]]);
-}));
+});
+test('a waiting message goes with what stood beside it, never with what the one before it had', posix, besideIt(0));
+test('and so it does when each key takes longer, as on a busy computer', posix, besideIt(60));
 
 test('of several held messages Enter sends the first, to the account that was chosen since', posix, () => open({ claude: 'in', codex: 'in' }, { fresh: false }, async (s, { calls }) => {
   await s.until(/⬡ ChatGPT/);

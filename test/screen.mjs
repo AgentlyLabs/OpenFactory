@@ -40,8 +40,8 @@ if (me === 'codex') { say({ type: 'thread.started', thread_id: 't' }); say({ typ
 else { say({ type: 'system', session_id: args[args.findIndex((a) => ['--session-id', '--resume'].includes(a)) + 1] }); say({ type: 'assistant', message: { content: [{ type: 'text', text }] } }); say({ type: 'result', is_error: false, permission_denials: /need/.test(told) ? [{ tool_name: 'Bash', tool_input: { command: 'npm test' } }] : [] }); }
 `;
 
-/** The real screen in a made-up terminal, with an empty home of its own. */
-export async function open(agents, { width = 132, height = 38, fresh = true, at, before } = {}, does) {
+/** The real screen in a made-up terminal, with an empty home of its own. `lag` is what a busy computer adds to each key, in ms. */
+export async function open(agents, { width = 132, height = 38, fresh = true, at, before, lag = 0 } = {}, does) {
   const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'of-first-')));
   for (const d of ['bin', 'user/my-app', 'home']) fs.mkdirSync(path.join(top, d), { recursive: true });
   fs.writeFileSync(path.join(top, 'package.json'), '{"type":"module"}');
@@ -61,8 +61,8 @@ export async function open(agents, { width = 132, height = 38, fresh = true, at,
       text: () => [...rows].sort((a, b) => a[0] - b[0]).map((r) => r[1]).join('\n'),
       size: (w, h) => { stdout.columns = w; stdout.rows = h; rows.clear(); heard.resize(); },
       async until(what) { await waitFor(() => what.test(s.text()), () => `${what} in\n${s.text()}`); },
-      async key(k) { s.keys = (s.keys ?? 0) + 1; stdin.write(k); await new Promise((r) => setTimeout(r, k === ESC ? 620 : 170)); },
-      async type(words) { for (const c of words) { stdin.write(c); await new Promise((r) => setTimeout(r, 14)); } await new Promise((r) => setTimeout(r, 60)); } });
+      async key(k) { s.keys = (s.keys ?? 0) + 1; stdin.write(k); await new Promise((r) => setTimeout(r, (k === ESC ? 620 : 170) + lag)); },
+      async type(words) { for (const c of words) { stdin.write(c); await new Promise((r) => setTimeout(r, 14 + lag)); } await new Promise((r) => setTimeout(r, 60)); } });
     screens.push(s);
     return s;
   };
