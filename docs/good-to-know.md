@@ -97,7 +97,7 @@ off. [How](goals.md)
 ## Everything from one screen
 
 Type `openfactory`. The first time, it shows the AI agents on this computer and whether each is signed in. What is signed in needs nothing from you. `Enter` signs in
-one that is not, in its own way, or says how to install one that is missing. `a` adds one more account of the same AI, if your plan allows it. OpenFactory installs nothing by itself. `Continue` is always there.
+one that is not, in its own way, or installs one that is missing: it shows the line from that company's own docs, and runs it in your terminal when you press `Enter` once more. `a` adds one more account of the same AI, if your plan allows it. OpenFactory installs nothing without that `Enter`. `Continue` is always there.
 
 Then you are in the box: **say what you want, press `Enter`, and one of your accounts does it** in the folder you are in. The account and the model stand in the box. `tab` takes
 the next one, `ctrl o` lists the models, and `/folder` and a path choose another folder. In your whole home folder a chat starts only after a second `Enter`.

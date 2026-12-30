@@ -83,8 +83,8 @@ const text = (more, width = 100) => usagePage({ accounts, own: [], now, ...more 
 test('the page says what is used now, what needs a look first, and how old each number is', () => {
   const out = text();
   assert.ok(/70%  5 hours[^]*40%  week[^]*30%  5 hours/.test(out));
-  assert.match(out, /Estimate: at this pace it runs out in 45 min/);
-  assert.equal(out.match(/Estimate/g).length, 1); // the other one has too few readings
+  assert.match(out, /At this pace, an estimate[^]*runs out in 45 min/);
+  assert.equal(out.match(/runs out in/g).length, 1); // the other one has too few readings
   assert.match(out, /asked 20 min ago/);
   assert.match(out, /resets in (60 min|1 h)/);
   assert.match(out, /resets some day/);
@@ -97,7 +97,7 @@ test('the page says what is used now, what needs a look first, and how old each 
 
 test('tokens stand by day, model and project, for 7 or 30 days, and one number with the cache in it is never added to the others', () => {
   const week = text();
-  for (const part of [/3\.0M new and 39\.0M from the cache +500K new in the 7 days before/, /so far/, /shop +67% +2\.0M +30\.0M.*haiku +67% +2\.0M +30\.0M/, /ChatGPT +500K in all/, /not in the columns/, /Nothing is sent/, /not turned into money/]) assert.match(week, part);
+  for (const part of [/3\.0M new and 39\.0M from the cache +500K new in the 7 days before/, /so far/, /shop +67% +2\.0M +30\.0M.*haiku +67% +2\.0M +30\.0M/, /ChatGPT +500K in all/, /not in the chart/, /Nothing is sent/, /not turned into money/]) assert.match(week, part);
   const month = text({ days: 30 });
   for (const part of [/Tokens, last 30 days/, /3\.5M new and 40\.0M from the cache +7\.0M new in the 30 days before/, /Nov 27 .*today, so far/, /Most on Dec 26: 2\.0M/]) assert.match(month, part);
   assert.match(text({ accounts: [{ ...accounts[0], used: undefined }] }), /Counting the records on this computer/);
@@ -156,7 +156,8 @@ test('openfactory usage prints the same page, and --json keeps the fields it had
   const run = (...args) => spawnSync(process.execPath, [cli, 'usage', ...args], { encoding: 'utf8', cwd: top, env: { ...env, HOME: top, PATH: bin, OPENFACTORY_HOME: path.join(top, 'home') } });
   const week = JSON.parse(run('--json').stdout);
   assert.deepEqual([week.version, week.days, week.accounts.length, week.accounts[0].days.length], [1, 7, 1, 1]);
-  const { day: when, ...rest } = week.accounts[0].days[0];
+  const { day: when, hours, ...rest } = week.accounts[0].days[0];
+  assert.deepEqual([hours.length, hours.reduce((n, v) => n + v, 0)], [24, 15]);
   assert.match(when, /^\d{4}-\d\d-\d\d$/);
   assert.deepEqual(rest, { tokens: 115, written: 5, models: { opus: 115 }, split: { opus: [15, 100] }, folders: { notes: [15, 100] } });
   assert.equal(JSON.parse(run('--json', '--days', '30').stdout).accounts[0].days.length, 2);
@@ -175,4 +176,33 @@ test('the Usage page identifies worker-provided counts and missing measurements'
   assert.match(out, /translation/);
   assert.match(out, /counts they supplied in a local file/);
   assert.match(out, /did not report token counts/);
+});
+
+test('the accounts stand as cards, and one that does not say what was used each day gets no curve', () => {
+  const days = lastDays(7, now).map((day, i) => ({ day, tokens: i * 1000, written: 1, split: { opus: [i * 1000, 0] }, folders: {} }));
+  const a = (name, agent, more) => ({ name, agent, title: agent, state: 'in', chats: true, limits: [five(40, iso(2))], past: [], readings: [], env: {}, at: now, ...more });
+  const state = { factories: [], view: 'accounts', at: 0, line: 0, now, accounts: [a('claude-code', 'claude-code', { used: { days } }), a('grok', 'grok')], held: [{ agent: 'claude-code', name: 'studio', home: '/h/.claude-studio', who: 'studio@x.example', same: 's' }], missing: [], chats: [], status: {} };
+  const text = (line, width = 132) => frame({ ...state, line }, { width, height: 60 }).map(plain).join('\n');
+  assert.match(text(0), /[\u2801-\u28ff][^]*21K new tokens in 7 days[^]*does not say what was used each day[^]*40% of 5 hours[^]*Found on this computer[^]*studio/);
+  assert.doesNotMatch(text(0), /Already signed in on this computer/, 'it is offered once');
+  assert.match(text(2), /Enter[^\n]*adds it/);
+  assert.equal(choices({ ...state, line: 2 })[2].act.take.length, 1);
+  for (const height of [22, 26, 30]) assert.match(frame({ ...state, line: 2 }, { width: 132, height }).map(plain).join('\n'), /adds it/, 'the chosen card is in the window');
+  assert.match(text(0, 80), /Already signed in on this computer/, 'a narrow window keeps the list');
+});
+
+test('at this pace: a mark where a plan runs out, and nothing said too early', () => {
+  const a = (name, readings) => ({ name, agent: 'claude-code', title: 'Claude', state: 'in', limits: [five(70, iso(3))], readings, at: now });
+  const out = plain(usagePage({ accounts: [a('claude-code', [read(1.5, 20, iso(3)), read(1, 40, iso(3))]), a('work', [])], now }, 110).join('\n'));
+  const used = { ...a('codex', []), agent: 'codex', title: 'Codex', limits: [five(100, iso(1)), { title: 'This week', used: 40, resets: iso(90), main: true }] };
+  assert.match(plain(usagePage({ accounts: [used], now }, 110).join('\n')), /At this pace[^]*ChatGPT[^\n]*used up, back in 1 h/);
+  assert.match(out, /At this pace, an estimate[^]*●[^\n]*runs out in[^]*work[^\n]*too early to say/);
+});
+
+test('hour by hour names only the AI that tells the time, and leaves the hours to come empty', () => {
+  const day = lastDays(1, now)[0]; const hours = Array(24).fill(0); hours[9] = 5000;
+  const claude = { name: 'claude-code', agent: 'claude-code', limits: [], used: { days: [{ day, tokens: 5000, written: 1, split: { opus: [5000, 0] }, folders: {}, hours }] } };
+  const codex = { name: 'codex', agent: 'codex', limits: [], used: { days: [{ day, tokens: 9000, written: 1 }] } };
+  assert.match(plain(usagePage({ accounts: [claude, codex], now }, 110).join('\n')), /Claude, hour by hour[^]*Most in one hour: 5K new tokens, today from 9:00/);
+  assert.doesNotMatch(plain(usagePage({ accounts: [codex], now }, 110).join('\n')), /hour by hour/);
 });

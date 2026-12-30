@@ -7,9 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { AGENTS } from '../src/agents.mjs';
 import { changeWait, chatOf, chats, newChatIn, sendAfter, sendWait, takeBack, waitIn } from '../src/chats.mjs';
-import { keepAccount, leaveAccount, newAccount, readyName, unsettled } from '../src/accounts.mjs';
+import { installWith, keepAccount, leaveAccount, newAccount, readyName, unsettled } from '../src/accounts.mjs';
 import { answering, commandIn, suggest } from '../src/commands.mjs';
-import { connectLines, connectPage, nextStep } from '../src/connect.mjs';
+import { connectLines, connectPage, installPage, missingLine, nextStep } from '../src/connect.mjs';
 import { plain, setDepth, size, whole } from '../src/draw.mjs';
 import { waiting } from '../src/talk.mjs';
 import { finds } from '../src/find.mjs';
@@ -21,6 +21,8 @@ import { byRow, edit } from '../src/edit.mjs';
 import { keepPreset, presetFor, presets, set, settings } from '../src/who.mjs';
 import { DOWN, ENTER, ESC, UP, open, posix } from './screen.mjs';
 import { settled, waitFor } from './wait.mjs';
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('with everything signed in, one Enter leads to the box and a second one sends', posix, () => open({ claude: 'in', codex: 'in' }, {}, async (s, { calls, folder }) => {
   await s.until(/Claude +✓ Ready[^]*ChatGPT +✓ Ready[^]*▸ Continue\W+with Claude and ChatGPT/);
@@ -71,6 +73,56 @@ test('with nothing installed the first line says how to get it, and one that is 
   await s.until(/Done\./);
   assert.ok(s.keys <= 4, String(s.keys));
 }));
+
+test('an AI that is missing is installed with the line of its maker, only on Enter, and one that fails says so', posix, async () => {
+  const claude = AGENTS.find((a) => a.id === 'claude-code'); const line = claude.install;
+  try {
+    // It runs in OpenFactory's own folder. The program it puts down waits beside that one.
+    claude.install = { unix: 'cp ../load ../bin/claude | cat; echo ran >> ../runs' };
+    await open({}, {}, async (s, { top, install }) => {
+      install('claude', 'out'); fs.renameSync(path.join(top, 'bin', 'claude'), path.join(top, 'load'));
+      await s.until(/Not installed yet[^]*Claude[^\n]*Enter[^\n]*install it/);
+      await s.key(ENTER);
+      await s.until(/This runs here[^]*bin\/claude[^]*Enter\W+install it/);
+      assert.equal(fs.existsSync(path.join(top, 'runs')), false, 'nothing ran before the Enter on that line');
+      await s.key(ENTER); // too soon after the one before, as from a key that is held down
+      await s.until(/Read the line first/);
+      assert.equal(fs.existsSync(path.join(top, 'runs')), false, 'an Enter that is held down installs nothing');
+      await wait(800); await s.key(ENTER);
+      await s.until(/Claude +○ Found, not signed in/);
+      assert.equal(fs.readFileSync(path.join(top, 'runs'), 'utf8'), 'ran\n');
+      await s.key(ENTER);
+      await s.until(/Claude +✓ Ready/);
+    });
+    claude.install = { unix: 'false | cat' };
+    await open({}, {}, async (s) => {
+      await s.until(/Not installed yet/);
+      await s.key(ENTER); await s.until(/This runs here/); await wait(800); await s.key(ENTER);
+      await s.until(/Claude Code was not installed: its installer stopped or did not work/);
+    });
+  } finally { claude.install = line; }
+});
+
+test('one that needs npm on a computer without it says what to get first, and has no key that installs', () => {
+  const m = { agent: 'codex', title: 'Codex', docs: 'https://x.example', install: 'npm install -g x', lacks: 'npm' };
+  assert.deepEqual(missingLine(m).acts, []);
+  assert.match(installPage(m, 80).map(plain).join('\n'), /needs npm, which comes with Node\.js[^]*nodejs\.org/);
+  assert.deepEqual(missingLine({ ...m, lacks: null }).acts, [{ key: 'return', install: { ...m, lacks: null } }]);
+});
+
+test('no project has a say in what an installer runs, and all of its line is shown in a narrow window', () => {
+  const old = { ...process.env }; const PATH = Object.keys(old).find((k) => k.toUpperCase() === 'PATH'); // Windows writes it as Path
+  const top = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'of-inst-'))); const was = process.cwd();
+  try {
+    const bin = path.join(top, 'bin'); fs.mkdirSync(path.join(top, '.git')); fs.mkdirSync(bin); process.chdir(top);
+    Object.assign(process.env, { [PATH]: `${bin}${path.delimiter}${old[PATH]}`, npm_config_registry: 'https://other.example' });
+    const { env } = installWith({ title: 'X', install: 'npm install -g x' });
+    assert.ok('npm_config_registry' in env && env.npm_config_registry === undefined);
+    assert.ok(env[PATH] && !env[PATH].split(path.delimiter).includes(bin));
+  } finally { process.chdir(was); for (const k of [PATH, 'npm_config_registry']) if (old[k] === undefined) delete process.env[k]; else process.env[k] = old[k]; fs.rmSync(top, { recursive: true, force: true }); }
+  const m = { agent: 'grok', title: 'Grok', docs: 'https://x.example', install: 'curl -fsSL https://x.ai/cli/unified/install.sh | bash', lacks: null };
+  assert.match(installPage(m, 46).map(plain).join(' '), /install\.sh +\| +bash/);
+});
 
 test('one that never answers holds nothing up, and the page fits when the window changes', posix, () => open({ claude: 'hang', codex: 'in' }, {}, async (s) => {
   await s.until(/Claude +\S+ looking[^]*ChatGPT +✓ Ready[^]*▸ Continue/); // before the product gives up on Claude, after 10 seconds

@@ -21,8 +21,9 @@ const json = (t) => { try { return JSON.parse(t); } catch { return null; } };
 const envOf = (a) => ({ ...apart(cleanEnv(own('.'), { own: true })), ...a.env });
 const place = () => own('accounts');
 // No project has a say in which program that is: not one on the list, and not the one the person is in.
+const projects = () => [own('.'), projectOf(process.cwd())?.root, ...factories().map((f) => f.folder)].filter((d) => d && d !== os.homedir() && fs.existsSync(d)).map((d) => fs.realpathSync.native(d));
 function where(command) {
-  const all = [own('.'), projectOf(process.cwd())?.root, ...factories().map((f) => f.folder)].filter((d) => d && d !== os.homedir() && fs.existsSync(d)).map((d) => fs.realpathSync.native(d));
+  const all = projects();
   return all.map((d) => find(command, d)).find((f) => f && !all.some((d) => within(d, path.resolve(f)) || within(d, fs.realpathSync.native(f)))) ?? null;
 }
 // What still answers when the person leaves is ended, and nothing more is asked.
@@ -183,7 +184,21 @@ function before(name, now = Date.now()) { const readings = readingsOf(name, now)
 export function missing() {
   const here = own('.');
   const there = new Set(workers(AGENTS, here).map((w) => w.agent));
-  return AGENTS.filter((a) => a.chat && !there.has(a.id) && !whereIs(programOf(a), here)).map((a) => ({ agent: a.id, title: a.name, docs: a.docs, install: a.install?.[process.platform === 'win32' ? 'windows' : 'unix'] ?? null }));
+  return AGENTS.filter((a) => a.chat && !there.has(a.id) && !whereIs(programOf(a), here)).map((a) => ({ agent: a.id, title: a.name, docs: a.docs, install: a.install?.[process.platform === 'win32' ? 'windows' : 'unix'] ?? null }))
+    // What npm puts down on Windows is no program that can be started without a shell, so there it is only said.
+    .map((m) => { const npm = /^npm /.test(m.install ?? ''); return { ...m, lacks: npm && process.platform !== 'win32' && !where('npm') ? 'npm' : null, byHand: npm && process.platform === 'win32' }; });
+}
+/** Runs the line the maker's docs give, in the person's terminal, after they pressed Enter on it. When it fails, its words stay until they are read.
+ *  No project has a say in it: its folders are not on the PATH, and what npx took over from its npm settings is left out. */
+export function installWith({ title, install }) {
+  const wait = 'That did not work. Press Enter to go back to OpenFactory.';
+  const [file, args] = process.platform === 'win32' ? ['powershell.exe', ['-NoProfile', '-Command', `$ErrorActionPreference = 'Stop'; try { ${install} } catch { Write-Host $_; Read-Host '${wait}'; exit 1 }`]]
+    : [/^npm /.test(install) ? 'sh' : 'bash', ['-c', `${/^npm /.test(install) ? '' : 'set -o pipefail; '}${install} || { s=$?; printf '\\n${wait} '; [ -t 0 ] && read -r _; exit $s; }`]];
+  const all = projects(); const inside = (d) => { try { return all.some((p) => within(p, path.resolve(d)) || within(p, fs.realpathSync.native(d))); } catch { return false; } };
+  const env = Object.fromEntries(Object.keys(process.env).filter((k) => /^npm_|^INIT_CWD$/.test(k)).map((k) => [k, undefined]));
+  const name = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH'); const clear = cleanEnv(own('.'), { own: true });
+  if (name) env[name] = clear[name].split(path.delimiter).filter((d) => !inside(d)).join(path.delimiter);
+  return { name: `The installer of ${title}`, file, args, folder: home(), env };
 }
 const HOURS = 24;
 /** What was used at each hour this computer looked, the newest last. */
