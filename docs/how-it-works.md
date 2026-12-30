@@ -71,6 +71,7 @@ You run this because of a link, on a project you care about. What holds each pro
 | Stays in the folder | Every path is resolved before it is read | `nothing outside the project is read, and nothing endless` |
 | Shows no keys it recognises | Values are hidden in every output, JSON too | `a key is never printed, wherever it stands` |
 | Can't trick your terminal | Control codes are taken out | `no terminal codes reach the screen` |
+| Installs an AI only on your `Enter` | It shows the line from that company's own docs first, and runs exactly that line in your terminal. The installer is theirs, not ours | `an AI that is missing is installed with the line of its maker, only on Enter, and one that fails says so` |
 | Brings nothing along | No dependencies, no install scripts | `the package runs nothing on install and depends on nothing` |
 
 In a terminal, an audit that fails offers to open your coding agent, and so do `new`, `setup` and `fix`. That happens only when you pick one.

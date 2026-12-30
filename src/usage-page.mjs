@@ -90,7 +90,7 @@ function daily(list, days, w, high, grow, lists) {
     const under = (words, tone) => { let l = ''; words.forEach((t, i) => { const from = Math.max(size(l) + (i ? 1 : 0), Math.min(w - size(t), spot(i) - (i ? size(t) >> 1 : 0))); l = pad(l, from) + tone(t, i); }); return l; };
     const best = list.indexOf(Math.max(...list));
     return [...curves(lists.map((l) => l.of), w, high, lists.map((l, i) => { const [a, b] = brandOf(l.agent); return i % 2 ? [mix(a, 'warn', 0.7), mix(b, 'warn', 0.7)] : [a, b]; }), grow),
-      under(days.map((d, i) => (i === days.length - 1 ? 'today' : LABEL(d)[0].slice(0, 3))), (t, i) => (i === days.length - 1 ? bold(t) : dim(t))), under(list.map((v) => (v ? many(v) : '0')), (t, i) => (i === best && list[i] ? ink(t, 'pink') : dim(t)))];
+      under(days.map((d, i) => (i === days.length - 1 ? (w >= 90 ? 'so far today' : 'today') : LABEL(d)[0].slice(0, 3))), (t, i) => (i === days.length - 1 ? bold(t) : dim(t))), under(list.map((v) => (v ? many(v) : '0')), (t, i) => (i === best && list[i] ? ink(t, 'pink') : dim(t)))];
   }
   const each = column(list.length, w);
   const top = Math.max(...list);

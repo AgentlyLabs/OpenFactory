@@ -364,7 +364,7 @@ test('y on the page of the accounts allows one and takes it back', posix, () => 
   await s.until(/y stand in/);
   await s.key('y');
   await s.until(/may stand in now, in every project[^]*check that the terms/);
-  await s.until(/main ↷[^]*may stand in when the worker of a place has no room\. y changes it/);
+  await s.until(/Claude ↷[^]*may stand in when the worker of a place has no room\. y changes it/);
   assert.equal(fs.readdirSync(path.join(top, 'home/allowed')).length, 1);
   await s.key('\r');
   await s.until(/Do not let it stand in any more/);

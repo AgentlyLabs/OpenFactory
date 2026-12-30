@@ -183,7 +183,16 @@ function before(name, now = Date.now()) { const readings = readingsOf(name, now)
 export function missing() {
   const here = own('.');
   const there = new Set(workers(AGENTS, here).map((w) => w.agent));
-  return AGENTS.filter((a) => a.chat && !there.has(a.id) && !whereIs(programOf(a), here)).map((a) => ({ agent: a.id, title: a.name, docs: a.docs, install: a.install?.[process.platform === 'win32' ? 'windows' : 'unix'] ?? null }));
+  return AGENTS.filter((a) => a.chat && !there.has(a.id) && !whereIs(programOf(a), here)).map((a) => ({ agent: a.id, title: a.name, docs: a.docs, install: a.install?.[process.platform === 'win32' ? 'windows' : 'unix'] ?? null }))
+    .map((m) => ({ ...m, lacks: /^npm /.test(m.install ?? '') && !where('npm') ? 'npm' : null }));
+}
+/** Runs the line the maker's docs give, in the person's terminal, after they pressed Enter on it. When it fails, its words stay until they are read. */
+export function installWith({ title, install }) {
+  const wait = 'That did not work. Press Enter to go back to OpenFactory.';
+  const [file, args] = process.platform !== 'win32' ? ['bash', ['-c', `set -o pipefail; ${install} || { s=$?; printf '\\n${wait} '; [ -t 0 ] && read -r _; exit $s; }`]]
+    : /^npm /.test(install) ? ['cmd.exe', ['/d', '/s', '/c', `${install} || (echo ${wait} & pause & exit 1)`]]
+      : ['powershell.exe', ['-NoProfile', '-Command', `$ErrorActionPreference = 'Stop'; try { ${install} } catch { Write-Host $_; Read-Host '${wait}'; exit 1 }`]];
+  return { name: `The installer of ${title}`, file, args, folder: home() };
 }
 const HOURS = 24;
 /** What was used at each hour this computer looked, the newest last. */

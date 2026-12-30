@@ -9,7 +9,7 @@ import { AGENTS } from '../src/agents.mjs';
 import { changeWait, chatOf, chats, newChatIn, sendAfter, sendWait, takeBack, waitIn } from '../src/chats.mjs';
 import { keepAccount, leaveAccount, newAccount, readyName, unsettled } from '../src/accounts.mjs';
 import { answering, commandIn, suggest } from '../src/commands.mjs';
-import { connectLines, connectPage, nextStep } from '../src/connect.mjs';
+import { connectLines, connectPage, installPage, missingLine, nextStep } from '../src/connect.mjs';
 import { plain, setDepth, size, whole } from '../src/draw.mjs';
 import { waiting } from '../src/talk.mjs';
 import { finds } from '../src/find.mjs';
@@ -71,6 +71,39 @@ test('with nothing installed the first line says how to get it, and one that is 
   await s.until(/Done\./);
   assert.ok(s.keys <= 4, String(s.keys));
 }));
+
+test('an AI that is missing is installed with the line of its maker, only on Enter, and one that fails says so', posix, async () => {
+  const claude = AGENTS.find((a) => a.id === 'claude-code'); const line = claude.install;
+  try {
+    // It runs in OpenFactory's own folder. The program it puts down waits beside that one.
+    claude.install = { unix: 'cp ../load ../bin/claude | cat; echo ran >> ../runs' };
+    await open({}, {}, async (s, { top, install }) => {
+      install('claude', 'out'); fs.renameSync(path.join(top, 'bin', 'claude'), path.join(top, 'load'));
+      await s.until(/Not installed yet[^]*Claude[^\n]*Enter[^\n]*install it/);
+      await s.key(ENTER);
+      await s.until(/This runs here[^]*bin\/claude[^]*Enter\W+install it/);
+      assert.equal(fs.existsSync(path.join(top, 'runs')), false, 'nothing ran before the Enter on that line');
+      await s.key(ENTER);
+      await s.until(/Claude +○ Found, not signed in/);
+      assert.equal(fs.readFileSync(path.join(top, 'runs'), 'utf8'), 'ran\n');
+      await s.key(ENTER);
+      await s.until(/Claude +✓ Ready/);
+    });
+    claude.install = { unix: 'false | cat' };
+    await open({}, {}, async (s) => {
+      await s.until(/Not installed yet/);
+      await s.key(ENTER); await s.until(/This runs here/); await s.key(ENTER);
+      await s.until(/Claude Code was not installed: its installer stopped or did not work/);
+    });
+  } finally { claude.install = line; }
+});
+
+test('one that needs npm on a computer without it says what to get first, and has no key that installs', () => {
+  const m = { agent: 'codex', title: 'Codex', docs: 'https://x.example', install: 'npm install -g x', lacks: 'npm' };
+  assert.deepEqual(missingLine(m).acts, []);
+  assert.match(installPage(m, 80).map(plain).join('\n'), /needs npm, which comes with Node\.js[^]*nodejs\.org/);
+  assert.deepEqual(missingLine({ ...m, lacks: null }).acts, [{ key: 'return', install: { ...m, lacks: null } }]);
+});
 
 test('one that never answers holds nothing up, and the page fits when the window changes', posix, () => open({ claude: 'hang', codex: 'in' }, {}, async (s) => {
   await s.until(/Claude +\S+ looking[^]*ChatGPT +✓ Ready[^]*▸ Continue/); // before the product gives up on Claude, after 10 seconds

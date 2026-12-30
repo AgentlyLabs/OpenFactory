@@ -455,8 +455,11 @@ test('an account that is busy keeps its numbers whole at every width', () => {
   const lim = (used, title) => ({ title, used, resets: null, main: true });
   const accounts = [{ name: 'claude-code', agent: 'claude-code', title: 'Claude Code', plan: 'Max 20x', who: 'ada@example.com', state: 'in', limits: [lim(91, 'Now, 5 hours'), lim(58, 'This week')], past: [] }];
   for (let width = 60; width <= 200; width += 1) {
-    const row = frame({ factories: [], view: 'accounts', at: 0, line: 0, now: Date.now(), accounts, missing: [], chats: [], work: { 'claude-code': { busy: 1 } } }, { width, height: 36 }).map(plain).find((l) => /\bmain\b/.test(l));
-    assert.match(row, /91%.*58%/, `${width}`);
+    const lines = frame({ factories: [], view: 'accounts', at: 0, line: 0, now: Date.now(), accounts, missing: [], chats: [], work: { 'claude-code': { busy: 1 } } }, { width, height: 36 }).map(plain);
+    const row = lines.find((l) => /\bmain\b/.test(l));
+    if (row) assert.match(row, /91%.*58%/, `${width}`);
+    else assert.match(lines.join('\n'), /1 busy[^]*58% of the week[^]*91% of 5 hours/, `${width}`); // a card
+    if ([60, 160].includes(width)) assert.equal(!!row, width === 60, 'cards only where two have room');
   }
 });
 

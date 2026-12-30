@@ -97,7 +97,7 @@ test('the page says what is used now, what needs a look first, and how old each 
 
 test('tokens stand by day, model and project, for 7 or 30 days, and one number with the cache in it is never added to the others', () => {
   const week = text();
-  for (const part of [/3\.0M new and 39\.0M from the cache +500K new in the 7 days before/, /so far/, /shop +67% +2\.0M +30\.0M.*haiku +67% +2\.0M +30\.0M/, /ChatGPT +500K in all/, /not in the columns/, /Nothing is sent/, /not turned into money/]) assert.match(week, part);
+  for (const part of [/3\.0M new and 39\.0M from the cache +500K new in the 7 days before/, /so far/, /shop +67% +2\.0M +30\.0M.*haiku +67% +2\.0M +30\.0M/, /ChatGPT +500K in all/, /not in the chart/, /Nothing is sent/, /not turned into money/]) assert.match(week, part);
   const month = text({ days: 30 });
   for (const part of [/Tokens, last 30 days/, /3\.5M new and 40\.0M from the cache +7\.0M new in the 30 days before/, /Nov 27 .*today, so far/, /Most on Dec 26: 2\.0M/]) assert.match(month, part);
   assert.match(text({ accounts: [{ ...accounts[0], used: undefined }] }), /Counting the records on this computer/);
@@ -156,7 +156,8 @@ test('openfactory usage prints the same page, and --json keeps the fields it had
   const run = (...args) => spawnSync(process.execPath, [cli, 'usage', ...args], { encoding: 'utf8', cwd: top, env: { ...env, HOME: top, PATH: bin, OPENFACTORY_HOME: path.join(top, 'home') } });
   const week = JSON.parse(run('--json').stdout);
   assert.deepEqual([week.version, week.days, week.accounts.length, week.accounts[0].days.length], [1, 7, 1, 1]);
-  const { day: when, ...rest } = week.accounts[0].days[0];
+  const { day: when, hours, ...rest } = week.accounts[0].days[0];
+  assert.deepEqual([hours.length, hours.reduce((n, v) => n + v, 0)], [24, 15]);
   assert.match(when, /^\d{4}-\d\d-\d\d$/);
   assert.deepEqual(rest, { tokens: 115, written: 5, models: { opus: 115 }, split: { opus: [15, 100] }, folders: { notes: [15, 100] } });
   assert.equal(JSON.parse(run('--json', '--days', '30').stdout).accounts[0].days.length, 2);

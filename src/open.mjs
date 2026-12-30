@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
-import { addHeld, askHeld, callIt, modelIn, modelsOf, takeOff, accounts, askAccount, chatsOf, endAsking, startAsking, keepAccount, kinds, leaveAccount, missing, newAccount, openWith, readyName, unsettled, workOf } from './accounts.mjs';
+import { addHeld, askHeld, callIt, installWith, modelIn, modelsOf, takeOff, accounts, askAccount, chatsOf, endAsking, startAsking, keepAccount, kinds, leaveAccount, missing, newAccount, openWith, readyName, unsettled, workOf } from './accounts.mjs';
 import { AGENTS } from './agents.mjs';
 import { ownWork } from './analytics.mjs';
 import { setDepth, short } from './draw.mjs';
@@ -624,6 +624,12 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       past();
       lend({ ...openWith(a, { signIn: true }), folder: home(), tell: `${a.title} signs you in here, in its own way. Ctrl c brings you back to OpenFactory.`, after: () => { state = { ...state, note: `· Looking whether ${who} is signed in …`, on: isNew ? state.on : `account:${a.name}` }; if (isNew) askAccount(a).then(came, () => came(a)); else look0(); } });
     };
+    // Whether it is here now is looked up, whatever its installer said.
+    const install = (m) => lend({ ...installWith(m), tell: `${m.title} is installed here by its own installer. Ctrl c stops it.\n\n  ${m.install}`, after: (how) => {
+      const has = missing(); const here = !has.some((x) => x.agent === m.agent);
+      state = settle({ ...state, missing: has, ...(here ? { open: null } : {}), note: here ? `· ${m.title} is installed` : how ? `${m.title} was not installed: its installer stopped or did not work. Press Enter to try again` : `The installer of ${m.title} is through, but this terminal does not find it yet. Open a new terminal window and start openfactory there` });
+      if (here) { asking = false; readAccounts(); state = settle({ ...state, on: `account:${m.agent}` }); } // it is in the list only now
+    } });
     // One whose screen ended before it knew what came of it is asked again now.
     const settleOld = () => { for (const a of unsettled()) askAccount(a).then((x) => { if (left || x.state === 'gone') return; if (x.state === 'out') leaveAccount(a); else { keepAccount(a); asking = false; readAccounts(); } }).catch(() => {}); }; // the next start looks once more
     const signed = (a) => {
@@ -777,7 +783,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       give();
       if (tell) stdout.write(`\n${clean(tell)}\n\n`);
       let done = false;
-      const over = (how) => { if (done || left) return; done = true; away = null; const note = tell ? undefined : how; tasksAt = 0; state = { ...state, changed: undefined, diff: undefined, note, ...(note ? { from: 0, paged: false } : {}) }; back(); again(); read(); after?.(); draw(); };
+      const over = (how) => { if (done || left) return; done = true; away = null; const note = tell ? undefined : how; tasksAt = 0; state = { ...state, changed: undefined, diff: undefined, note, ...(note ? { from: 0, paged: false } : {}) }; back(); again(); read(); after?.(how); draw(); };
       const failed = (e) => over(`${name} could not start here: ${e.code === 'ENOENT' && !fs.existsSync(cwd) ? 'the folder is gone' : e.message}`);
       try { away = spawn(file, args, { cwd, stdio: 'inherit', env: { ...apart(cleanEnv(fs.realpathSync.native(cwd), { own: true })), ...more } }); } catch (e) { return failed(e); }
       away.on('error', safe(failed)).on('exit', safe((status, signal) => over(signal ? `${name} was stopped (${signal})` : status ? `${name} ended with an error (${status})` : undefined)));
@@ -951,6 +957,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
         state = settle({ ...state, on: done.length ? `account:${done[0]}` : state.on, note: done.length ? `· ${done.length === 1 ? `${done[0]} is added` : `${done.length} accounts are added`}. Nobody has to sign in again` : state.note });
         return why ? wrong(why) : draw();
       }
+      if (act?.install) return heldNow || pasted ? draw() : install(act.install); // an Enter that is only held down has read nothing
       if (act?.signIn || act?.another) {
         try { return act.signIn ? signIn(state.accounts.find((x) => x.name === act.signIn)) : signIn(newAccount(act.another, readyName(act.another, brandName(act.another)), { later: true }), true); } catch (e) { return wrong(clean(e.message)); }
       }

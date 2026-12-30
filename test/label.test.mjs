@@ -11,14 +11,14 @@ test('an account is renamed on its page, answers under the new name, and keeps i
   await s.until(/What do you want to do\?/);
   await s.key(ESC);
   await s.key('a');
-  await s.until(/main +Max[^\n]*34%/);
+  await s.until(/Claude +Max[^]*34% of 5 hours/);
   await s.key(ENTER);
   await s.until(/Give it another name/);
   await s.key('e');
   await s.until(/What do you call Claude\?/);
   await s.type('Studio');
   await s.key(ENTER);
-  await s.until(/▸ +Studio +Max|Claude +Studio/);
+  await s.until(/Claude +Studio/);
   assert.equal(accounts().find((a) => a.agent === 'claude-code').name, 'claude-code');
   const again = start();
   await again.until(/Claude Studio/);
