@@ -111,15 +111,15 @@ test('one that needs npm on a computer without it says what to get first, and ha
 });
 
 test('no project has a say in what an installer runs, and all of its line is shown in a narrow window', () => {
-  const old = { ...process.env }; const top = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'of-inst-'))); const was = process.cwd();
+  const old = { ...process.env }; const PATH = Object.keys(old).find((k) => k.toUpperCase() === 'PATH'); // Windows writes it as Path
+  const top = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'of-inst-'))); const was = process.cwd();
   try {
     const bin = path.join(top, 'bin'); fs.mkdirSync(path.join(top, '.git')); fs.mkdirSync(bin); process.chdir(top);
-    Object.assign(process.env, { PATH: `${bin}${path.delimiter}${old.PATH}`, npm_config_registry: 'https://other.example' });
+    Object.assign(process.env, { [PATH]: `${bin}${path.delimiter}${old[PATH]}`, npm_config_registry: 'https://other.example' });
     const { env } = installWith({ title: 'X', install: 'npm install -g x' });
     assert.ok('npm_config_registry' in env && env.npm_config_registry === undefined);
-    const found = env[Object.keys(env).find((k) => k.toUpperCase() === 'PATH')]; // Windows writes it as Path
-    assert.ok(found && !found.split(path.delimiter).includes(bin));
-  } finally { process.chdir(was); for (const k of ['PATH', 'npm_config_registry']) if (old[k] === undefined) delete process.env[k]; else process.env[k] = old[k]; fs.rmSync(top, { recursive: true, force: true }); }
+    assert.ok(env[PATH] && !env[PATH].split(path.delimiter).includes(bin));
+  } finally { process.chdir(was); for (const k of [PATH, 'npm_config_registry']) if (old[k] === undefined) delete process.env[k]; else process.env[k] = old[k]; fs.rmSync(top, { recursive: true, force: true }); }
   const m = { agent: 'grok', title: 'Grok', docs: 'https://x.example', install: 'curl -fsSL https://x.ai/cli/unified/install.sh | bash', lacks: null };
   assert.match(installPage(m, 46).map(plain).join(' '), /install\.sh +\| +bash/);
 });
