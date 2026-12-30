@@ -149,6 +149,8 @@ again. Check that your plans permit it. [How](docs/run.md#when-a-plan-runs-out)
 **What waits for you is one list, over all your projects.** `openfactory needs` shows each question, each yes and each stuck task, the longest wait
 first. Answer by its short id: `openfactory answer k7m2 "Green tea"`. A place takes it from there. [How](docs/run.md#what-needs-you)
 
+**Your team has a board already?** Name its commands on a page, agree to them with `openfactory board on`, and places take the next card by themselves. [How](docs/run.md#work-from-your-board)
+
 ## Pick who does what
 
 **One chat, any account, any model.** Change it between two messages.
@@ -293,12 +295,12 @@ almost four times as long and wasn't right more often. Codex skipped the review.
 **OpenFactory is the open standard for AI factories. Its tool sets up the first one, a software factory, and tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.27.0 setup`. It adds the building blocks that are
+1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.28.0 setup`. It adds the building blocks that are
    missing, as new files: how agents work here, what they must ask first, a page for each
    workflow, and a CI job that runs the tests. It never changes, replaces or
    deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows
    a project's own `.npmrc`: in a project you don't trust, run it from another folder and add the project's path.
-2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.27.0/steps/setup.md).
+2. **Follow the steps it prints.** They are [steps/setup.md](https://github.com/AgentlyLabs/openfactory/blob/v1.28.0/steps/setup.md).
 3. **Make it fit, and ask nothing.** Their message is the go for the setup's own files. Leave the app's code and its tests alone, commit
    nothing, and mark what you guessed. Accounts, schedules, connected tools and anything that costs money wait for them. Asked only to look?
    Leave out the word `setup`, and nothing is written. Asked for a plan first? Add `--plan`, show it and wait.
@@ -307,7 +309,7 @@ If a person gave you this link to set up their project, this is all it takes:
 
 The project is the folder the person has open, and this repo is only read. An existing setup, code without one and an empty
 folder each have their own steps, and the command finds out which one it is. Without Node 18 or newer, read
-[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.27.0/STANDARD.md) and the steps, and test each row by reading.
+[STANDARD.md](https://github.com/AgentlyLabs/openfactory/blob/v1.28.0/STANDARD.md) and the steps, and test each row by reading.
 <!-- /agent-block -->
 
 </details>

@@ -12,6 +12,7 @@ import { plain, setDepth, size } from '../src/draw.mjs';
 import { NOTHING, withTasks } from '../src/factories.mjs';
 import { callOf, firstToTell, lastOf, newestOf, quietFor, signOf } from '../src/pulse.mjs';
 import { press } from '../src/open.mjs';
+import { doneBy } from '../src/roles.mjs';
 import { endOnWindows, lives, wokeAt } from '../src/run.mjs';
 import { choices, frame, others, page, settle, topOf } from '../src/screen.mjs';
 import { mayWords, set, settings } from '../src/who.mjs';
@@ -103,6 +104,25 @@ test('one list holds every agent once, and one that says nothing before its end 
     } }
   } finally { setDepth(0); }
   fs.rmSync(dir, { recursive: true });
+});
+
+test('the list says for whom an account stands in, in the words of the tasks, and fits a small window', () => {
+  const step = { worker: 'claude-work', agent: 'claude-code' };
+  const stands = { for: 'claude', why: 'full' };
+  const shown = (more, { width, height }) => {
+    const tasks = [task('one', { ...step, ...more })];
+    const state = settle({ now, factories: [{ name: 'one', folder: '/one' }], status: { '/one': withTasks({ ...NOTHING, at: now, apart: { needs: [], live: false, working: [], rests: [] } }, tasks, '/one') }, accounts: [], chats: [], view: 'doing', at: 0, line: 0 }, true);
+    const out = frame(state, { width, height });
+    assert.equal(out.length, height);
+    for (const l of out) assert.ok(size(l) <= width, plain(l));
+    return out.map(plain).join(' ').replace(/[│┃|\s]+/g, ' '); // it may go on in the next row
+  };
+  try {
+    for (const depth of [0, 24]) { setDepth(depth); for (const dims of [{ width: 60, height: 24 }, { width: 80, height: 24 }, { width: 132, height: 38 }]) for (const how of [{}, { running: false, ok: true, ask: 'CSV or PDF?', seconds: 60 }]) {
+      assert.ok(shown({ ...how, stands }, dims).includes(doneBy({ ...step, stands })), `${dims.width} columns: "${doneBy({ ...step, stands })}" is not in ${shown({ ...how, stands }, dims)}`);
+      assert.doesNotMatch(shown(how, dims), /for claude|used up/); // nobody is stood in for
+    } }
+  } finally { setDepth(0); }
 });
 
 test('a name brings no code into the terminal, and only one that knows a notification gets it', () => {

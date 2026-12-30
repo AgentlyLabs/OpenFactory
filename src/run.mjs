@@ -107,9 +107,10 @@ export function keepNew(at, name, text) { begins(); fs.mkdirSync(at, { recursive
 /** A folder of ours under the home folder. */
 export function own(name) { begins(); const at = path.join(home(), name); fs.mkdirSync(at, { recursive: true, mode: 0o700 }); return at; }
 /** Deletes a chat, the note that a project is hidden, or counts and answers of an account that newer ones replaced, or the first name of
- *  a file that has its real one. The only place that deletes, and it reaches nothing but these five folders of ours. */
+ *  a file that has its real one, what a board said earlier, and a task that never began. The only place that deletes, and it reaches nothing but these
+ *  folders of ours. */
 export function discard(kind, name) {
-  if (!['chats', 'hidden', 'counts', 'heard', 'writing'].includes(kind) || !/^[a-z0-9][a-z0-9.-]*$/i.test(name)) throw new Error(`Not one of ours to delete: ${name}`);
+  if (!['chats', 'hidden', 'counts', 'heard', 'writing', 'asked', 'runs'].includes(kind) || !/^[a-z0-9][a-z0-9.-]*$/i.test(name) || (kind === 'runs' && fs.existsSync(path.join(home(), kind, name, 'begun.json')))) throw new Error(`Not one of ours to delete: ${name}`);
   fs.rmSync(path.join(own(kind), name), { recursive: true });
 }
 let kept0 = 0;
@@ -315,14 +316,18 @@ export function stepsIn(at) {
 /** The tasks whose work began, without those that can't be read. */
 export const list = () => { const runs = path.join(home(), 'runs'); return fs.existsSync(runs) ? fs.readdirSync(runs).filter((d) => fs.existsSync(path.join(runs, d, 'task.json'))).sort().flatMap((id) => { try { return [load(id)]; } catch { return []; } }).filter((t) => !t.listed || t.base) : []; };
 
+/** Whether our own folder is inside a project, which could then hold what only the person may say. */
+export function homeIsIn(top) {
+  let real = home();
+  while (!fs.existsSync(real)) real = path.dirname(real);
+  const inside = path.relative(fs.realpathSync.native(top), path.join(fs.realpathSync.native(real), path.relative(real, home())));
+  return !inside.startsWith('..') && !path.isAbsolute(inside);
+}
 /** Writes down a task, and touches nothing of the project yet: its worktree is made when the work begins. */
 export function newTask(dir, task, { now = new Date(), ...more } = {}) {
   const top = out(dir, 'rev-parse', '--show-toplevel');
   headOf(top);
-  let real = home();
-  while (!fs.existsSync(real)) real = path.dirname(real);
-  const inside = path.relative(fs.realpathSync.native(top), path.join(fs.realpathSync.native(real), path.relative(real, home())));
-  if (!inside.startsWith('..') && !path.isAbsolute(inside)) stop(`${home()} is inside the project. Set OPENFACTORY_HOME to a folder outside it.`);
+  if (homeIsIn(top)) stop(`${home()} is inside the project. Set OPENFACTORY_HOME to a folder outside it.`);
   const words = task.toLowerCase().match(/[a-z0-9]+/g)?.join('-').slice(0, 24).replace(/-$/, '') ?? 'task';
   const first = `${now.toISOString().slice(2, 19).replace(/\D/g, '')}-${words}`;
   const runs = path.join(home(), 'runs');
@@ -337,17 +342,38 @@ export function newTask(dir, task, { now = new Date(), ...more } = {}) {
   return id;
 }
 const headOf = (top) => git(top, ['rev-parse', '--verify', '-q', 'HEAD']).stdout.trim() || stop('This project has no commit yet, and a task starts from one');
-/** Gives a task its worktree and branch, from the project's commit of now. What one that broke off here left behind is not touched: this takes the next name. */
-export function begin(id) {
-  const { at, project } = load(id);
+const namesOf = (id, n) => ['work', `openfactory-${id}`].map((x) => (n < 2 ? x : `${x}-${n}`));
+/** Makes the worktree and branch of a task, from the project's commit of now. What one that broke off here left behind is not touched: this takes the next
+ *  name. A card is asked for in that folder before its task begins, maybe twice, so there it is written down and found again. */
+export function folderFor(id) {
+  const { at, project, card } = load(id);
   const base = headOf(project);
   for (let [n, wrong] = [1, 0]; ; n += 1) {
-    const [work, branch] = ['work', `openfactory-${id}`].map((x) => (n < 2 ? x : `${x}-${n}`));
+    const [work, branch] = namesOf(id, n);
+    const kept = card && fs.existsSync(path.join(at, work, '.git')) && json(path.join(at, `${work}.json`));
+    if (kept) return kept;
     if (fs.existsSync(path.join(at, work)) || git(project, ['show-ref', '-q', '--verify', `refs/heads/${branch}`]).status === 0) continue;
     try { out(project, 'worktree', 'add', '-q', '-b', branch, path.join(at, work), base); } catch (e) { wrong += 1; if (wrong > 2) throw e; continue; }
-    claim(path.join(at, 'begun.json'), JSON.stringify({ base, branch, work }));
-    return load(id);
+    const made = { base, branch, work };
+    if (card) claim(path.join(at, `${work}.json`), JSON.stringify(made));
+    return made;
   }
+}
+/** From here on a task is begun. */
+export function begin(id, made = folderFor(id)) { claim(path.join(home(), 'runs', id, 'begun.json'), JSON.stringify(made)); return load(id); }
+/** Takes away all of a task that never began: its folder, its branch and what we wrote down. After it was cut off, it goes on: what is written beside a folder
+ *  says that its branch is ours, also when the folder is gone. */
+export function undo(id) {
+  const { at, project, base } = load(id);
+  if (base) stop(`${id} was begun already`);
+  for (let n = 1; ; n += 1) {
+    const [work, branch] = namesOf(id, n);
+    const folder = path.join(at, work);
+    if (!fs.existsSync(folder) && !fs.existsSync(`${folder}.json`)) break;
+    git(project, ['worktree', 'remove', '-f', '-f', folder]);
+    git(project, ['branch', '-q', '-D', branch]);
+  }
+  discard('runs', id);
 }
 export const start = (dir, task, more) => { const run = begin(newTask(dir, task, more)); return { ...run, left: out(run.project, 'status', '--porcelain') !== '' }; };
 

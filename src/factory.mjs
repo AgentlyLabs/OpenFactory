@@ -1,6 +1,6 @@
 // Reads a factory: who does what, how work moves, who may stop it. The one in a project and the default in factories/ have the same form:
 // factory.json, a page for each role in roles/, one for each kind of work in workflows/, and one in extensions/ for each thing they build on.
-import { clean } from './keys.mjs';
+import { clean, seen } from './keys.mjs';
 import { frontmatter, titleOf } from './read.mjs';
 
 /** Where a project keeps it. The second is for a project that has a folder of its own called "factory". */
@@ -12,11 +12,13 @@ const LONG = 300; // letters in one fact
 const FIELDS = {
   roles: { needs: ['name', 'does'], may: ['never', 'use', 'edits', 'reviews', 'hands-to', 'reaches', 'at-once', 'model'] },
   workflows: { needs: ['name', 'does', 'starts', 'done'], may: [] },
-  extensions: { needs: ['name', 'does', 'kind'], may: ['secrets', 'asks'] },
+  extensions: { needs: ['name', 'does', 'kind'], may: ['secrets', 'asks', 'list', 'take', 'note', 'close', 'workflow'] },
 };
 /** The folders of a factory that hold pages. */
 export const KINDS = Object.keys(FIELDS);
-const EXTENDS = ['service', 'rule', 'check'];
+const EXTENDS = ['service', 'rule', 'check', 'board'];
+// What a board can do, and what is put into each command. Without the first two nothing can be taken from it.
+const BOARD = { list: [], take: ['{id}'], note: ['{id}', '{text}'], close: ['{id}', '{text}'] };
 // A value as YAML means it: without its quotes, or without the comment behind it.
 const plain = (v) => { const t = String(v).trim(); const q = /^(["'])(.*?)\1\s*(#.*)?$/.exec(t); return q ? q[2] : t.replace(/(^|\s)#.*$/, '').trim(); };
 const slug = (v) => v.trim().replace(/^\d+\s*[.):-]?\s+/, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
@@ -86,9 +88,30 @@ function stepsOf(text, bad) {
   return steps;
 }
 
+// The commands of a board, word by word. Nothing here is run: that takes the person's yes.
+function boardIn(head, say) {
+  const commands = {};
+  for (const [k, may] of Object.entries(BOARD)) {
+    const words = (head[k] ?? '').split(/\s+/).filter(Boolean);
+    if (!words.length) { if (k === 'list' || k === 'take') say(`A board needs "${k}": the command that ${k === 'list' ? 'prints the cards that may be taken' : 'takes one of them'}.`); continue; }
+    commands[k] = words.join(' ');
+    if (/\[(key )?hidden\]/.test(commands[k])) say(`"${k}" holds what looks like a key. Take it out and replace it: the command finds its key by itself.`);
+    // The person agrees to what is shown, so all of it has to show. And the program is never a word of a card.
+    if (seen(commands[k]) !== commands[k] || /\p{Default_Ignorable_Code_Point}/u.test(commands[k])) say(`"${k}" has a sign that can't be seen. Type the command again, letter by letter.`);
+    if (may.includes(words[0])) say(`"${k}" has to begin with a program, not with ${words[0]}.`);
+    // A word that is all placeholder has to be one we fill in. Inside a word only ours are looked for: other programs have braces of their own.
+    const wrong = words.find((w) => (/^\{[^{}\s]*\}$/.test(w) ? !may.includes(w) : may.some((x) => w.includes(x))));
+    if (wrong) say(may.includes(/\{\w+\}/.exec(wrong)?.[0]) ? `"${k}" has "${wrong}": a placeholder has to be a word of its own.` : `"${k}" has an unknown "${wrong}". It can have: ${may.join(', ') || 'no placeholder'}.`);
+    if (may.length && !words.includes('{id}')) say(`"${k}" doesn't say which card: add {id}.`);
+    if (words.some((w) => ['"', "'"].some((q) => w.split(q).length % 2 === 0))) say(`"${k}" has a quote around several words. It is started word by word, without a shell, so put that into a script.`);
+  }
+  return { commands, ...(head.workflow ? { workflow: slug(head.workflow) } : {}) };
+}
+
 /** `list` holds the names of the files under the factory's folder, `read` gives one of them. A department may use the extensions of the
- * factory it stands in, which are `shared`. */
-export function readFactory(list, read, shared = new Map()) {
+ * factory it stands in, which are `shared`. `home` is the folder, for a message that names a second page. */
+export function readFactory(list, read, main, home) {
+  const shared = main ?? new Map();
   const problems = [];
   const bad = (file) => (message, line) => problems.push({ file, message, ...(line ? { line } : {}) });
   let own = {};
@@ -128,8 +151,12 @@ export function readFactory(list, read, shared = new Map()) {
     const secrets = listed.filter((x) => SECRET.test(x) && clean(x) === x);
     if (secrets.length < listed.length) bad(file)('"secrets" takes names only, in capitals with _ between the words, like SHOP_TOKEN. What else stands there isn\'t shown here. If it is a real secret, take it out and replace it.');
     if (listed.length && kind === 'rule') bad(file)('A rule needs no secrets.');
-    return [id, { id, file, name: head.name || id, does: head.does || '', kind, secrets, asks: says(file, head)('asks') }];
+    if (kind && kind !== 'board') for (const k of [...Object.keys(BOARD), 'workflow']) if (head[k] !== undefined) bad(file)(`Only a board has "${k}".`);
+    return [id, { id, file, name: head.name || id, does: head.does || '', kind, secrets, asks: says(file, head)('asks'), ...(kind === 'board' ? { board: boardIn(head, bad(file)) } : {}) }];
   }));
+  const boards = [...extensions.values()].filter((x) => x.board);
+  if (main && boards.length) bad(boards[0].file)('A department has no board of its own: cards are taken for the main factory.');
+  else if (boards.length > 1) bad(boards[1].file)(`Is a second board, next to ${home ? `${home}/` : ''}${boards[0].file}. A factory can have one.`);
   for (const { id, file } of extensions.values()) if (shared.has(id)) bad(file)(`The main factory has a page called "${id}" too, and its rules hold here. Give this one another name.`);
   const reach = new Map([...extensions, ...shared]);
   const roles = new Map(pages('roles').map(({ id, file, head }) => {
@@ -168,6 +195,7 @@ export function readFactory(list, read, shared = new Map()) {
     if (stuck.length) say(`The work never gets to the end from here: ${stuck.map((s) => `"${s.id}"`).join(', ')}. The last of them needs "- Next: end".`, stuck[0].line);
     return [id, { id, file, name: head.name || id, does: head.does || '', steps }];
   }));
+  for (const { file, board } of boards) if (board.workflow && !workTypes.has(board.workflow)) bad(file)(`"workflow" is "${board.workflow}", and there is no such page in workflows/.`);
   return { name: own.name, title: own.title, standard: own.standard, roles, workTypes, extensions, problems };
 }
 

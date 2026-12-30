@@ -2,6 +2,7 @@
 // list of tasks says it, and an answer is written down where `run --on` writes it: here is only how both read, and that nothing old is answered.
 import fs from 'node:fs';
 import path from 'node:path';
+import { cardLine, toChanged } from './board.mjs';
 import { goesOn, states, waitsFor } from './crew.mjs';
 import { cut, whole, wrap } from './draw.mjs';
 import { byPerson, doerOf, whereTo } from './flow.mjs';
@@ -21,8 +22,9 @@ const quote = (text, width) => text.split('\n').flatMap((l) => { const c = clean
 const waits = (t) => `waits ${since(t.since, Date.now())}`;
 const asks = (t) => (t.kind === 'question' ? 'What is asked' : t.kind === 'yes' ? 'What waits for your yes' : 'Why it is stuck');
 
-/** The list as text. */
-export function toNeeds(all, width) {
+/** The list as text, and after it each board whose page changed since the person agreed to it. */
+export function toNeeds(all, width, boards = []) {
+  if (boards.length) return [...(all.length ? [toNeeds(all, width)] : []), ...boards.map(toChanged)].join('\n\n');
   if (!all.length) return 'Nothing waits for you.';
   // Two projects can have the same name, and then the whole folder says which one it is.
   const name = (t) => { const own = (x) => path.basename(x.project); return cut(one(all.some((x) => x.project !== t.project && own(x) === own(t)) ? t.project : own(t)), width - 34); };
@@ -68,7 +70,7 @@ export function toNeed(t, width) {
   const part = (title, ...rows) => `${title}\n${rows.join('\n')}`;
   const mine = t.state === 'needs you';
   return [`${t.short}  ${mine ? `${KINDS[t.kind]}, ${waits(t)}` : 'does not wait for you'}\n  Project: ${one(t.project)}\n  Long id: ${t.id}`,
-    part('The task', ...quote(t.task, width)),
+    part(t.card ? 'The task, in the words of the board' : 'The task', ...quote(t.task, width)), ...(t.card ? [part('Where it comes from', ...quote(cardLine(t), width))] : []),
     mine ? part(asks(t), ...quote(t.asked, width), ...(t.log ? [`  Log: ${t.log}`] : [])) : part('Where it stands', `  ${waitsFor(t, states())}`),
     ...(t.notes.length ? [part('Your words on the way', ...t.notes.flatMap((x) => [...quote(x.words, width), `    ${x.step ? `read by the step "${one(x.step)}"` : t.reader ? `nobody has read this yet: ${t.reader} will` : 'nobody read this, and no step comes any more'}`]))] : []),
     ...(t.handover ? [part(`The last handover, from ${one(t.handover.role)}, ${one(doneBy(t.handover))}`, ...quote(t.handover.text, width))] : []),

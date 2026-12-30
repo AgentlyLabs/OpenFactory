@@ -129,12 +129,101 @@ Save as a draft first. Look at the draft on a phone before you publish it.
 | At the top | Means |
 |---|---|
 | `name`, `does` | What it is, in one line each. Both are needed |
-| `kind` | `service` for something outside, `rule` for what has to be kept, `check` for what says yes or no. Needed |
+| `kind` | `service` for something outside, `rule` for what has to be kept, `check` for what says yes or no, `board` for [where your cards are](#a-board). Needed |
 | `secrets` | The **names** of the secrets it needs, in capitals with `_` between the words, like `SITE_TOKEN`. Never a value: that stays where you keep your secrets, and one found here fails the check |
 | `asks` | `yes` when a person decides before it is used. Every step that uses it then needs an `Asks` line, unless only a person does that step |
 
 OpenFactory connects to nothing and reads no secret. The page tells people and agents what there is, and the check holds the roles and
-workflows to it.
+workflows to it. Only the commands of a board are ever run, and only after your yes.
+
+## A board
+
+Your team keeps its work somewhere already: issues, tickets, cards. An extension with `kind: board` names the commands that reach it. You write what they
+do, and OpenFactory knows no board. [Places](run.md#work-from-your-board) then take the next card by themselves. A factory can have one board, and its departments have none of their own.
+
+| At the top | What the command does | Exit code 0 means |
+|---|---|---|
+| `list` | Prints the cards that may be taken now, the best first, as JSON: a list with an `id` and a `title` for each, and `text`, `workflow` and `link` where there are any | It printed them |
+| `take` | Takes the card `{id}` | The card is ours now. With any other code somebody else has it |
+| `note` | Writes `{text}` on the card `{id}` | It is written |
+| `close` | Closes the card `{id}`, with the last handover as `{text}` | It is closed |
+| `workflow` | No command: the way a card goes that names none | |
+
+`list` and `take` are needed.
+
+- **A command is started without a shell,** word by word as it stands there. Quotes, `|` and `$(...)` mean nothing in it. What needs them goes into a script.
+- **`{id}` and `{text}` are a word of their own,** never the first one, and each becomes one argument. Never have a shell read them: they hold what others wrote.
+- **`take`, `note` and `close` may run twice for one card,** after a place was cut off. `take` has to say 0 again for whoever has the card already: it runs in the
+  folder of the task, on its branch, and is the same both times. The others run in your project's folder. A `take` that can't reach its board and ends with an error gives the card up:
+  only one that runs into its time limit is tried again.
+- **Each has a minute,** and `list` may print 1 MB. The first 100 cards are read, a title up to 200 letters and a text up to 20,000. An `id` begins with a letter or a digit and has no spaces.
+
+This one keeps its cards in the folder `~/cards`, each a file like `12.md` with its title in the first line. The page is `factory/extensions/cards.md`:
+
+```markdown
+---
+name: Our cards
+does: holds what we want done
+kind: board
+list: node factory/board.mjs list
+take: node factory/board.mjs take {id}
+note: node factory/board.mjs note {id} {text}
+close: node factory/board.mjs close {id} {text}
+workflow: feature
+---
+# Our cards
+
+Who wants something writes a card. The oldest number comes first.
+```
+
+And `factory/board.mjs`, on macOS and Linux:
+
+```js
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const cards = process.env.CARDS ?? path.join(os.homedir(), 'cards');
+const [does, id, text] = process.argv.slice(2);
+const at = (name) => path.join(cards, name);
+const [open, taken, done] = ['md', 'taken', 'done.md'].map((end) => at(`${id}.${end}`));
+if (does !== 'list' && !/^\d+$/.test(id)) process.exit(1);
+
+if (does === 'list') {
+  const free = fs.readdirSync(cards).filter((f) => /^\d+\.md$/.test(f) && !isLink(at(f.replace('.md', '.taken'))));
+  console.log(JSON.stringify(free.sort((a, b) => parseInt(a, 10) - parseInt(b, 10)).map((f) => {
+    const [title, ...rest] = fs.readFileSync(at(f), 'utf8').split('\n');
+    return { id: f.replace('.md', ''), title, text: rest.join('\n').trim() };
+  })));
+}
+if (does === 'take') {
+  if (!fs.existsSync(open)) process.exit(1);
+  // A link is there whole or not at all, so one gets the card. It says which folder has it, and that one gets it again.
+  try { fs.symlinkSync(process.cwd(), taken); } catch { if (!isLink(taken) || fs.readlinkSync(taken) !== process.cwd()) process.exit(1); }
+}
+if (does === 'note' || does === 'close') {
+  const card = fs.existsSync(done) ? done : open;
+  if (!fs.readFileSync(card, 'utf8').includes(text)) fs.appendFileSync(card, `\n---\n${text}\n`);
+  if (does === 'close' && card === open) fs.renameSync(open, done);
+}
+function isLink(file) { try { return fs.lstatSync(file).isSymbolicLink(); } catch { return false; } }
+```
+
+For GitHub issues it could look like this. **We have not tried this one.** Two people who take the same issue at once both get it here, because `gh` can't tell who
+was first. With more than one computer, put `take` into a script that can:
+
+```markdown
+---
+name: Our issues
+does: holds what we want done
+kind: board
+list: gh issue list --label ready --search no:assignee --json number,title,body,url --jq [.[]|{id:.number,title,text:.body,link:.url}]
+take: gh issue edit {id} --add-assignee @me
+note: gh issue comment {id} --body {text}
+close: gh issue close {id} --comment {text}
+workflow: feature
+---
+```
 
 ## A standard of its own
 
@@ -203,6 +292,7 @@ build on. It is new and has not run on real pages yet, so read it as a start. It
 |---|---|
 | A step, a role or a page that is named and isn't there, a step nobody reaches or leaves, a field it doesn't know | `instructions` fails |
 | An agent's own file that lets a role do what its page says it doesn't, or the other way round | `instructions` fails |
+| A board without `list` or `take`, a placeholder we don't fill in or as the first word, a sign nobody can see in a command, or a second board | `instructions` fails |
 | A step that uses what its role doesn't reach, or that should ask a person and doesn't, and a secret that isn't just a name | `instructions` fails |
 | A way through a workflow on which nobody else reads what a role made, and which way that is | `second-review` fails |
 | A role with no file in an agent that could have one | worth a look |

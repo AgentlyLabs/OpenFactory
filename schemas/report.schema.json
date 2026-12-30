@@ -197,7 +197,7 @@
             },
             "extensions": {
               "type": "array",
-              "description": "What the work builds on: services, rules and checks. Secrets by name only.",
+              "description": "What the work builds on: services, rules, checks and a board. Secrets by name only.",
               "items": {
                 "type": "object",
                 "required": [

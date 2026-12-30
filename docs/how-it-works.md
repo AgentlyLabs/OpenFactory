@@ -63,9 +63,9 @@ You run this because of a link, on a project you care about. What holds each pro
 
 | Promise | How | Test |
 |---|---|---|
-| Runs none of your code | Apart from `run`, `start`, `restart`, an agent, a chat or a sign-in you start from the screen, the agents that say how much of your plan is used, and a status command you wrote down in your home folder for `open`, it starts one program, `git` (and for `open` and the places you started also `ps`, to see which are alive and what they started, on a Mac `sysctl` once, to know when it last woke up, on Windows PowerShell when you stop an agent, to be sure that it is that one, and `git` and `npm` to look for a newer version, from outside every project), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
+| Runs none of your code | Apart from `run`, `start`, `restart`, an agent, a chat or a sign-in you start from the screen, the agents that say how much of your plan is used, and a status command you wrote down in your home folder for `open`, and the commands of [a board](run.md#work-from-your-board) once you agreed to exactly them, it starts one program, `git` (and for `open` and the places you started also `ps`, to see which are alive and what they started, on a Mac `sysctl` once, to know when it last woke up, on Windows PowerShell when you stop an agent, to be sure that it is that one, and `git` and `npm` to look for a newer version, from outside every project), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
 | Sends nothing | There is no network code in the source. The screen asks `git` and `npm` for the public list of versions, and says nothing about you; `OPENFACTORY_NO_UPDATE_CHECK=1` turns that off | `the package runs nothing on install and depends on nothing` |
-| The audit writes nothing | Only `new` and `setup` make files in a project. `run`, `task`, `answer`, `note`, `start` and `open` keep their notes in your home folder, and the work of a task is in a worktree there. No code renames anything. Deleted are only a chat or the note of a hidden project, when a person asks, old counts, and the first name of a note that has its real one | `the package runs nothing on install and depends on nothing` |
+| The audit writes nothing | Only `new` and `setup` make files in a project. `run`, `task`, `answer`, `note`, `board`, `start` and `open` keep their notes in your home folder, and the work of a task is in a worktree there. No code renames anything. Deleted are only a chat or the note of a hidden project, when a person asks, old counts, what a board said before, a task that never began because somebody else has its card, with its empty branch and worktree, and the first name of a note that has its real one | `the package runs nothing on install and depends on nothing` |
 | A setup changes no file of yours | It opens each file as a new one, which fails when one is there, and follows no link out of the project | `the building blocks never replace a file or leave the project` |
 | Stays in the folder | Every path is resolved before it is read | `nothing outside the project is read, and nothing endless` |
 | Shows no keys it recognises | Values are hidden in every output, JSON too | `a key is never printed, wherever it stands` |
@@ -80,7 +80,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 8,800 lines of plain JavaScript, with no build step.
+Under 9,200 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -95,6 +95,7 @@ Under 8,800 lines of plain JavaScript, with no build step.
 | [`src/page.mjs`](../src/page.mjs) | The report as one HTML page |
 | [`src/factories.mjs`](../src/factories.mjs) | The list of your factories, and how each one is doing |
 | [`src/crew.mjs`](../src/crew.mjs) | Places, which keep running and have the steps of one role done: start, list, look, stop and restart |
+| [`src/board.mjs`](../src/board.mjs) | The board of your team: your yes to its commands, how they are run, and what a card still has to hear |
 | [`src/standin.mjs`](../src/standin.mjs) | Which accounts you allowed to stand in, how much room each has, and who does the next step |
 | [`src/list.mjs`](../src/list.mjs) | The list of tasks: what comes next, who has it, and how many are in work at once |
 | [`src/flow.mjs`](../src/flow.mjs) | Takes a task along the steps of a workflow, until a person is needed |

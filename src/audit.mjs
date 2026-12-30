@@ -135,7 +135,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
 
   let factory;
   if (home) {
-    const from = (h, list, ...more) => readFactory(list.map((f) => f.slice(h.length + 1)), (f) => read(`${h}/${f}`), ...more);
+    const from = (h, list, shared) => readFactory(list.map((f) => f.slice(h.length + 1)), (f) => read(`${h}/${f}`), shared, h);
     factory = from(home, team, ...(department ? [from(main, pagesIn(main, ['extensions'])).extensions] : []));
     const named = (v) => typeof v === 'string' && v.trim() !== '' && v.length <= 300;
     if (department && factory.title !== undefined && !named(factory.title)) add('instructions', 'problem', 'bad-factory', '"title" has to be text of 300 letters at most.', { file: `${home}/factory.json` });

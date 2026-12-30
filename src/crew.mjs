@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { boardOn, cardLine, heard, wayOf } from './board.mjs';
 import { ago } from './doing.mjs';
 import { answerOf } from './events.mjs';
 import { doStep, factoryOf, reading, whereTo } from './flow.mjs';
@@ -67,7 +68,7 @@ export async function stay(name, workers) {
   const p = placeOf(name);
   const n = p.last + 1;
   claim(path.join(p.at, `${n}.start`), JSON.stringify({ n, ...self() }));
-  let [working, ending] = [false, false];
+  let [working, ending, busy] = [false, false, false];
   // During a step its agent is ended first, and that is written down.
   for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { ending = true; if (!working) process.exit(0); });
   const isHere = () => fs.existsSync(path.join(p.at, 'agent.json'));
@@ -111,7 +112,8 @@ export async function stay(name, workers) {
     }
     let [s, id] = [null, next.id];
     try {
-      const t = work.take(limit, spare ? next.id : undefined);
+      busy = true;
+      const t = await work.take(limit, spare ? next.id : undefined);
       if (!t) return 200;
       id = t.run.id;
       tell('');
@@ -121,7 +123,7 @@ export async function stay(name, workers) {
       if (e.taken) return 0;
       if (e.owed) owed.push(e.owed);
       [s, id] = [{ fault: true, why: clean(e.message) }, e.id ?? id];
-    } finally { working = false; if (ending) process.exit(0); }
+    } finally { [working, busy] = [false, false]; if (ending) process.exit(0); }
     if (!s.fault) { if (s.ok) broke.delete(worker.name); return 0; }
     if (work.damaged(id)) return 0;
     const times = broke.get(worker.name) ?? 0;
@@ -135,6 +137,21 @@ export async function stay(name, workers) {
     tell(why, ms);
     return ms;
   }
+  let passed = ''; // what was looked through already, and held no card for this role
+  /** What has to do with the board. It goes on beside the steps, so a board that doesn't answer holds up none. */
+  async function cards() {
+    if (!boardOn(p.project)) return;
+    await work.tell();
+    const most = atOnce();
+    const idle = () => !busy && work.hasRoom(most) && !work.next(most);
+    if (!idle()) return;
+    const now = await heard(p.project);
+    const board = boardOn(p.project); // it may be off by now
+    const key = `${now?.at} ${work.count()}`;
+    if (!now?.cards.length || key === passed || !board || !idle()) return;
+    if (!now.cards.some((c) => { const way = work.isFree(c.id) ? wayOf(p.project, board, c) : {}; return way.flow && (way.role ?? p.role) === p.role && work.add(c, way.flow, most); })) passed = key;
+  }
+  (async () => { for (; ; await wait(1500)) try { await cards(); } catch { /* the work goes on, and this is tried again */ } })();
   while (isHere()) {
     let ms = 5000;
     try { ms = await round(); } catch (e) { tell(clean(e.message)); }
@@ -248,6 +265,7 @@ export function waitsFor(t, places, { brief = false } = {}) {
   if (t.state === 'working') return `${t.step}, ${t.place ?? t.worker ?? 'somebody'}${t.by ? ` (${t.by})` : ''}, began ${when(t)}`;
   if (t.state === 'needs you') return rows(KINDS[t.kind], ...behind(t.why), ...(t.repair ? [`To get it back: ${t.repair}`, `To drop it: openfactory task --back ${t.short}`] : [`Then: openfactory ${t.go}`]));
   if (t.state === 'done') return `done, on the branch ${t.branch}`;
+  if (t.state === 'taken back') return 'taken off the list by you';
   const there = placesFor(t, places);
   const is = `${t.step ?? 'a person'} ${t.state === 'next' ? 'is next' : 'comes first'}`;
   const still = there.length > 0 && there.every((p) => p.why);
@@ -258,10 +276,10 @@ export function waitsFor(t, places, { brief = false } = {}) {
 }
 /** The list of tasks as text. What is done is only counted. */
 export function toTasks(all, places) {
-  const some = all.filter((t) => !['taken back', 'done'].includes(t.state));
+  const some = all.filter((t) => !['taken back', 'done'].includes(t.state) || t.owed);
   const done = all.filter((t) => t.state === 'done').length;
   const most = process.stdout.isTTY ? Math.max(20, Math.min(70, process.stdout.columns - 14)) : 70;
-  return [byProject(some, (its) => its.map((t) => `  ${t.state.padEnd(9)}  ${cut(short(t.task, 70), most)}\n${' '.repeat(13)}${t.short}: ${waitsFor(t, places)}`).join('\n')), done ? `Done: ${done}. "openfactory tasks --json" has them too` : ''].filter(Boolean).join('\n\n');
+  return [byProject(some, (its) => its.map((t) => `  ${t.state.padEnd(9)}  ${cut(short(t.task, 70), most)}\n${' '.repeat(13)}${t.short}: ${waitsFor(t, places)}${t.card ? `\n${behind(`${cardLine(t)}`).map((l) => `${' '.repeat(13)}${l}`).join('\n')}` : ''}`).join('\n')), done ? `Done: ${done}. "openfactory tasks --json" has them too` : ''].filter(Boolean).join('\n\n');
 }
 
 // What the agent of a step says, in words and in whole lines, each thing once. `over` when nothing comes after it.
