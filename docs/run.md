@@ -120,7 +120,7 @@ openfactory note p3xw "Keep the old address working"
   One without a workflow goes on with `run --on <id> --with <worker>`, or is closed with `--next end`.
 - **Nothing old is answered.** What no longer waits, or was answered in another window, stays as it is, and the command says so. The commands of `needs <id>` carry `--at <n>`, the step the task stood at when you read it.
   Without it, an answer goes to the question that is open now, and the command repeats that question.
-- **`note` is for a task that runs or waits its turn.** It interrupts nothing and says which step reads it. That step gets your words once, marked as yours. When it breaks off, the one that does it again gets them too.
+- **`note` is for a task that runs or waits its turn.** It interrupts nothing and says which step reads it. That step gets your words once, marked as yours. When it breaks off or asks you something, the one that does it again gets them too.
   `needs <id>` and the page of the task show them.
 - **The short id is made from the long one,** so it never changes, and works wherever the long one does. When one fits two tasks, both are named and nothing happens: use the long one.
 - **Begins your text with dashes?** Put `--` before it: `answer k7m2 -- "--force is fine"`.

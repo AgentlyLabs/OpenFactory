@@ -7,7 +7,7 @@ import { cut, whole, wrap } from './draw.mjs';
 import { byPerson, doerOf, whereTo } from './flow.mjs';
 import { clean, seen } from './keys.mjs';
 import { alone, enlist, move, taskId, taskOnList } from './list.mjs';
-import { leave, load } from './run.mjs';
+import { had, leave, load } from './run.mjs';
 import { since } from './screen.mjs';
 import { calledOf, KINDS, plain, readerOf } from './tasks.mjs';
 
@@ -58,7 +58,7 @@ export function need(word) {
   const last = run?.steps.findLast((s) => s.role !== 'person' && !s.only && s.handover);
   const broke = run?.steps.findLast((s) => s.role !== 'person');
   const there = run?.base && fs.existsSync(path.join(run.work, '.git'));
-  return { ...t, reader: run && t.state !== 'taken back' ? readerOf(run) : null, ...(last ? { handover: { step: last.step, role: last.role, worker: last.worker, text: last.handover } } : {}), notes: (run?.notes ?? []).map((x) => { const s = run.steps.findLast((y) => y.notes?.includes(x.n) && (y.ok || y.running)); return { words: x.words, step: s ? calledOf(run, s) : null }; }),
+  return { ...t, reader: run && t.state !== 'taken back' ? readerOf(run) : null, ...(last ? { handover: { step: last.step, role: last.role, worker: last.worker, text: last.handover } } : {}), notes: (run?.notes ?? []).map((x) => { const s = run.steps.findLast((y) => had(y, x)); return { words: x.words, step: s ? calledOf(run, s) : null }; }),
     ...(t.state === 'needs you' && t.kind === 'stuck' && broke && !broke.ok && fs.existsSync(path.join(run.at, `${broke.n}.log`)) ? { log: path.join(run.at, `${broke.n}.log`) } : {}),
     see: !run?.base ? [] : there ? [`git -C ${quoted(run.work)} diff ${run.base.slice(0, 12)}`, `git -C ${quoted(run.work)} status --short`] : [`git -C ${quoted(run.project)} diff ${run.base.slice(0, 12)} ${run.branch}`],
     ways: t.state === 'needs you' ? waysOf(t, run).map(([command, does]) => ({ command, does })) : [] };

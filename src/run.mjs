@@ -274,8 +274,10 @@ const notesIn = (at) => fs.readdirSync(at).filter((f) => /^note-\d+\.json$/.test
 export function leave(run, words) {
   for (let n = 1; ; n += 1) try { keepNew(run.at, `note-${n}.json`, JSON.stringify({ n, words, at: new Date().toISOString() })); return n; } catch (e) { if (e.code !== 'EEXIST') throw e; }
 }
-/** The notes no step has had. One that broke off is done again, so whoever does that gets them too. */
-export const unread = ({ notes = [], steps }) => notes.filter((x) => !steps.some((s) => s.notes?.includes(x.n) && (s.running || s.ok)));
+/** Whether a step had this note. One that broke off, or asked something, is done again, so whoever does that gets it too. */
+export const had = (s, note) => Boolean(s.notes?.includes(note.n) && (s.running || (s.ok && !s.ask)));
+/** The notes no step has had. */
+export const unread = ({ notes = [], steps }) => notes.filter((x) => !steps.some((s) => had(s, x)));
 /** Those notes in the words the next agent gets. */
 export const toldNow = (run) => { const all = unread(run); return all.length ? `\n\nWhile the work went on, the person left these words for whoever does this step. They count like the task itself:${all.map((x) => `\n\n${x.words}`).join('')}` : ''; };
 

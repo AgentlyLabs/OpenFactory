@@ -130,6 +130,19 @@ test('words for a step that breaks off reach the one that does it again, and nob
   assert.deepEqual(told(), [...told().slice(0, -1).map(() => 'yes'), 'no']);
 });
 
+test('words left for a step that then asks something are told again to whoever goes on with the answer', unix, async (t) => {
+  const r = rig(t, { writer: `const f=process.env.OPENFACTORY_HOME+'/told';fs.appendFileSync(f,(told.includes('mind the spoon')?'yes':'no')+'\\n');if(!told.includes('Green tea')){console.log('Ask: Which tea?');process.exit(0);}${WRITE}`, editor: "console.log('Fine\\nNext: publish')" });
+  const id = r.add('a page');
+  r.good('note', shortOf(id), 'mind the spoon');
+  r.good('start', 'writer'); r.good('start', 'editor');
+  await until(() => listed(r)[0]?.kind === 'question');
+  assert.equal(whole(r, id).notes[0].step, null);
+  r.good('answer', shortOf(id), 'Green tea');
+  await until(() => listed(r)[0]?.kind === 'yes');
+  assert.equal(fs.readFileSync(path.join(r.home, 'told'), 'utf8'), 'yes\nyes\n');
+  assert.equal(whole(r, id).notes[0].step, 'Write');
+});
+
 test('a task of run is on the list too, and its answer hands it to a place', unix, async (t) => {
   const r = rig(t, { writer: "console.log(told.includes('green tea')?'Wrote it\\nNext: read':'Open\\nAsk: Which tea?')" });
   assert.equal(r.call('run', 'a page', '--workflow', 'page', '--with', 'w').status, 1);
