@@ -10,7 +10,7 @@
 - **A project with a task that waits for you joins the screen by itself,** unless you took it off there.
 - **The Work page counts a wait from when the step ended,** not from when it began, and has the longest wait first. A task whose first step needs your yes stands there too.
 - **What an agent says can't pass for a line of ours.** In `tasks` its words stand behind a `│` too, and signs that turn text around no longer reach the screen.
-- **What you say after a step broke off reaches the next try too,** also when that one breaks off again.
+- **What you say when you send work back stays until that step is done,** also when an agent breaks off or asks you something first. It stands in the order you said it. Found and fixed by [@juno-kyojin](https://github.com/juno-kyojin) in #50.
 - **`needs`, `answer` and `note` are commands now.** For a folder called like that, write `openfactory ./needs`.
 
 ## 1.25.0
