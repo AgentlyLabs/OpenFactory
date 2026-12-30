@@ -175,6 +175,22 @@ export function curve(list, width, high, [from, to], grow = 1) {
     return dots ? ink(String.fromCharCode(0x2800 + dots), mix('base', mix(from, to, x / Math.max(1, width - 1)), edge ? 1 : 0.22 + 0.3 * ((high - y) / high))) : ' ';
   }).join(''));
 }
+/** Several curves on top of each other, the first one lowest, each in its own colours. The edge between two is a line of the upper one's colour. */
+export function curves(lists, width, high, colours, grow = 1) {
+  const n = lists[0].length; const up = lists.reduce((o, l) => [...o, l.map((v, i) => v + (o.at(-1)?.[i] ?? 0))], []);
+  const top = Math.max(...up.at(-1), 1);
+  const at = (l, x) => { const p = (x / (width * 2 - 1)) * (n - 1); const i = Math.floor(p); const t = (p - i) ** 2 * (3 - 2 * (p - i)); return Math.round(((l[i] + ((l[i + 1] ?? l[i]) - l[i]) * t) / top) * (high * 4 - 1) * grow); };
+  const tops = Array.from({ length: width * 2 }, (_, x) => up.map((l) => at(l, x)));
+  return Array.from({ length: high }, (_, y) => Array.from({ length: width }, (_, x) => {
+    let dots = 0; let whose = 0; let edge = false;
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) {
+      const h = (high - y) * 4 - 1 - j; const t = tops[x * 2 + i];
+      if (h > t.at(-1)) continue;
+      dots |= DOTS[i][j]; const k = t.findIndex((v) => v >= h); whose = Math.max(whose, k); edge ||= h >= t[k] - 1;
+    }
+    return dots ? ink(String.fromCharCode(0x2800 + dots), mix('base', mix(...colours[whose], x / Math.max(1, width - 1)), edge ? 1 : 0.25 + 0.3 * ((high - y) / high))) : ' ';
+  }).join(''));
+}
 export const spinner = (tick) => ink('⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'[tick % 10], 'pink');
 
 /** A small picture, two dots high in each line. `rows` are signs, `colours` says which sign is which colour. */
@@ -217,9 +233,22 @@ export function name(t = 1) {
   })));
 }
 
+// The six building blocks, made of the same squares as the large name.
+const PICTURES = {
+  roles: ['....####....', '....####....', '....####....', '............', '..########..', '.##.####.##.', '.##.####.##.', '....####....', '....#..#....', '...##..##...'],
+  workflows: ['............', '####........', '####........', '####........', '##..####....', '....####....', '....####....', '....##..####', '........####', '........####'],
+  checks: ['............', '..........##', '.........###', '........###.', '.......###..', '##....###...', '###..###....', '.######.....', '..####......', '...##.......'],
+  limits: ['...######...', '..##....##..', '..##....##..', '..##....##..', '.##########.', '.##########.', '.####..####.', '.####..####.', '.##########.', '.##########.'],
+  standard: ['##.wwwwwwwww', '##.wwwwwwwww', '............', '............', '##.wwwwwww..', '##.wwwwwww..', '............', '............', '##.wwwwwwww.', '##.wwwwwwww.'],
+  numbers: ['.........###', '.........###', '.........###', '.....###.###', '.....###.###', '.....###.###', '.###.###.###', '.###.###.###', '.###.###.###', '.###.###.###'],
+};
+const TONES = { roles: 'pink', workflows: [111, 168, 245], checks: 'good', limits: 'warn', standard: 'good', numbers: VIOLET };
+/** The picture of a building block, five lines high. One that is not there yet is grey. */
+export const blockPicture = (id, there = true) => picture(PICTURES[id], { '#': there ? rgb(TONES[id]) : RGB.block, w: there ? mix('dim', 'text', 0.4) : RGB.line });
+
 const BUILDER = ['ddddddddd', 'ddddddddd', 'ppppppppp', 'ppwkpwkpp', 'ppkkpkkpp', 'ppppppppp', 'ppppppppp', '.ddddddd.', '...ddd...'];
 /** The builder at the belt: dark blocks come in from the left, and leave finished. */
-export function belt(tick, width) {
+export function belt(tick, width, sparks = false) {
   const w = Math.min(width, 56);
   const mid = w >> 1;
   const dip = tick % 9 < 2 ? 1 : 0;
@@ -228,5 +257,12 @@ export function belt(tick, width) {
   const blocks = Array.from({ length: 6 }, () => Array(w).fill('.'));
   for (let x = -9 + (tick % 9); x < w; x += 9) for (let i = 0; i < 5; i += 1) for (let y = 0; y < 4; y += 1) if (x + i >= 0 && x + i < w) blocks[y][x + i] = x + 2 > mid ? 'W' : 'B';
   blocks[4].fill('L'); blocks[5].forEach((_, x) => { blocks[5][x] = (x + w * 9 - tick) % 4 === 0 ? 'B' : 'L'; });
+  // Each hit throws light, which falls and goes out before the next one.
+  const age = tick % 9; const hit = Math.floor(tick / 9);
+  if (sparks && age < 8) for (let i = 0; i < 26; i += 1) {
+    const by = (n) => { const x = Math.sin((hit * 31 + i * 7 + n) * 127.1) * 43758.5453; return x - Math.floor(x); };
+    const x = Math.round(mid + (by(1) - 0.5) * (6 + age * 7)); const y = Math.round(9 - by(2) * 9 * Math.sin((age + 1) / 3) + age * 0.2);
+    if (x >= 0 && x < w && y >= 0 && y < 10 && sky[y][x] === '.') sky[y][x] = age < 3 ? 'w' : age < 6 ? 'p' : 'd';
+  }
   return picture([...sky.slice(0, 10), ...blocks].map((r) => r.join('')), { d: RGB.deep, p: RGB.pink, w: RGB.white, k: [14, 14, 18], W: RGB.text, B: RGB.block, L: RGB.line });
 }

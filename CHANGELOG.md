@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.32.0
+
+- **Every AI plan as a card.** The accounts stand beside each other, each with a curve of its last seven days, how full its week and its 5 hours are, and when each starts again. An account that is signed in on this computer already gets a card too, and Enter adds it.
+- **Usage shows more, and first what matters.** One curve of the week by account, and `At this pace`: a line for each plan to the moment it runs out or starts again, as an estimate.
+- **Claude, hour by hour.** When you used it in the last seven days. Only Claude Code writes the time of each answer into its records, so only Claude is in it. The records are counted once more after this update, which can take a minute or two.
+- **The six building blocks have their pictures** on the Setup page, in grey while a block isn't there yet. The opening throws sparks.
+- **Nothing is drawn that an AI doesn't say.** Without a count of each day a card says so. In a narrow window the accounts stay a list.
+
 ## 1.31.0
 
 - **One chat that knows the whole factory.** `openfactory lead` opens your own AI in this terminal as the role that leads. It begins with what needs you, puts your wishes on the list as tasks, starts the places and follows the work. Everything it knows comes from the files, so close it whenever you like. [How it works](docs/run.md#talk-with-the-one-who-leads).

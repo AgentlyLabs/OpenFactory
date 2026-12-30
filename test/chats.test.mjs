@@ -425,7 +425,9 @@ test('the page of the accounts: by AI, each limit, and what is here already', ()
   for (const width of [60, 80, 100, 120, 200]) {
     const out = frame(state, { width, height: 50 }); const text = out.map(plain).join('\n');
     for (const o of out) assert.ok(size(plain(o)) <= width, `${width}`);
-    assert.match(text, /Claude[^]*main[^]*34%[^]*46%[^]*work[^]*not signed in[^]*ChatGPT[^]*100%[^]*Already signed in on this computer[^]*Add all 2[^]*studio[^]*Add an account/);
+    // Cards where two have room beside each other, rows where not.
+    if (width >= 120) assert.match(text, /Claude[^]*work[^]*not signed in[^]*46% of the week[^]*34% of 5 hours[^]*ChatGPT[^]*100% of the month[^]*back in 2 h[^]*Already signed in on this computer[^]*Add all 2[^]*studio[^]*Add an account/);
+    else assert.match(text, /Claude[^]*main[^]*34%[^]*46%[^]*work[^]*not signed in[^]*ChatGPT[^]*100%[^]*Already signed in on this computer[^]*Add all 2[^]*studio[^]*Add an account/);
   }
   const lines = choices(state);
   assert.deepEqual(lines.map((x) => x.id), ['account:claude-code', 'account:work', 'account:codex', 'held:all', 'held:/h/.claude-studio', 'held:/h/.claude-twin', 'account:new']);

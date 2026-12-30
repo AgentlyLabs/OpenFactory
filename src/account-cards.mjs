@@ -1,6 +1,6 @@
 // The accounts as cards, two beside each other: what was used day by day, how full each limit is and when it begins again. Only what an agent says
 // itself is drawn, so one that tells no use by day shows how its limit went, or says that it does not tell.
-import { beside, bold, curve, cut, dim, ends, HERE, ink, run } from './draw.mjs';
+import { beside, bold, curve, cut, dim, ends, HERE, ink, pill, run } from './draw.mjs';
 import { called, heat, mark, percent } from './talk.mjs';
 import { many, sumOf } from './usage.mjs';
 
@@ -33,11 +33,15 @@ function lines(a, w, { on, busy, state, plan, soon, now, grow, may }) {
   return on ? all.map((l) => `${HERE}${HERE}${l}`) : all;
 }
 
+/** A sign-in that is on this computer already, offered with one key. */
+const offered = ({ held, on }) => ({ title: 'Found on this computer', tone: 'pink', lines: (w) => ['', `${mark(held.agent)} ${bold(cut(`${called({ agent: held.agent })[0]} ${held.name}`, w - 2))}`, dim(cut(`  ${[held.who, held.plan].filter(Boolean).join(' · ')}`, w)), '', `  ${on ? pill('Enter', 'pink') : dim('Enter')} ${on ? bold('adds it') : dim('adds it')}`, '', dim(cut('No new sign-in. It stays where it is.', w))].map((l) => (on ? `${HERE}${HERE}${l}` : l)) });
+
 /** Every account as a card. `facts` gives what the page knows of one: whether it is chosen, busy or waiting for an answer. */
-export function accountCards(accounts, width, facts) {
-  const pairs = Array.from({ length: Math.ceil(accounts.length / 2) }, (_, i) => accounts.slice(i * 2, i * 2 + 2));
+export function accountCards(accounts, width, facts, found) {
+  const list = [...accounts, ...(found ? [{ found }] : [])];
+  const pairs = Array.from({ length: Math.ceil(list.length / 2) }, (_, i) => list.slice(i * 2, i * 2 + 2));
   return pairs.flatMap((pair) => {
-    const made = pair.map((a) => { const f = facts(a); return { title: '', tone: f.on ? 'pink' : 'dim', lines: (w) => lines(a, w, f) }; });
+    const made = pair.map((a) => { if (a.found) return offered(a.found); const f = facts(a); return { title: '', tone: f.on ? 'pink' : 'dim', lines: (w) => lines(a, w, f) }; });
     // One alone keeps the width of the others, so every card on the page is the same.
     const rows = pair.length === 2 ? beside(width, ...made) : beside(Math.floor((width - 2) / 2), ...made);
     // The mark of what is chosen stands at the start of a line, where the screen looks for it.

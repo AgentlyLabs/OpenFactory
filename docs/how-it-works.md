@@ -81,7 +81,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 10,160 lines of plain JavaScript, with no build step.
+Under 10,350 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -128,6 +128,7 @@ Under 10,160 lines of plain JavaScript, with no build step.
 | [`src/usage.mjs`](../src/usage.mjs) | What each account used, by day, by model and by project |
 | [`src/analytics.mjs`](../src/analytics.mjs) | When a limit is used up at this pace, and how the work of each account ended |
 | [`src/usage-page.mjs`](../src/usage-page.mjs) | The Usage page |
+| [`src/account-cards.mjs`](../src/account-cards.mjs) | The accounts as cards |
 | [`src/teams.mjs`](../src/teams.mjs) | Keeps a team under a name, and gives it to another project |
 | [`src/update.mjs`](../src/update.mjs) | Says when a newer version is out, and installs it when you ask |
 | [`src/lines.mjs`](../src/lines.mjs) | The lines of a page that open: why each matters, and the words an agent gets |

@@ -10,7 +10,7 @@ import { projectOf } from './live.mjs';
 import { discard, home, keepNew } from './run.mjs';
 
 export const SPAN = 60; // days: thirty, and the thirty before them
-const FORM = 3; // of the counts we keep. Those of another form are left alone and never added to these
+const FORM = 4; // of the counts we keep. Those of another form are left alone and never added to these
 const DAY = 86_400_000;
 const LONG_MS = 20_000; // for one pass. What is left is counted at the next one
 const LONG_LINE = 1 << 25;
@@ -89,10 +89,10 @@ export function named(roots) {
 const empty = () => Object.create(null);
 
 // What the pages need, by day. `days` holds [new, from the cache, written, answers] for each project and model.
-function told(days) {
+function told(days, hours = {}) {
   const names = named([...new Set(Object.values(days).flatMap((d) => Object.keys(d)))]);
   return Object.entries(days).sort(([x], [y]) => x.localeCompare(y)).map(([day, by]) => {
-    const d = { day, tokens: 0, written: 0, models: empty(), split: empty(), folders: empty() };
+    const d = { day, tokens: 0, written: 0, models: empty(), split: empty(), folders: empty(), ...(hours[day] ? { hours: hours[day] } : {}) };
     for (const [root, models] of Object.entries(by)) for (const [m, [fresh, again, written]] of Object.entries(models)) {
       d.tokens += fresh + again + written; d.written += written;
       d.models[m] = (d.models[m] ?? 0) + fresh + again + written;
@@ -110,8 +110,9 @@ export function count(name, dir, { now = Date.now(), ms = LONG_MS } = {}) {
   let was = null;
   let read_ = -1; // another window may be writing the newest one now
   for (let i = old.length - 1; i >= 0 && !was; i -= 1) { was = json(old[i], 'counts.json'); read_ = i; }
-  if (was?.dir !== dir || was.version !== FORM) was = { files: empty(), days: empty(), seen: empty() };
+  if (was?.dir !== dir || was.version !== FORM) was = { files: empty(), days: empty(), hours: empty(), seen: empty() };
   const days = Object.assign(empty(), Object.fromEntries(Object.entries(was.days).filter(([d]) => d >= first).map(([d, by]) => [d, Object.assign(empty(), Object.fromEntries(Object.entries(by).map(([root, m]) => [root, Object.assign(empty(), m)])))])));
+  const hours = Object.assign(empty(), Object.fromEntries(Object.entries(was.hours).filter(([d]) => d >= first).map(([d, l]) => [d, [...l]])));
   const seen = new Map();
   const nth = new Map(span.map((d, i) => [d, i]));
   for (const [d, marks] of Object.entries(was.seen)) if (nth.has(d)) for (const x of marks.split(',')) { const [k, w] = x.split(':'); seen.set(parseInt(k, 36), nth.get(d) * WRITTEN + parseInt(w, 36)); }
@@ -120,7 +121,7 @@ export function count(name, dir, { now = Date.now(), ms = LONG_MS } = {}) {
   const rootOf = (cwd) => { if (typeof cwd !== 'string' || !cwd) return ''; if (!roots.has(cwd)) roots.set(cwd, projectOf(cwd)?.root ?? cwd); return roots.get(cwd); };
   const add = (d) => {
     const u = d.message?.usage; const id = d.message?.id; const model = typeof d.message?.model === 'string' ? clean(d.message.model) : 'not said';
-    const day = dayOf(Date.parse(d.timestamp));
+    const when = Date.parse(d.timestamp); const day = dayOf(when); const hour = new Date(when).getHours();
     // One answer stands on several lines, and a session that goes on elsewhere repeats what came before.
     if (!u || typeof id !== 'string' || model.startsWith('<') || !nth.has(day)) return;
     const key = markOf(id);
@@ -128,10 +129,11 @@ export function count(name, dir, { now = Date.now(), ms = LONG_MS } = {}) {
     const written = Math.min(num(u.output_tokens), WRITTEN - 1);
     const root = rootOf(d.cwd);
     // A later line of the same answer can say that more was written.
-    if (had !== undefined) { const more = written - (had % WRITTEN); const m = days[span[Math.floor(had / WRITTEN)]]?.[root]?.[model]; if (more > 0 && m) { m[2] += more; seen.set(key, had + more); } return; }
+    if (had !== undefined) { const more = written - (had % WRITTEN); const then = span[Math.floor(had / WRITTEN)]; const m = days[then]?.[root]?.[model]; if (more > 0 && m) { m[2] += more; if (hours[then]) hours[then][hour] += more; seen.set(key, had + more); } return; }
     seen.set(key, nth.get(day) * WRITTEN + written);
     const m = (((days[day] ??= empty())[root] ??= empty())[model] ??= [0, 0, 0, 0]);
     m[0] += num(u.input_tokens) + num(u.cache_creation_input_tokens); m[1] += num(u.cache_read_input_tokens); m[2] += written; m[3] += 1;
+    (hours[day] ??= Array(24).fill(0))[hour] += num(u.input_tokens) + num(u.cache_creation_input_tokens) + written;
   };
   const done = empty();
   let partial = false;
@@ -145,12 +147,12 @@ export function count(name, dir, { now = Date.now(), ms = LONG_MS } = {}) {
   }
   partial ||= Date.now() > until;
   const stamp = String(Math.max(now, Number(old.at(-1)?.slice(name.length + 4) ?? 0) + 1));
-  const by = told(days);
+  const by = told(days, hours);
   try {
     const to = place(`${name}.v${FORM}.${stamp}`);
     const marks = span.map(() => []);
     for (const [k, v] of seen) marks[Math.floor(v / WRITTEN)].push(`${k.toString(36)}:${(v % WRITTEN).toString(36)}`);
-    keepNew(to, 'counts.json', JSON.stringify({ version: FORM, dir, files: done, days, seen: Object.fromEntries(span.flatMap((d, i) => (marks[i].length ? [[d, marks[i].join(',')]] : []))) }));
+    keepNew(to, 'counts.json', JSON.stringify({ version: FORM, dir, files: done, days, hours, seen: Object.fromEntries(span.flatMap((d, i) => (marks[i].length ? [[d, marks[i].join(',')]] : []))) }));
     // The little of it that a page needs, so it opens at once the next time.
     keepNew(to, 'days.json', JSON.stringify({ version: FORM, at: now, partial, days: by }));
     for (const [i, f] of old.entries()) if (i <= read_ || now - Number(f.slice(name.length + 4)) > DAY) discard('counts', f);
@@ -238,7 +240,7 @@ export function sumOf(used, n = 7, now = Date.now()) {
   const part = (i) => (d) => Object.values(d.split ?? {}).reduce((x, v) => x + v[i], 0);
   const most = (key) => { const o = empty(); for (const d of last) for (const [k, v] of Object.entries(d[key] ?? {})) { const x = (o[k] ??= [0, 0]); x[0] += v[0]; x[1] += v[1]; } return Object.entries(o).sort((a, b) => b[1][0] - a[1][0]); };
   const split = used.days.some((d) => d.split);
-  return { split, days: last.map(split ? part(0) : (d) => d.tokens), tokens: total(last, (d) => d.tokens), before: total(before, split ? part(0) : (d) => d.tokens), today: split ? part(0)(last.at(-1)) : last.at(-1).tokens,
+  return { split, hours: last.map((d) => d.hours ?? null), days: last.map(split ? part(0) : (d) => d.tokens), tokens: total(last, (d) => d.tokens), before: total(before, split ? part(0) : (d) => d.tokens), today: split ? part(0)(last.at(-1)) : last.at(-1).tokens,
     fresh: total(last, part(0)), again: total(last, part(1)), written: total(last, (d) => d.written), models: most('split'), folders: most('folders'), partial: !!used.partial };
 }
 export const many = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n)));

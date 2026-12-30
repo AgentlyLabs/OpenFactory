@@ -176,3 +176,29 @@ test('the Usage page identifies worker-provided counts and missing measurements'
   assert.match(out, /counts they supplied in a local file/);
   assert.match(out, /did not report token counts/);
 });
+
+test('the accounts stand as cards, and one that does not say what was used each day gets no curve', () => {
+  const days = lastDays(7, now).map((day, i) => ({ day, tokens: i * 1000, written: 1, split: { opus: [i * 1000, 0] }, folders: {} }));
+  const a = (name, agent, more) => ({ name, agent, title: agent, state: 'in', chats: true, limits: [five(40, iso(2))], past: [], readings: [], env: {}, at: now, ...more });
+  const state = { factories: [], view: 'accounts', at: 0, line: 0, now, accounts: [a('claude-code', 'claude-code', { used: { days } }), a('grok', 'grok')], held: [{ agent: 'claude-code', name: 'studio', home: '/h/.claude-studio', who: 'studio@x.example', same: 's' }], missing: [], chats: [], status: {} };
+  const text = (line, width = 132) => frame({ ...state, line }, { width, height: 60 }).map(plain).join('\n');
+  assert.match(text(0), /[\u2801-\u28ff][^]*21K new tokens in 7 days[^]*does not say what was used each day[^]*40% of 5 hours[^]*Found on this computer[^]*studio/);
+  assert.doesNotMatch(text(0), /Already signed in on this computer/, 'it is offered once');
+  assert.match(text(2), /Enter[^\n]*adds it/);
+  assert.equal(choices({ ...state, line: 2 })[2].act.take.length, 1);
+  assert.match(text(0, 80), /Already signed in on this computer/, 'a narrow window keeps the list');
+});
+
+test('at this pace: a mark where a plan runs out, and nothing said too early', () => {
+  const a = (name, readings) => ({ name, agent: 'claude-code', title: 'Claude', state: 'in', limits: [five(70, iso(3))], readings, at: now });
+  const out = plain(usagePage({ accounts: [a('claude-code', [read(1.5, 20, iso(3)), read(1, 40, iso(3))]), a('work', [])], now }, 110).join('\n'));
+  assert.match(out, /At this pace, an estimate[^]*●[^\n]*runs out in[^]*work[^\n]*too early to say/);
+});
+
+test('hour by hour names only the AI that tells the time, and leaves the hours to come empty', () => {
+  const day = lastDays(1, now)[0]; const hours = Array(24).fill(0); hours[9] = 5000;
+  const claude = { name: 'claude-code', agent: 'claude-code', limits: [], used: { days: [{ day, tokens: 5000, written: 1, split: { opus: [5000, 0] }, folders: {}, hours }] } };
+  const codex = { name: 'codex', agent: 'codex', limits: [], used: { days: [{ day, tokens: 9000, written: 1 }] } };
+  assert.match(plain(usagePage({ accounts: [claude, codex], now }, 110).join('\n')), /Claude, hour by hour[^]*Most in one hour: 5K new tokens, today from 9:00/);
+  assert.doesNotMatch(plain(usagePage({ accounts: [codex], now }, 110).join('\n')), /hour by hour/);
+});

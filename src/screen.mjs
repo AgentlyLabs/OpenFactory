@@ -1,6 +1,6 @@
 // The screens of `openfactory open`: the opening, every factory at once, and the pages of one. Each is a plain function of the
 // state, so a test reads the same screen a person does.
-import { curve, FLOW, rest, run, short, bars, belt, beside, blocks, bold, card, chart, column, cut, dim, ends, ground, HERE, ink, large, left, meter, middle, mix, name, on, pad, pick, pill, ruler, size, spinner, whole, wrap } from './draw.mjs';
+import { blockPicture, curve, FLOW, rest, run, short, bars, belt, beside, blocks, bold, card, chart, column, cut, dim, ends, ground, HERE, ink, large, left, meter, middle, mix, name, on, pad, pick, pill, ruler, size, spinner, whole, wrap } from './draw.mjs';
 import { accountCards, CARDS } from './account-cards.mjs';
 import { FULL, worst, toldBy } from './accounts.mjs';
 import { canAllow, canChat, holds, stays } from './chats.mjs';
@@ -16,7 +16,7 @@ import { quietFor, quietWords } from './pulse.mjs';
 import { answers, asksFirst, brandOf, handing, item, picker, wantsOf, called, field, heat, mark, named, percent, talk, waiting, rowsAround } from './talk.mjs';
 import { taskLine, took } from './tasks.mjs';
 import { many, sumOf } from './usage.mjs';
-import { otherPeriod, usagePage, weekOf } from './usage-page.mjs';
+import { otherPeriod, usagePage, weekCurve, weekOf } from './usage-page.mjs';
 import { withUnit } from './watch.mjs';
 import { goesOn } from './who.mjs';
 
@@ -86,7 +86,7 @@ const found = (s, r, width) => faults(s, r).flatMap(({ message, files }) => [...
 function made(s, width, sel) {
   const t = s.setup?.team;
   if (!t) return [];
-  const one = (title, holds, ...lines) => ({ title, tone: holds ? 'good' : 'dim', lines: (w) => lines.flatMap((l) => wrap(l, w, 3)) });
+  const one = (title, holds, ...lines) => ({ title, tone: holds ? 'good' : 'dim', lines: (w) => [...(width >= 84 ? ['', ...blockPicture(title.toLowerCase(), !!holds).map((l) => middle(l, w)), ''] : []), ...lines.flatMap((l) => wrap(l, w, 3))] });
   const few = (l, n = 4) => (l.length > n ? `${l.slice(0, n).join(', ')} and ${l.length - n} more` : l.join(', '));
   const readers = t.roles.filter((r) => r.reviews).map((r) => r.name);
   const all = [one('Roles', true, few(t.roles.map((r) => r.name))), one('Workflows', t.flows.length, few(t.flows) || 'None yet'), one('Checks', t.checks || readers.length, [t.checks ? `Run at ${t.checks} of ${t.steps} steps` : '', readers.length ? `${few(readers, 2)} reads each change` : ''].filter(Boolean).join('. ') || 'None yet'),
@@ -203,8 +203,9 @@ const accountsPage = ({ accounts = [], missing = [], held = [], work = {}, now, 
   const facts = !x ? [] : [['Signed in', x.state === 'in' ? (x.until ? `until about ${day(x.until)}. Claude ends it then, not OpenFactory`.replace('Claude', called(x)[0]) : 'yes') : x.state === 'out' ? 'no. Enter signs it in' : ''], ['Limits', x.limits.map((l) => `${ofWhat(l.title).replace(/^of /, '')} ${Math.round(l.used)}%${l.resets ? `, resets ${soonest(l.resets, now)}` : ''}`).join(' · ')], ['Last 7 days', ((s) => (!s ? '' : s.split ? `${many(s.fresh)} new tokens, ${many(s.today)} today` : `${many(s.tokens)} tokens, ${many(s.today)} today`))(sumOf(x.used, 7, now))], ['Folder', x.held ? 'its own, where it was before' : '']].filter(([, t]) => t);
   const cards = w >= CARDS && all.length > 0;
   const factsOf = (a) => ({ on: a === x, busy: work[a.name]?.busy, state: a.counting && a.limits.length ? '' : stateOf(a, tick, now), plan: a.plan, soon: (l) => soonest(l.resets, now), now, grow, may: may.includes(a.name) });
-  return [...(cards ? accountCards(all, w, factsOf) : all.length ? beside(w, { title: '', tone: x ? 'pink' : 'dim', lines: rows }) : [dim('  No account yet.'), '']),
-    ...heldRows(more, (l) => more[line - all.length] === l, w),
+  const found = cards && more.length === 1 ? { held: more[0].held, on: line === all.length } : null;
+  return [...(cards ? accountCards(all, w, factsOf, found) : all.length ? beside(w, { title: '', tone: x ? 'pink' : 'dim', lines: rows }) : [dim('  No account yet.'), '']),
+    ...heldRows(found ? [] : more, (l) => more[line - all.length] === l, w),
     ...beside(w, { title: '', tone: line === at ? 'pink' : 'dim', lines: (r) => [pick(line === at, ends(`${ink('+', 'pink')} ${line === at ? bold('Add an account') : 'Add an account'}`, dim(r < 60 ? '' : 'one sign-in, then it stays'), r))] }),
     ...missingRows(missing, line, at + 1, w),
     ...(x && (facts.length || past.length > 2) ? card(called(x).filter(Boolean).join(' '), [...facts.flatMap(([k, t]) => whole(t, w - 20).map((l, n) => `${pad(n ? '' : dim(k), 13)}${l}`)), ...(past.length > 2 ? ['', ...curve(past, w - 6, 3, heat(worst(x), x.agent), grow)] : [])], w, 'pink') : []),
@@ -440,11 +441,11 @@ function sidebar({ view, chat, chats = [], accounts = [], side, line = 0 }, { fa
       return row(!view && i + 1 === at, ends(`${ink('■', n ? 'warn' : isQuiet(s) ? 'dim' : 'pink')} ${cut(f.name, w - (n ? 12 : still ? 10 : 8))}`, !s ? spinner(tick) : n ? ink(`${n} for you`, 'warn') : still ? ink(`${still} quiet`, 'warn') : s.working?.length ? `${spinner(tick)} ${dim(String(s.working.length))}` : ink(sign, colour), w)); }),
     accountsBy(accounts).map((a, i) => { const used = worst(a); return row(side && view === 'accounts' && line === i, ends(cutNamed(a, w - 12), used < 0 ? dim(a.state === 'asking' ? '…' : a.state === 'out' ? 'signed out' : '') : `${run(used, 5, heat(used, a.agent))} ${left(used >= 90 ? percent(used) : dim(percent(used)), 4)}`, w)); }),
   ];
-  const room = high - 13;
+  const room = high - (high > 34 ? 16 : 13);
   while (parts.reduce((n, p) => n + Math.max(1, p.length), 0) > Math.max(3, room)) { const long = parts.reduce((a, b) => (b.length > a.length ? b : a)); if (long.length < 2) break; if (long.at(-1).startsWith(HERE)) long.splice(long === parts[0] ? 1 : 0, 1); else long.pop(); }
   for (const p of parts) p.forEach((l, i) => { p[i] = l.replaceAll(HERE, ''); });
   const none = [`  ${dim('none yet')}`];
-  const all = [head('CHATS', 'c', view === 'chats'), ...parts[0], '', head('USAGE', 's', view === 'usage'), `  ${dim(cut(weekOf(accounts, now), w))}`, '', head('ACCOUNTS', 'a', view === 'accounts' && !side), ...(parts[2].length ? parts[2] : none), '', head('FACTORIES', 'f', !view && !at), ...(parts[1].length ? parts[1] : none)];
+  const all = [head('CHATS', 'c', view === 'chats'), ...parts[0], '', head('USAGE', 's', view === 'usage'), `  ${dim(cut(weekOf(accounts, now), w))}`, ...(high > 34 ? weekCurve(accounts, now, w - 1).map((l) => `  ${l}`) : []), '', head('ACCOUNTS', 'a', view === 'accounts' && !side), ...(parts[2].length ? parts[2] : none), '', head('FACTORIES', 'f', !view && !at), ...(parts[1].length ? parts[1] : none)];
   return [...all, ...Array(Math.max(0, high - all.length - 2)).fill(''), `  ${bold('Agently')}`, `  ${dim('agently.dev')}`].slice(0, high);
 }
 /** What the field of an open chat needs to know: who answers next, and what is left of that plan. */
@@ -610,5 +611,5 @@ const maker = (t) => `${ink('Made by', mix('base', 'dim', t))} ${bold(ink('Agent
 /** The first seconds: the name lights up while the factories are read. */
 export function opening({ factories, status = {}, tick = 0 }, t, dims) {
   const rows = factories.slice(0, 4).map((f) => { const s = status[f.folder]; return pad(`${s ? ink('✓', 'good') : spinner(tick)} ${s ? cut(f.name, 28) : dim(cut(f.name, 28))}`, 30); });
-  return fitting((low) => [...(low ? [bold('OpenFactory')] : [...belt(tick, dims.width - 4), '', ...name(Math.min(1, t / 0.55))]), '', dim('The open standard for AI factories'), maker((t - 0.55) / 0.2), '', ...rows], dims);
+  return fitting((low) => [...(low ? [bold('OpenFactory')] : [...belt(tick, dims.width - 4, true), '', ...name(Math.min(1, t / 0.55))]), '', dim('The open standard for AI factories'), maker((t - 0.55) / 0.2), '', ...rows], dims);
 }

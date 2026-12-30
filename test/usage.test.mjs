@@ -40,6 +40,18 @@ test('each answer counts once, whatever repeats it, and the next pass reads only
   assert.equal(fs.readdirSync(path.join(top, 'home', 'counts')).length, 2);
 });
 
+test('the hours of a day add up to its new tokens, also when an answer goes on later or the next pass adds to it', () => {
+  const { dir } = spot(); const file = path.join(dir, 'p', 'one.jsonl');
+  const line = (id, hour, out) => JSON.stringify({ type: 'assistant', timestamp: new Date(2026, 11, 26, hour).toISOString(), message: { id, model: 'opus', usage: { input_tokens: 10, cache_read_input_tokens: 100, output_tokens: out } } });
+  fs.writeFileSync(file, `${line('a', 9, 5)}\n${line('a', 9, 8)}\n${line('b', 14, 1)}\n`);
+  count('claude', dir, { now });
+  fs.appendFileSync(file, `${line('c', 14, 2)}\n`);
+  const today = count('claude', dir, { now }).by.at(-1);
+  assert.deepEqual(today.hours.flatMap((v, h) => (v ? [[h, v]] : [])), [[9, 18], [14, 23]]);
+  assert.equal(today.hours.reduce((n, v) => n + v, 0), Object.values(today.split).reduce((n, v) => n + v[0], 0));
+  assert.deepEqual(sumOf({ days: [today] }, 7, now).hours.map(Boolean), [false, false, false, false, false, false, true]);
+});
+
 test('a pass that runs out of time says so, and the next ones bring the rest', () => {
   const { dir } = spot();
   for (let i = 0; i < 4; i += 1) fs.writeFileSync(path.join(dir, 'p', `${i}.jsonl`), `${answer(`x${i}`, 0)}\n`);
