@@ -141,9 +141,10 @@ openfactory start reviewer --with codex
 ```
 
 They keep running when you close the terminal and take one step after another, until each task is checked or waits for you. `openfactory tasks` shows
-
-**What waits for you is one list, over all your projects.** `openfactory needs` shows each question, each yes and each stuck task, the longest wait first. Answer by its short id: `openfactory answer k7m2 "Green tea"`. A place takes it from there. [More](docs/run.md#what-needs-you)
 where everything stands. On a Mac or Linux. [How](docs/run.md#a-list-of-tasks-and-places-that-work-on-it)
+
+**What waits for you is one list, over all your projects.** `openfactory needs` shows each question, each yes and each stuck task, the longest wait
+first. Answer by its short id: `openfactory answer k7m2 "Green tea"`. A place takes it from there. [How](docs/run.md#what-needs-you)
 
 ## Pick who does what
 
