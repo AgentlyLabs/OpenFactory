@@ -399,6 +399,7 @@ test('what a stopped answer left holds every message back for 15 seconds, then n
 test('the screen says once that something may still run, when the next message goes', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls, top }) => {
   await s.until(/✻ Claude/);
   await s.type('slow'); await s.key(ENTER); await s.until(/at work/);
+  await waitFor(() => calls().length === 1, 'the first call'); // stopped before that, it is never written down
   const [{ id }] = chats(); const dir = path.join(process.env.OPENFACTORY_HOME, 'chats', id);
   await s.key('\x18'); await s.until(/! You stopped it/);
   const leader = spawn('/bin/sh', ['-c', 'sleep 600 & exit 0'], { detached: true, stdio: 'ignore', cwd: top });

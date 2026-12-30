@@ -14,6 +14,10 @@ How OpenCode does what [the standard](../STANDARD.md) asks. Checked against http
 | Upkeep on a schedule | Its GitHub action on `schedule` |
 | Work with the laptop closed | The same GitHub action |
 
+**Its hook for [the rules of a factory](../docs/factory.md#a-rule-that-holds-by-itself)**
+- Read on 2026-12-30, https://opencode.ai/docs/plugins and https://opencode.ai/docs/permissions: its settings name no program to ask before a tool runs. That takes a plugin, so a `Command` isn't held here, and an `Edit` is found after a step that
+  OpenFactory starts. The same refusals can stand by hand in its `permissions`.
+
 ## What the audit reads
 
 ```json

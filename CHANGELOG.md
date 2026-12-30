@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.29.0
+
+- **A rule of the factory holds by itself.** A page with `kind: rule` can say what it refuses, under `## Refuses`: a `Command`, an `Edit`, or a program of yours that `Decides`, for everyone or for some `Roles`. It is written once and holds for every AI. [How it works](docs/factory.md#a-rule-that-holds-by-itself).
+- **`openfactory rules` shows what each rule refuses and which AI holds it:** before it happens, after a step, or not at all. `rules --write` adds one small script and its line in the hook settings of Claude Code, Codex, Gemini CLI, Antigravity CLI and Grok Build. It shows each change and takes no line of yours away. We tried it with Claude Code and Codex, and followed the docs of the others. On Windows, Codex and Antigravity CLI count as not holding a rule before it happens, since nobody could try it there.
+- **A step fails when it changed a file its role may not change,** whichever AI worked. Nothing is undone. Doing the step again can take the change back, and only your `--next` to a later step keeps it.
+- **`check` finds a rule that an AI in use here isn't told about,** a hook for it that points to nothing, a line it doesn't know, a role that isn't there, and an older script. No verdict changes for a project whose rules refuse nothing.
+- **`rules` is a command now.** For a folder called like that, write `openfactory ./rules`.
+
 ## 1.28.0
 
 - **Work comes from the board your team has.** A page of the factory names four commands that you write, and a place with nothing to do takes the next card, writes on it how each step went, and closes it at the end. OpenFactory knows no board. [How it works](docs/run.md#work-from-your-board), and [how to write one](docs/factory.md#a-board).

@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AGENTS } from './agents.mjs';
 import { heldIn, HOMES, isFactory, KINDS, readFactory, roleDiffers, unreviewed } from './factory.mjs';
+import { idOf } from './hold.mjs';
+import { namesIt, partsOf, rulesOf, SCRIPT, scriptIs, wired } from './rules.mjs';
 import { ROWS } from './standard.mjs';
 import { testLineIn } from './ci.mjs';
 import { clean, keyIn, tomlTables } from './keys.mjs';
@@ -155,6 +157,28 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
         if (!file) add('instructions', 'warn', 'no-role-file', `${a.name} has no file for the role "${r.id}", so it can't start it by name. "openfactory setup" adds it.`, { file: `${home}/${r.file}` });
         else if (differs) add('instructions', 'problem', 'role-differs', `Not what the factory says about "${r.id}": ${differs}. Make this file and ${home}/${r.file} agree, or delete this one and run "openfactory setup", which writes it anew.`, { file });
       }
+    }
+  }
+
+  // What a rule refuses is held by a script in the project, which each AI with hooks has to be told about.
+  if (factory) {
+    const [script, refusing] = [`${main}/${SCRIPT}`, rulesOf(root, main)];
+    const team = new Set(partsOf(root, main).flatMap((h) => pagesIn(h, ['roles'])).map((f) => idOf(path.basename(f, '.md'))));
+    for (const r of refusing.filter((x) => x.file.startsWith(`${home}/extensions/`))) for (const l of r.lines) {
+      for (const who of l.roles) if (!team.has(who)) add('instructions', 'problem', 'bad-factory', `Refuses something for "${who}", and there is no such role.`, { file: r.file, line: l.line });
+      const [program, first] = l.kind === 'decides' ? l.patterns[0].split(/\s+/) : [];
+      const runs = program?.includes('/') ? program : /^(node|python3?|ruby|bun|deno|(ba|z)?sh)$/.test(program ?? '') && !first?.startsWith('-') ? first : null;
+      if (runs && !path.isAbsolute(runs) && !has(runs)) add('instructions', 'problem', 'bad-factory', `"Decides" runs ${runs}, which doesn't exist, so it refuses nothing.`, { file: r.file, line: l.line });
+    }
+    if (!department) {
+      const there = has(script);
+      for (const a of agentsKnown.filter((x) => x.holds)) {
+        const how = wired(a, main, read(a.holds.file));
+        if (namesIt(read(a.holds.file), main) && !there) add('instructions', 'problem', 'rule-hook', `The hook for the rules runs ${script}, which doesn't exist. "openfactory rules --write" adds it.`, { file: a.holds.file });
+        else if (refusing.length && using.includes(a) && !['yes', 'fault'].includes(how)) add('instructions', 'problem', 'rule-hook', `Refuses something, and ${how === 'off' ? `${a.holds.file} switches the hooks of ${a.name} off` : `${a.name} isn't told, so nothing stops it. "openfactory rules --write" does that`}.`, { file: refusing[0].file });
+      }
+      const is = refusing.length && there && inside(script) ? scriptIs(read(script)) : 'ok';
+      if (['older', 'changed'].includes(is)) add('instructions', 'warn', 'rule-script', is === 'older' ? 'Is older than the one of this version. "openfactory rules --write" renews it.' : 'Was changed by hand, or is another file, so nobody can say what it holds.', { file: script });
     }
   }
 

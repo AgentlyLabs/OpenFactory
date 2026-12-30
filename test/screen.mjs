@@ -71,7 +71,7 @@ export async function open(agents, { width = 132, height = 38, fresh = true, at,
   let went = false; let stuck;
   try {
     before?.(folder);
-    await does(start(), { top, folder, install, start, over: (words) => fs.appendFileSync(path.join(top, 'over'), `${words}\n`), calls: () => (fs.existsSync(path.join(top, 'calls')) ? fs.readFileSync(path.join(top, 'calls'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []) });
+    await does(start(), { top, folder, install, start, over: (words) => fs.appendFileSync(path.join(top, 'over'), `${words}\n`), calls: () => (fs.existsSync(path.join(top, 'calls')) ? fs.readFileSync(path.join(top, 'calls'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []) });
     went = true;
   } finally {
     for (const s of screens) { s.stdin.write('\x03'); await new Promise((r) => setTimeout(r, 50)); s.stdin.write('\x03'); try { await settled(s.done, 'the screen close'); } catch (e) { stuck ??= e; } }

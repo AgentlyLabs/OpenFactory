@@ -21,6 +21,12 @@ How Claude Code does what [the standard](../STANDARD.md) asks. Checked against h
 - Hooks point to scripts with `"$CLAUDE_PROJECT_DIR"/.claude/hooks/...`, so they run from any folder.
 - Changing `~/.claude/settings.json` affects every project on that machine. Say so, and do it only on a yes to that.
 
+**Its hook for [the rules of a factory](../docs/factory.md#a-rule-that-holds-by-itself)**
+- Read on 2026-12-30, https://code.claude.com/docs/en/hooks: `PreToolUse` gets the tool as `tool_name` and `tool_input`, with `command`, `file_path` or `notebook_path`, and the agent's name as `agent_type` when it is one of `.claude/agents/`.
+  Exit code 2 refuses, and Claude hears what stands on the error output. Any other code, a crash or the end of its time lets the action go on.
+- Tried on 2026-12-30 with 2.1.358, `claude -p` in a throwaway project and as a step of `openfactory run`: a harmless command and an edit were refused, and Claude repeated the reason. Another command went through. No yes to the hook was needed there.
+- Tried the same day in a project in a folder of a bigger repo: started in that folder, Claude had the command refused. Started at the top of the repo, it didn't read the settings of the folder below, and the command went through.
+
 ## What the audit reads
 
 ```json
@@ -67,6 +73,7 @@ How Claude Code does what [the standard](../STANDARD.md) asks. Checked against h
   "tools": [{ "file": "(^|/)\\.mcp\\.json$", "key": "mcpServers" }],
   "ci": "claude-code-action|\\bclaude\\s+(-p|--print)\\b|@anthropic-ai/claude-code",
   "review": "(?<![\\w./-])/(code-)?review(?![\\w/-])",
-  "reviewRules": ["REVIEW.md"]
+  "reviewRules": ["REVIEW.md"],
+  "holds": {"file": ".claude/settings.json", "at": ["hooks", "PreToolUse"], "entry": {"matcher": "Bash|PowerShell|Monitor|Edit|Write|NotebookEdit", "hooks": [{"type": "command", "command": "node \"$CLAUDE_PROJECT_DIR\"/{script}", "timeout": 15}]}, "off": {"at": ["disableAllHooks"], "is": true}}
 }
 ```

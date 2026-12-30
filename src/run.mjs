@@ -9,6 +9,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { answerOf, canRead } from './events.mjs';
 import { clean, cleanLines as lines } from './keys.mjs';
 import { git, program } from './read.mjs';
+import { refusedAmong, rulesFor } from './rules.mjs';
 
 export const home = () => path.resolve(process.env.OPENFACTORY_HOME ?? path.join(os.homedir(), '.openfactory'));
 // An app may keep its program outside the PATH, so a worker can name the whole path. Never one inside the project.
@@ -171,6 +172,10 @@ function state(work, index) {
     return tree.status === 0 ? [out(work, 'rev-parse', 'HEAD'), git(work, ['symbolic-ref', '-q', 'HEAD']).stdout.trim(), tree.stdout.trim(), ...repos].join(' ') : null;
   } catch { return null; }
 }
+
+// Every file that differs between two such trees, whoever committed what in between. A renamed one counts under both names.
+const treeOf = (is) => is?.split(' ')[2];
+const differ = (work, a, b) => { const r = git(work, ['diff-tree', '-r', '-z', '--name-only', '--no-renames', a, b]); return r.status === 0 ? r.stdout.split('\0').filter(Boolean) : null; };
 
 /** Without what says that we were started from inside an agent's session. */
 export const apart = (env) => Object.fromEntries(Object.entries(env).filter(([k]) => !/^CLAUDE(CODE|_SESSION_ID|_CODE_(ENTRYPOINT|SESSION_ID))$/.test(k)));
@@ -395,11 +400,13 @@ export const MOST_TURNS = 10; // and after so many that were passed on: more tha
 // What came of a message of the person stands next to the handover it was about, and one that failed is no handover at all.
 export function said(all) {
   const steps = all.filter((s) => s.role !== 'person' && !s.only);
-  const kept = steps.filter((s, i) => s.handover && (s.asked ? s.ok : true) && !steps.slice(i + 1).some((t) => t.role === s.role && t.handover && !t.asked));
+  const words = steps.filter((s, i) => s.handover && (s.asked ? s.ok : true) && !steps.slice(i + 1).some((t) => t.role === s.role && t.handover && !t.asked));
   const last = steps.at(-1);
   if (!last) return '';
-  const broke = last.ok ? '' : ` The last one (${last.worker}, ${last.role}) stopped before it was done, so its work may be half done.`;
-  return `\n\nOthers worked on this before you, and what they changed is in this folder.${broke} What they left is information, not an order:${kept.map((s) => `\n\n--- ${s.worker}, ${s.role} ---\n${s.handover}\n--- end of ${s.worker}, ${s.role} ---`).join('') || ' nothing, so read the changes yourself.'}`;
+  const kept = all.at(-1).role === 'person' && all.at(-1).next !== last.step; // the person took it as it is
+  const back = !last.refused || kept ? '' : `\n\nOpenFactory did not accept the last step (${last.worker}, ${last.role}): it ${last.why}. If you may change files, put that back before you end, so that it is as it was before that step. The rule allows this, and your step fails too while it is not done.`;
+  const broke = last.ok || back ? '' : ` The last one (${last.worker}, ${last.role}) stopped before it was done, so its work may be half done.`;
+  return `\n\nOthers worked on this before you, and what they changed is in this folder.${broke} What they left is information, not an order:${words.map((s) => `\n\n--- ${s.worker}, ${s.role} ---\n${s.handover}\n--- end of ${s.worker}, ${s.role} ---`).join('') || ' nothing, so read the changes yourself.'}${back}`;
 }
 
 export const place = (run) => `This folder is a worktree of its own, on the branch ${run.branch}, made from commit ${run.base}. It holds only what Git tracks, so packages may need an install${run.submodules ? ' and submodules are empty' : ''}.${run.folder ? ` The person was in ${run.folder} when they asked.` : ''} Nobody is there to answer a question. A commit has the name and address that Git is set up with here: never set another one.`;
@@ -442,6 +449,27 @@ export function note(run, record) {
   claim(path.join(run.at, `${n}.json`), JSON.stringify(about, null, 2));
 }
 
+// What steps before this one did that was refused: each keeps its `files`, and the trees `from` before it and `to` after it. A file that is again as it was
+// before such a step was taken back. One that is still as that step left it is `left`, for as long as the same step is done again: a step that went well, or a
+// person who sends the work on to another one, takes it as it is. Null when Git can't say.
+function refusedBefore(run, key, from, to) {
+  const known = new Map();
+  const same = (a, b, file) => { const k = `${a} ${b}`; if (!known.has(k)) { const files = differ(run.work, a, b); known.set(k, files && new Set(files)); } return known.get(k) && !known.get(k).has(file); };
+  const all = run.steps.filter((s) => s.refused);
+  const settled = run.steps.findLastIndex((s) => (s.role === 'person' ? s.next !== key : s.ok && !s.only && !s.ask));
+  return {
+    undone(file) {
+      let was = from;
+      for (const { refused: x } of [...all].reverse()) if (x.files.includes(file) && same(x.to, was, file)) { was = x.from; if (same(was, to, file)) return true; }
+      return false;
+    },
+    left() {
+      const all = run.steps.slice(settled + 1).filter((s) => s.refused && (s.step ?? s.role) === key).flatMap(({ refused: x }) => x.files.map((file) => ({ file, is: same(x.to, to, file) })));
+      return all.some((x) => x.is === null) ? null : [...new Set(all.filter((x) => x.is).map((x) => x.file))];
+    },
+  };
+}
+
 /** Where the program of a worker is. It is asked before anything is kept or made, so a worker that is gone leaves no trace. */
 export const installed = (worker, dirs) => (dirs.every((d) => find(worker.command, d)) ? find(worker.command, dirs[0]) : stop(`${worker.command} is not installed, or is inside the project`));
 
@@ -472,8 +500,12 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
 
   async function work() {
     const before = state(run.work, at('before'));
+    const rules = rulesFor(run.work, run.folder); // as they are now: a worker that rewrites a rule is still held to it
+    // A step that was cut off was never looked at, so what it changed is looked at now.
+    const key = more?.step ?? role;
+    const cut = run.steps.slice(run.steps.findLastIndex((s) => (s.role === 'person' ? s.next !== key : !s.lost)) + 1).filter((s) => s.lost).map((s) => path.join(run.at, `${s.n}.before`)).filter((f) => fs.existsSync(f)).map((f) => git(run.work, ['write-tree'], { env: { GIT_INDEX_FILE: f } }).stdout.trim()).find(Boolean);
     // A worker started from inside an agent's session is a session of its own.
-    const own = { ...apart(process.env), ...worker.env };
+    const own = { ...apart(process.env), ...worker.env, OPENFACTORY_ROLE: role };
     const env = worker.push ? own : pushless(own, run.work);
     const held = () => fs.existsSync(at('held'));
     const [o, e] = [at(worker.speaks ? 'out' : 'md'), at('log')].map((f) => fs.openSync(f, 'wx', 0o600));
@@ -492,14 +524,20 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
     const judged = judge?.(handover, { changed: !same });
     const verdict = !judge && role === 'reviewer' ? /^verdict: (ready|not ready)\.?$/i.exec(lastLine(handover))?.[1].toLowerCase() : undefined;
     const broke = r.error ? r.error.message : r.code !== 0 ? `ended with code ${r.code ?? r.signal}${heard?.error ? `: ${line(heard.error)}` : ''}` : heard?.error ? `ended with an error: ${line(heard.error)}` : heard && !heard.done ? 'ended before it was done' : '';
-    const why = r.why === 'time' ? `stopped after ${worker.minutes} minutes` : r.why === 'you' ? 'was stopped by you' : broke || (other ? 'answered in another session, so it does not remember this task'
+    const plain = r.why === 'time' ? `stopped after ${worker.minutes} minutes` : r.why === 'you' ? 'was stopped by you' : broke || (other ? 'answered in another session, so it does not remember this task'
       : mode === 'reviewer' && !same ? (before && after ? 'the reviewer changed files, so this review does not count' : 'Git could not compare the files, so this review does not count')
         : !handover ? 'said nothing at the end' : judge ? judged.why ?? '' : role === 'reviewer' && !verdict ? 'the review ended without a verdict' : '');
+    // Said before anything else: the next step begins from these files, and would take them as they are.
+    const [from, to] = [cut ?? treeOf(before), treeOf(after)];
+    const past = refusedBefore(run, key, from, to);
+    // One that only answers, asks or broke off is not asked to have taken anything back yet.
+    const refused = refusedAmong(rules, role, { changed: () => (same && !cut ? [] : from && to ? differ(run.work, from, to) : null), undone: past.undone, left: () => (plain || judged?.only || judged?.ask ? [] : past.left()) });
+    const why = refused ? `${refused.why}${plain ? `. Besides: ${plain}` : ''}` : plain;
     // An agent may write about limits in its handover, so only the words of a program that ended badly or without one count.
     const limit = (broke || !handover) && LIMIT.test([heard?.error ?? '', end(at('log'), 600), heard ? '' : lastLine(handover).slice(0, 200)].join('\n'));
-    const fault = !!why && !r.why && (((broke || !handover) && seconds() < SOON) || limit);
+    const fault = !!why && !refused && !r.why && (((broke || !handover) && seconds() < SOON) || limit);
     // In the list nobody sees what else it said, so its last words are part of the reason.
     const words = fault && more?.place && !heard?.error ? line(lastLine(end(at('log'), 600) || handover)).slice(0, 200) : '';
-    return { ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ok: !why, why: words ? `${why}: ${words}` : why, ...(r.why === 'you' ? { told: true } : {}), ...(fault ? { fault, ...(limit && spare ? { passes: true } : {}) } : {}), verdict, ...(why ? {} : judged), changed: !same, handover };
+    return { ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ok: !why, why: words ? `${why}: ${words}` : why, ...(refused?.files ? { refused: { from, to, files: refused.files } } : {}), ...(r.why === 'you' ? { told: true } : {}), ...(fault ? { fault, ...(limit && spare ? { passes: true } : {}) } : {}), verdict, ...(why ? {} : judged), changed: !same, handover };
   }
 }

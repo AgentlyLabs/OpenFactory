@@ -41,6 +41,16 @@ step, and ends by saying where the work goes next: on, or back when a review fou
 - The way is the one the page had when the task began. An agent that rewrites the page doesn't change it.
 - A step with several roles is yours to start: the page doesn't say whether each of them does it, or any one.
 
+## What a rule refuses
+
+[A rule of your factory](factory.md#a-rule-that-holds-by-itself) can refuse commands and files. The agent of a step works with its role, so a line for that role holds. After the step OpenFactory looks itself at which files differ from before, committed or
+not, whichever AI worked. One that the role may not change makes the step fail, with the rule and the file, and the task waits for you. Nothing is undone, so look at the change. Then there are two ways:
+
+- **Have it taken back:** have the same step done again. Its agent hears what was refused, and a file that is again as it was before counts as no change. While the file stays as it was left, that step fails again.
+- **Keep it:** send the work on to a later step with `--next <step>`. That is your yes to the change. Without a workflow, a review that ends does the same.
+
+The rules count as they were when the step began. When somebody merges into the branch during a step, the files that came with it count as changed by the step. In a step, Claude Code runs the project's hooks, so there a command is refused before it runs. Codex doesn't (seen on 2026-12-30).
+
 ## Talk to the agent of a step
 
 ```bash

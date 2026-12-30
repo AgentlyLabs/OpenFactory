@@ -44,7 +44,7 @@ function waysOf(t, run) {
   if (!run.flow) return [[`${ME} ${t.go}`, 'have it done again, by the agent you name'], close];
   if (t.kind === 'question') return [[`${answer} "<text>"`, 'answer it, and the one who asked goes on'], close];
   const title = (id) => plain(run.flow.steps.find((s) => s.id === id)?.title ?? id);
-  if (t.kind === 'stuck') return [[`${answer} --next ${t.next}`, `have "${title(t.next)}" done again`], [`${answer} "<words>"`, 'the same, with words for the agent that does it'], close];
+  if (t.kind === 'stuck') return [[`${answer} --next ${t.next}`, `have "${title(t.next)}" done again`], [`${answer} "<words>"`, 'the same, with words for the agent that does it'], ...(run.steps.findLast((s) => s.role !== 'person' && !s.only)?.refused ? whereTo(run).at.next.filter((n) => n.to !== t.next && n.to !== 'end').map((n) => [`${answer} --next ${n.to}`, `keep the refused change, and go on to "${title(n.to)}"`]) : []), close];
   const { at, yes: own } = whereTo(run); // `yes`: the step is an agent's, and only the word to begin is the person's
   const on = own ? [[t.next, `say yes, and "${t.step}" is done now`]] : at.next.map((n) => [n.to, `${n.to === 'end' ? `"${t.step}" is done, and with it the task` : `after "${t.step}", go on to "${title(n.to)}"`}${n.when ? ` (${n.when})` : ''}`]);
   const made = run.steps.findLast((s) => s.role !== 'person' && !s.reads)?.step;

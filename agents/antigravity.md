@@ -18,6 +18,12 @@ How Antigravity CLI does what [the standard](../STANDARD.md) asks. Checked again
 - Google's own plans moved here from Gemini CLI. Gemini CLI still works with a key.
 - It keeps its sign-in in the computer's keychain, so OpenFactory knows one Antigravity account for each computer so far.
 
+**Its hook for [the rules of a factory](../docs/factory.md#a-rule-that-holds-by-itself)**
+- Read on 2026-12-30, https://antigravity.google/docs/hooks/: `PreToolUse` gets `toolCall` with `name` and `args`, `CommandLine` for `run_command` and `Path` for `write_file` and `edit_file`. It refuses only with exit code 0 and
+  `{"decision":"deny","reason":"..."}` on the output. A crash, any other code, the end of its time or an answer that is no JSON lets the action go on. A folder nobody trusted yet blocks the hooks of the project.
+- On Windows we count a rule as not held before it happens: hooks run through `cmd.exe` there, which doesn't fill in the `$(git ...)` of ours, and nobody could try it. The look at the files after a step stays.
+- **Not tried by us.**
+
 ## What the audit reads
 
 ```json
@@ -37,6 +43,7 @@ How Antigravity CLI does what [the standard](../STANDARD.md) asks. Checked again
   "stops": [{ "file": "(^|/)\\.agents/hooks\\.json$", "text": "\"PreToolUse\"" }],
   "hooks": "(^|/)\\.agents/hooks\\.json$",
   "tools": [{ "file": "(^|/)\\.agents/mcp_config\\.json$", "key": "mcpServers" }],
-  "ci": "\\bagy\\s+(-p|--print|--prompt)\\b|antigravity\\.google/cli"
+  "ci": "\\bagy\\s+(-p|--print|--prompt)\\b|antigravity\\.google/cli",
+  "holds": {"file": ".agents/hooks.json", "at": ["openfactory", "PreToolUse"], "entry": {"matcher": "run_command|write_file|edit_file", "hooks": [{"type": "command", "command": "node \"$(git rev-parse --show-toplevel)/{from}{script}\"", "timeout": 15}]}, "off": {"at": ["openfactory", "enabled"], "is": false}, "windows": false, "person": "trust this folder where Antigravity asks for it. Until then it blocks the hook."}
 }
 ```

@@ -228,6 +228,22 @@
       "type": "string",
       "description": "Where its hooks are. A JavaScript regular expression."
     },
+    "holds": {
+      "type": "object",
+      "description": "How this agent is told about the script that holds the rules of a factory: the settings file, the list in it, and the entry that goes there. {script} is the script's path in the project, {from} that of the project in its repo",
+      "required": ["file", "at", "entry"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string" },
+        "at": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "entry": { "type": "object" },
+        "first": { "type": "object", "description": "What a new settings file begins with" },
+        "off": { "type": "object", "description": "The setting that switches its hooks off", "required": ["at", "is"], "additionalProperties": false, "properties": { "at": { "type": "array", "items": { "type": "string" } }, "is": { "type": "boolean" } } },
+        "steps": { "type": "boolean", "description": "false: started the way \"run\" does it, this agent leaves out the hooks of the project" },
+        "windows": { "type": "boolean", "description": "false: nobody could try the entry on Windows, so there it counts as not held before it happens" },
+        "person": { "type": "string", "description": "What a person has to do before the agent runs the hook" }
+      }
+    },
     "hookEvents": {
       "type": "array",
       "items": {

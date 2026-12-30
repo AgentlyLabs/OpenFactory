@@ -1,5 +1,6 @@
 // Reads a factory: who does what, how work moves, who may stop it. The one in a project and the default in factories/ have the same form:
 // factory.json, a page for each role in roles/, one for each kind of work in workflows/, and one in extensions/ for each thing they build on.
+import { idOf as slug, readRule, shown } from './hold.mjs';
 import { clean, seen } from './keys.mjs';
 import { frontmatter, titleOf } from './read.mjs';
 
@@ -21,7 +22,6 @@ const EXTENDS = ['service', 'rule', 'check', 'board'];
 const BOARD = { list: [], take: ['{id}'], note: ['{id}', '{text}'], close: ['{id}', '{text}'] };
 // A value as YAML means it: without its quotes, or without the comment behind it.
 const plain = (v) => { const t = String(v).trim(); const q = /^(["'])(.*?)\1\s*(#.*)?$/.exec(t); return q ? q[2] : t.replace(/(^|\s)#.*$/, '').trim(); };
-const slug = (v) => v.trim().replace(/^\d+\s*[.):-]?\s+/, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 const items = (v) => plain(v).replace(/^\[|\]$/g, '').split(/,|(?:^|\s)-\s/).map((x) => x.trim()).filter(Boolean);
 const names = (v) => items(v).map(slug).filter(Boolean);
 // A name, and not a value: words in capitals, and digits only where _ stands too. A key made of capitals and digits has no _.
@@ -30,29 +30,6 @@ const SECRET = /^(?=.*_|[A-Z]+$)[A-Z][A-Z0-9_]{0,79}$/;
 /** The factory's own file under `home`, parsed, or null when this folder is something else. */
 export function isFactory(text) {
   try { return Object.hasOwn(Object(JSON.parse(text)), 'openfactory'); } catch { return /"openfactory"\s*:/.test(text); }
-}
-
-// The lines a reader sees as text: what stands in a code block or a comment is empty here, so line numbers stay true.
-function shown(text) {
-  const lines = text.split('\n');
-  const closes = lines.findLastIndex((l) => l.includes('-->'));
-  let fence = null;
-  let note = false;
-  return lines.map((l, i) => {
-    if (fence) { const m = /^\s*(`{3,}|~{3,})\s*$/.exec(l); if (m && m[1][0] === fence[0] && m[1].length >= fence.length) fence = null; return ''; }
-    let out = '';
-    for (let rest = l; ;) {
-      if (note) { const end = rest.indexOf('-->'); if (end < 0) return out; note = false; rest = rest.slice(end + 3); }
-      const open = rest.replace(/`[^`]*`/g, (c) => ' '.repeat(c.length)).indexOf('<!--');
-      if (open < 0 || i > closes || (i === closes && !rest.slice(open).includes('-->'))) { out += rest; break; }
-      out += rest.slice(0, open);
-      rest = rest.slice(open + 4);
-      note = true;
-    }
-    const m = /^\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}|~{3,})(.*)$/.exec(out);
-    if (m && !(m[1][0] === '`' && m[2].includes('`'))) { fence = m[1]; return ''; }
-    return out;
-  });
 }
 
 // The steps of a workflow: a heading of the second level for each. A fact is one whole line, "- By: ...", and so are Next, Uses, Asks and Changes.
@@ -143,7 +120,7 @@ export function readFactory(list, read, main, home) {
   };
   const says = (file, head) => (k) => { if (head[k] !== undefined && !/^(yes|no|true|false)$/i.test(head[k])) bad(file)(`"${k}" has to be yes or no.`); return /^(yes|true)$/i.test(head[k] ?? ''); };
   // What the work builds on, whatever the work is. A secret is only ever named here: the value stays where the project keeps its secrets.
-  const extensions = new Map(pages('extensions').map(({ id, file, head }) => {
+  const extensions = new Map(pages('extensions').map(({ id, file, text, head }) => {
     const said = (head.kind ?? '').toLowerCase();
     const kind = EXTENDS.includes(said) ? said : ''; // what isn't a kind is never passed on: it may be a value on the wrong line
     if (said && !kind) bad(file)(`"kind" has to be one of: ${EXTENDS.join(', ')}.`);
@@ -152,6 +129,9 @@ export function readFactory(list, read, main, home) {
     if (secrets.length < listed.length) bad(file)('"secrets" takes names only, in capitals with _ between the words, like SHOP_TOKEN. What else stands there isn\'t shown here. If it is a real secret, take it out and replace it.');
     if (listed.length && kind === 'rule') bad(file)('A rule needs no secrets.');
     if (kind && kind !== 'board') for (const k of [...Object.keys(BOARD), 'workflow']) if (head[k] !== undefined) bad(file)(`Only a board has "${k}".`);
+    const { lines, bad: odd } = readRule(text);
+    if (kind === 'rule') for (const { message, line } of odd) bad(file)(message, line);
+    else if (kind && lines.length) bad(file)('Only a rule can refuse something: "kind" has to be rule for that.', lines[0].line);
     return [id, { id, file, name: head.name || id, does: head.does || '', kind, secrets, asks: says(file, head)('asks'), ...(kind === 'board' ? { board: boardIn(head, bad(file)) } : {}) }];
   }));
   const boards = [...extensions.values()].filter((x) => x.board);
