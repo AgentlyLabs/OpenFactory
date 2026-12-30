@@ -317,6 +317,50 @@ test('the title of a step turns no line of ours around, and a note nobody read p
   } finally { if (was === undefined) delete process.env.OPENFACTORY_HOME; else process.env.OPENFACTORY_HOME = was; }
 });
 
+test('without a workflow a note waits for the next agent after a step ended, and only a closed task has no reader left', unix, async (t) => {
+  const r = rig(t, { writer: "const w=setInterval(()=>{if(fs.existsSync(process.env.OPENFACTORY_HOME+'/go')){clearInterval(w);if(told.includes('and fail'))process.exit(1);fs.appendFileSync('page.txt','x');console.log('Built it')}},50)", editor: "mark(told.includes('mind the cup')?'got':'missed');console.log('Fine\\nVerdict: ready')" });
+  const go = path.join(r.home, 'go');
+  const runs = () => { try { return fs.readdirSync(path.join(r.home, 'runs')); } catch { return []; } };
+  // Built while a note came in: its own process, so the note can be left meanwhile.
+  const build = async (words, code) => {
+    const had = runs();
+    fs.rmSync(go, { force: true });
+    const p = spawn(process.execPath, [CLI, 'run', words, '--with', 'w'], { cwd: r.dir, env: r.env, stdio: 'ignore' });
+    const ended = new Promise((ok) => { p.on('exit', ok); });
+    let id;
+    try {
+      await until(() => { id = runs().find((x) => !had.includes(x)); return id && fs.existsSync(r.at(id, '1.start')); });
+      assert.match(r.good('note', id, 'mind the cup'), /"Build" is at work and is not interrupted\. The next agent you give this task to reads this\./);
+    } finally { fs.writeFileSync(go, ''); }
+    assert.equal(await ended, code);
+    return id;
+  };
+  const was = process.env.OPENFACTORY_HOME;
+  const page = (id) => {
+    process.env.OPENFACTORY_HOME = r.home;
+    try {
+      const dir = fs.realpathSync.native(r.dir);
+      const s = withTasks({ ...NOTHING, at: Date.now(), apart: { working: [], needs: [], live: true } }, [load(id)], dir);
+      return frame({ factories: [{ name: 'one', folder: dir }], status: { [dir]: s }, accounts: [], chats: [], at: 1, tab: 2, from: 0, line: 0, now: Date.now(), open: taskLine(taskOf(load(id))) }, { width: 110, height: 90 }).join('\n');
+    } finally { if (was === undefined) delete process.env.OPENFACTORY_HOME; else process.env.OPENFACTORY_HOME = was; }
+  };
+  const [read, closed] = [await build('build me', 0), await build('build me and fail', 1)];
+  for (const id of [read, closed]) {
+    assert.match(r.good('needs', id), /mind the cup\n +nobody has read this yet: the next agent you give this task to will/);
+    assert.match(page(id), /mind the cup[^]*Your words for the next agent you give this task to/);
+  }
+  refused(r, /Nobody is at work on \w+, so no step comes by itself[^]*Nothing was changed\. Give it to an agent first: openfactory run --on \w+ --with <worker>/, 'note', read, 'more');
+  r.good('run', '--on', read, '--with', 'w', '--as', 'reviewer');
+  assert.deepEqual([r.marks('got').length, r.marks('missed').length], [1, 0]);
+  assert.match(r.good('needs', read), /mind the cup\n +read by the step "Review"/);
+  assert.doesNotMatch(page(read), /Your words for|Nobody read this/);
+  // Closed by the person after it got stuck: the state is the same as after a build, and now it is true that nobody comes.
+  r.good('answer', closed, '--next', 'end');
+  assert.match(r.good('needs', closed), /mind the cup\n +nobody read this, and no step comes any more/);
+  assert.match(page(closed), /mind the cup[^]*Nobody read this, and no step comes any more/);
+  refused(r, /is done, so no step comes that could read this/, 'note', closed, 'more');
+});
+
 test('a question is read and answered on the screen, and a place goes on with it', unix, () => open({ claude: 'in' }, { fresh: false }, async (s, { top, folder, start }) => {
   for (const [f, text] of Object.entries({ 'AGENTS.md': '# x\n', 'factory/factory.json': '{"openfactory":1}', 'factory/roles/writer.md': role('Writer', 'edits: yes'), 'factory/workflows/page.md': '---\nname: Page\ndoes: a\nstarts: b\ndone: c\n---\n## 1. Write\n- By: writer\n- Next: end\n' })) { fs.mkdirSync(path.dirname(path.join(folder, f)), { recursive: true }); fs.writeFileSync(path.join(folder, f), text); }
   spawnSync('git', ['-C', folder, 'init', '-q']);

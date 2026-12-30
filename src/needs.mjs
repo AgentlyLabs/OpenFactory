@@ -9,7 +9,7 @@ import { clean, seen } from './keys.mjs';
 import { alone, enlist, move, taskId, taskOnList } from './list.mjs';
 import { leave, load } from './run.mjs';
 import { since } from './screen.mjs';
-import { KINDS, plain } from './tasks.mjs';
+import { calledOf, KINDS, plain, readerOf } from './tasks.mjs';
 
 const ME = 'openfactory';
 const statusOf = (id) => taskOnList(id) ?? alone(load(id));
@@ -58,7 +58,7 @@ export function need(word) {
   const last = run?.steps.findLast((s) => s.role !== 'person' && !s.only && s.handover);
   const broke = run?.steps.findLast((s) => s.role !== 'person');
   const there = run?.base && fs.existsSync(path.join(run.work, '.git'));
-  return { ...t, ...(last ? { handover: { step: last.step, role: last.role, worker: last.worker, text: last.handover } } : {}), notes: (run?.notes ?? []).map((x) => { const s = run.steps.findLast((y) => y.notes?.includes(x.n) && (y.ok || y.running)); return { words: x.words, step: s ? plain(run.flow?.steps.find((y) => y.id === s.step)?.title ?? s.role) : null }; }),
+  return { ...t, reader: run && t.state !== 'taken back' ? readerOf(run) : null, ...(last ? { handover: { step: last.step, role: last.role, worker: last.worker, text: last.handover } } : {}), notes: (run?.notes ?? []).map((x) => { const s = run.steps.findLast((y) => y.notes?.includes(x.n) && (y.ok || y.running)); return { words: x.words, step: s ? calledOf(run, s) : null }; }),
     ...(t.state === 'needs you' && t.kind === 'stuck' && broke && !broke.ok && fs.existsSync(path.join(run.at, `${broke.n}.log`)) ? { log: path.join(run.at, `${broke.n}.log`) } : {}),
     see: !run?.base ? [] : there ? [`git -C ${quoted(run.work)} diff ${run.base.slice(0, 12)}`, `git -C ${quoted(run.work)} status --short`] : [`git -C ${quoted(run.project)} diff ${run.base.slice(0, 12)} ${run.branch}`],
     ways: t.state === 'needs you' ? waysOf(t, run).map(([command, does]) => ({ command, does })) : [] };
@@ -69,7 +69,7 @@ export function toNeed(t, width) {
   return [`${t.short}  ${mine ? `${KINDS[t.kind]}, ${waits(t)}` : 'does not wait for you'}\n  Project: ${one(t.project)}\n  Long id: ${t.id}`,
     part('The task', ...quote(t.task, width)),
     mine ? part(asks(t), ...quote(t.asked, width), ...(t.log ? [`  Log: ${t.log}`] : [])) : part('Where it stands', `  ${waitsFor(t, states())}`),
-    ...(t.notes.length ? [part('Your words on the way', ...t.notes.flatMap((x) => [...quote(x.words, width), `    ${x.step ? `read by the step "${one(x.step)}"` : ['done', 'taken back'].includes(t.state) ? 'nobody read this, and no step comes any more' : 'nobody has read this yet: the next step an agent does will'}`]))] : []),
+    ...(t.notes.length ? [part('Your words on the way', ...t.notes.flatMap((x) => [...quote(x.words, width), `    ${x.step ? `read by the step "${one(x.step)}"` : t.reader ? `nobody has read this yet: ${t.reader} will` : 'nobody read this, and no step comes any more'}`]))] : []),
     ...(t.handover ? [part(`The last handover, from ${one(t.handover.role)}, ${one(t.handover.worker)}`, ...quote(t.handover.text, width))] : []),
     ...(t.see.length ? [part('The work', `  Branch: ${t.branch}`, `  Folder: ${one(t.folder)}`, ...t.see.map((c, i) => `  ${i ? 'Files not committed yet' : 'See the change'}: ${clean(c)}`))] : []),
     ...(t.ways.length ? [part('Ways to go on', ...t.ways.flatMap((w) => [`  ${clean(w.command)}`, `      ${one(w.does)}`]))] : [])].join('\n\n');
@@ -81,6 +81,7 @@ export function goesNow(id) {
   return goesOn(t, places) ? `A place goes on with it: ${ME} tasks` : t.state === 'done' ? 'The task is done.' : `${t.state === 'needs you' ? 'Now it waits for you: ' : ''}${waitsFor(t, places)}`;
 }
 
+const large = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const NOTHING = 'Nothing was changed';
 /** Answers what waits, or sends it on. It throws, and has changed nothing, when it no longer waits or stands elsewhere by now. */
 export function answer(word, { text, next, at }) {
@@ -114,6 +115,8 @@ export function noteFor(word, words) {
   const id = taskId(word);
   const t = statusOf(id);
   if (t.state === 'needs you') throw new Error(`${t.short} waits for you, so answer it instead. ${NOTHING}. The ways to go on: ${ME} needs ${t.short}`);
+  const between = (run) => !run.flow && readerOf(run); // built or reviewed without a workflow: it goes on when the person says so
+  if (t.state === 'done' && between(load(id))) throw new Error(`Nobody is at work on ${t.short}, so no step comes by itself that could read this. ${NOTHING}. Give it to an agent first: ${ME} run --on ${t.short} --with <worker>`);
   if (!['working', 'next', 'waiting'].includes(t.state)) throw new Error(`${t.short} is ${t.state}, so no step comes that could read this. ${NOTHING}`);
   const n = leave(load(id), words);
   // Looked at only now: a step may have begun or ended meanwhile.
@@ -121,11 +124,12 @@ export function noteFor(word, words) {
   const [now, by] = [run.steps.at(-1), statusOf(id)];
   const kept = `Left for ${t.short}. `;
   if (by.state === 'needs you') return `${kept}It came to you a moment ago. Whoever goes on after your answer reads this: ${ME} needs ${t.short}`;
+  if (by.state === 'done' && between(run)) return `${kept}The step ended a moment ago. ${large(readerOf(run))} reads this: ${ME} run --on ${t.short} --with <worker>`;
   if (by.state === 'done') return `${kept}But it ended a moment ago, so nobody reads this unless you go on with it: ${ME} run --on ${t.short} --next <step>`;
   if (!now?.running) return `${kept}${by.step ? `The step "${by.step}" comes next and reads this` : 'Its first step reads this'}.${by.alone ? ` Nobody goes on by itself: ${ME} run --on ${t.short}` : ''}`;
   if (now.notes?.includes(n)) return `${kept}The step "${by.step}" has just begun and reads this.`;
   const runs = `${kept}"${by.step}" is at work and is not interrupted. `;
-  if (!run.flow) return `${runs}The next agent you give this task to reads this.`;
+  if (!run.flow) return `${runs}${large(readerOf(run))} reads this.`;
   const title = (to) => `"${plain(run.flow.steps.find((s) => s.id === to)?.title ?? to)}"`;
   const after = run.flow.steps.find((s) => s.id === now.step).next.map((x) => x.to);
   const agents = after.filter((to) => to !== 'end' && doerOf(run.flow, to)).map(title);

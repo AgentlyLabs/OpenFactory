@@ -11,14 +11,19 @@ export const took = (s) => (s < 90 ? `${Math.max(0, Math.round(s))} s` : s < 540
 
 // The page counts its steps, the screen shows their order. A title comes from a page of the project and stands in lines of ours, so nothing unseen is in it.
 export const plain = (title) => seen(clean(title)).replace(/^\d+[.)]\s+/, '');
+/** What a step is called, on every page. Without a workflow it has no title of its own. */
+export const calledOf = (run, s) => (run.flow ? plain(run.flow.steps.find((x) => x.id === s.step)?.title ?? s.step ?? '') : s.role === 'reviewer' ? 'Review' : 'Build');
 /** When a step ended. What waits for the person waits since then, on every page. */
 const endOf = (s) => new Date(Date.parse(s.began) + (s.seconds ?? 0) * 1000).toISOString();
 export const KINDS = { question: 'a question', yes: 'a yes', stuck: 'stuck' }; // how a task can wait for the person
+/** Who reads words that nobody has read yet, or null once the task is closed. Without a workflow a task that was built is done, and still open for whoever you
+ *  give it to next: only the person closes it. */
+export const readerOf = (run) => { const last = standing(run.steps).at(-1); return last?.ok && last.next === 'end' ? null : run.flow ? 'the next step an agent does' : 'the next agent you give this task to'; };
 export const LOST = 2; // how often the same step may be cut off before a person has to look
 /** What a task that was begun needs next. When that is the person, `kind` says how: a question, a yes to go on, or stuck work. */
 export function standsAt(run) {
   const title = (id) => plain(run.flow?.steps.find((s) => s.id === id)?.title ?? id ?? '');
-  const called = (s) => (run.flow ? title(s.step) : s.role === 'reviewer' ? 'Review' : 'Build');
+  const called = (s) => calledOf(run, s);
   const now = run.steps.at(-1);
   if (now?.running) return { state: 'working', step: called(now), role: now.role, worker: now.worker, place: now.place, since: now.began };
   const last = standing(run.steps).at(-1);
@@ -64,7 +69,7 @@ export function taskOf(t) {
   try { again = !!last && !last.ok && !last.running && !!t.at && (t.listed || !!last.place) && standsAt(t).state === 'ready'; } catch { /* a page of an older kind */ }
   const state = !last ? (to.stop ? 'waits' : 'new') : last.running ? 'running' : again ? 'paused' : !last.ok ? 'failed' : last.ask ? 'asks' : to.end ? 'end' : to.stop ? 'waits' : t.flow ? 'paused' : 'done';
   return {
-    id: t.id, short: shortOf(t.id), listed: !!t.listed, n: last?.n ?? 0, notes: unread(t).flatMap((x) => said(x.words)), task: t.task.split('\n').map(clean).join('\n'), flow: t.flow?.id ?? null, state, since: last?.began ?? null, ended: last?.running ? null : last?.began ? endOf(last) : !last && state === 'waits' ? standsAt(t).since : null, talks: talkable(t).map((s) => ({ n: s.n, worker: s.worker, title: t.flow ? called(s.step) : s.role === 'reviewer' ? 'Review' : 'Build', role: s.role })), branch: t.branch, work: t.work, base: t.base, steps, ask: last?.ask ?? null, stop: to.stop ?? null, stuck: !!to.stuck, nothing: (to.end && last.nothing) || null, why: state === 'failed' ? last.why : '', person: last?.role === 'person', reads: last?.reads ?? last?.role === 'reviewer', verdict: last?.verdict ?? null, worker: last?.worker ?? null,
+    id: t.id, short: shortOf(t.id), listed: !!t.listed, n: last?.n ?? 0, notes: unread(t).flatMap((x) => said(x.words)), reader: readerOf(t), task: t.task.split('\n').map(clean).join('\n'), flow: t.flow?.id ?? null, state, since: last?.began ?? null, ended: last?.running ? null : last?.began ? endOf(last) : !last && state === 'waits' ? standsAt(t).since : null, talks: talkable(t).map((s) => ({ n: s.n, worker: s.worker, title: t.flow ? called(s.step) : s.role === 'reviewer' ? 'Review' : 'Build', role: s.role })), branch: t.branch, work: t.work, base: t.base, steps, ask: last?.ask ?? null, stop: to.stop ?? null, stuck: !!to.stuck, nothing: (to.end && last.nothing) || null, why: state === 'failed' ? last.why : '', person: last?.role === 'person', reads: last?.reads ?? last?.role === 'reviewer', verdict: last?.verdict ?? null, worker: last?.worker ?? null,
     at: at ? { id: at.id, title: plain(at.title), full: at.title, by: at.by, asks: at.asks, next: at.next.map((n) => n.to), page: t.flow.file, roles: at.by.map((r) => t.flow.roles[r]?.file).filter(Boolean), own: at.by.length === 1 && !!(t.flow.roles[at.by[0]]?.edits || t.flow.roles[at.by[0]]?.reviews) } : null,
     ways: t.flow ? [...t.flow.steps.map((s) => ({ id: s.id, title: plain(s.title) })), { id: 'end', title: 'The end: this task is done' }] : [],
     ahead: from < 0 || to.end ? [] : t.flow.steps.slice(from + (last?.running || !last?.ok ? 1 : 0)).map((s) => ({ title: plain(s.title), by: s.by.map((r) => (t.does?.[r] ? `${r}, ${t.does[r]}` : r)).join(', ') })),
@@ -104,7 +109,7 @@ export function taskLine(t, of) {
   }[t.state] ?? [];
   const seen = ['waits', 'end', 'done'].includes(t.state) && t.steps.length && !t.nothing ? [{ key: 'd', say: 'See the change, line by line', diff: true }] : [];
   return {
-    id: `task:${t.id}`, of: of ?? t, title: t.task, state: ['running', 'end', 'done'].includes(t.state) && t.verdict !== 'not ready' ? 'good' : 'warn', since: null, live: true, acts: [...acts, ...talk, ...seen], approve: t.state === 'waits' && !!t.at && t.steps.length > 0, own: !!t.at?.own, stuck: t.stuck ? stop : null, asks: t.at?.asks ?? [], at: t.at?.title ?? null, by: t.at?.by.join(', ') ?? '', branch: t.branch, short: t.short, notes: t.notes, steps: t.steps, ahead: t.ahead, now: t.state, sign: t.sign, last: t.last,
+    id: `task:${t.id}`, of: of ?? t, title: t.task, state: ['running', 'end', 'done'].includes(t.state) && t.verdict !== 'not ready' ? 'good' : 'warn', since: null, live: true, acts: [...acts, ...talk, ...seen], approve: t.state === 'waits' && !!t.at && t.steps.length > 0, own: !!t.at?.own, stuck: t.stuck ? stop : null, asks: t.at?.asks ?? [], at: t.at?.title ?? null, by: t.at?.by.join(', ') ?? '', branch: t.branch, short: t.short, notes: t.notes, reader: t.reader, steps: t.steps, ahead: t.ahead, now: t.state, sign: t.sign, last: t.last,
     parts: [['Now', [t.state === 'running' ? `${t.steps.at(-1).title}: ${t.steps.at(-1).worker} works on it` : `${t.state === 'done' && t.verdict ? `Reviewed: ${t.verdict}` : t.nothing ? `Done without a change: ${t.nothing}` : WORDS[t.state]}${t.state === 'failed' ? `: ${t.why}` : ''}`,
       ...(t.ask ? [large(t.ask)] : stop ? [stop] : [])]],
     ...(['end', 'done', 'waits'].includes(t.state) && !t.nothing ? [['Where the work is', [`On the branch ${t.branch}`]]] : [])],
