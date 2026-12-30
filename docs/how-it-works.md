@@ -80,7 +80,7 @@ One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a 
 
 ## The source
 
-Under 8,600 lines of plain JavaScript, with no build step.
+Under 8,800 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -95,6 +95,7 @@ Under 8,600 lines of plain JavaScript, with no build step.
 | [`src/page.mjs`](../src/page.mjs) | The report as one HTML page |
 | [`src/factories.mjs`](../src/factories.mjs) | The list of your factories, and how each one is doing |
 | [`src/crew.mjs`](../src/crew.mjs) | Places, which keep running and have the steps of one role done: start, list, look, stop and restart |
+| [`src/standin.mjs`](../src/standin.mjs) | Which accounts you allowed to stand in, how much room each has, and who does the next step |
 | [`src/list.mjs`](../src/list.mjs) | The list of tasks: what comes next, who has it, and how many are in work at once |
 | [`src/flow.mjs`](../src/flow.mjs) | Takes a task along the steps of a workflow, until a person is needed |
 | [`src/needs.mjs`](../src/needs.mjs) | What waits for you in every project, your answer to it, and words for a task that goes on |

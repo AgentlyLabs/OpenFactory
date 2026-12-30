@@ -7,6 +7,7 @@ import { cut, whole, wrap } from './draw.mjs';
 import { byPerson, doerOf, whereTo } from './flow.mjs';
 import { clean, seen } from './keys.mjs';
 import { alone, enlist, move, taskId, taskOnList } from './list.mjs';
+import { doneBy } from './roles.mjs';
 import { had, leave, load } from './run.mjs';
 import { since } from './screen.mjs';
 import { calledOf, KINDS, plain, readerOf } from './tasks.mjs';
@@ -58,7 +59,7 @@ export function need(word) {
   const last = run?.steps.findLast((s) => s.role !== 'person' && !s.only && s.handover);
   const broke = run?.steps.findLast((s) => s.role !== 'person');
   const there = run?.base && fs.existsSync(path.join(run.work, '.git'));
-  return { ...t, reader: run && t.state !== 'taken back' ? readerOf(run) : null, ...(last ? { handover: { step: last.step, role: last.role, worker: last.worker, text: last.handover } } : {}), notes: (run?.notes ?? []).map((x) => { const s = run.steps.findLast((y) => had(y, x)); return { words: x.words, step: s ? calledOf(run, s) : null }; }),
+  return { ...t, reader: run && t.state !== 'taken back' ? readerOf(run) : null, ...(last ? { handover: { step: last.step, role: last.role, worker: last.worker, ...(last.stands ? { stands: last.stands } : {}), text: last.handover } } : {}), notes: (run?.notes ?? []).map((x) => { const s = run.steps.findLast((y) => had(y, x)); return { words: x.words, step: s ? calledOf(run, s) : null }; }),
     ...(t.state === 'needs you' && t.kind === 'stuck' && broke && !broke.ok && fs.existsSync(path.join(run.at, `${broke.n}.log`)) ? { log: path.join(run.at, `${broke.n}.log`) } : {}),
     see: !run?.base ? [] : there ? [`git -C ${quoted(run.work)} diff ${run.base.slice(0, 12)}`, `git -C ${quoted(run.work)} status --short`] : [`git -C ${quoted(run.project)} diff ${run.base.slice(0, 12)} ${run.branch}`],
     ways: t.state === 'needs you' ? waysOf(t, run).map(([command, does]) => ({ command, does })) : [] };
@@ -70,7 +71,7 @@ export function toNeed(t, width) {
     part('The task', ...quote(t.task, width)),
     mine ? part(asks(t), ...quote(t.asked, width), ...(t.log ? [`  Log: ${t.log}`] : [])) : part('Where it stands', `  ${waitsFor(t, states())}`),
     ...(t.notes.length ? [part('Your words on the way', ...t.notes.flatMap((x) => [...quote(x.words, width), `    ${x.step ? `read by the step "${one(x.step)}"` : t.reader ? `nobody has read this yet: ${t.reader} will` : 'nobody read this, and no step comes any more'}`]))] : []),
-    ...(t.handover ? [part(`The last handover, from ${one(t.handover.role)}, ${one(t.handover.worker)}`, ...quote(t.handover.text, width))] : []),
+    ...(t.handover ? [part(`The last handover, from ${one(t.handover.role)}, ${one(doneBy(t.handover))}`, ...quote(t.handover.text, width))] : []),
     ...(t.see.length ? [part('The work', `  Branch: ${t.branch}`, `  Folder: ${one(t.folder)}`, ...t.see.map((c, i) => `  ${i ? 'Files not committed yet' : 'See the change'}: ${clean(c)}`))] : []),
     ...(t.ways.length ? [part('Ways to go on', ...t.ways.flatMap((w) => [`  ${clean(w.command)}`, `      ${one(w.does)}`]))] : [])].join('\n\n');
 }

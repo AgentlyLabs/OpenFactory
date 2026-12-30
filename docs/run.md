@@ -75,6 +75,7 @@ just as [`run`](#follow-a-whole-workflow) does, and takes the next. With nothing
 | `tasks` | The list, and what each task waits for. `--json` for a program. `--at-once <n>` says how many tasks of a project may be in work |
 | `needs`, `answer`, `note` | What waits for you, your answer, and words for a task that goes on. [How](#what-needs-you) |
 | `agents` | Every place in every project, and the task and step it is on. `--json` for a program |
+| `allow <worker>` | Lets an account stand in when the worker of a place has no room. [How](#when-a-plan-runs-out) |
 | `look <name>` | What its agents say, step after step. Ctrl-C ends only the looking |
 | `stop <name>` | Ends the place and the step it is on, with all it started. Another place can do that step again. One that is down already stays stopped. A role or `all` works too, in every project |
 | `restart <name>` | Starts it again. A role or `all` starts only the places that went down by themselves, like after a restart of the computer |
@@ -90,13 +91,37 @@ just as [`run`](#follow-a-whole-workflow) does, and takes the next. With nothing
 - **At most 3 tasks of a project are in work at once.** `openfactory tasks --at-once 5` changes that, for you and every project on this computer. A task that waits for
   you doesn't count, and asks for room again after your answer or `--say`. Work that is begun goes before new work.
 - **An overloaded computer gets no new step.** That is when its processors are more than 95% busy. A place looks before each step. Steps that run go on.
-- **A place works with one account and never changes to another.** When that isn't signed in or its plan is nearly used up, it waits, says so in `agents`,
-  and asks again every five minutes.
+- **A place works with one account, until you allow others.** When that isn't signed in or its plan is nearly used up, it waits, says so in `agents`,
+  and asks again every five minutes. With others allowed, [one of them does the step](#when-a-plan-runs-out).
 - The way of a task is the one its page had when you put it on the list. Its folder and branch are made from the last commit when it is begun.
 - **A finished task opens again when you go on with it,** like with `run --on <id> --say "..."`.
 - What an agent cut loose from itself is not found when you stop its place.
 - The list is in `~/.openfactory/order/`, the places are in `~/.openfactory/agents/`. Nothing cleans up for you, and the name of a place is not given twice.
 - On Windows `start` refuses. A server that ends all your programs when you sign out ends places too: on Linux with systemd, `loginctl enable-linger` prevents that.
+
+## When a plan runs out
+
+```bash
+openfactory allow claude-work codex
+openfactory allow
+openfactory allow --not codex
+```
+
+A place works with one worker. When that one has no room, an account you allowed does the step, so the work goes on. You allow it once, for every project on this computer.
+Nothing is allowed until you do. **Check first that the terms of each plan permit it.** OpenFactory can't know that.
+
+- **When:** before a step, when its own worker is nearly used up, not signed in or not installed. The next step tries its own worker first again.
+- **Half way too.** When an agent breaks off at a limit, another account does that step again at once, in the same folder, with the files as they are, the handovers and your words. A yes you gave to the step still holds. That break counts against nobody.
+- **Not without end.** After ten such breaks in a row, with no step finished and no word from you in between, the task waits for you and says which accounts took turns.
+- **Who:** one with room that can do this kind of step. For a step that only reads, first another AI than the one that changed the files last, then at least another account. Among equals, the one with the most room.
+  So when the reader's own worker has just built as a stand-in, another one reads, where one has room.
+- **Its own settings.** Whoever stands in works with its own model, command, `minutes` and `push`. A place whose worker has `"push": true` only takes others that have it.
+- **You see it.** `agents`, `tasks`, `needs <id>` and the Work page say it: "claude-work for claude, whose plan is used up". It is kept with the step.
+- **Nobody has room?** The place waits. `agents` says which accounts it asked, and when the first one has room again, where the account tells that.
+- **Taken back while it works?** That step goes to its end, and the next one doesn't use it.
+- What an account says holds for five minutes, for all places. One that broke off at a limit is left alone for at least as long.
+- `openfactory allow` alone lists who may, and how much room each has. On the screen, `y` on the page of your accounts changes it.
+- The list is in `~/.openfactory/allowed/`, beside your `workers.json`. No project can add to it. `run` without a list changes no account.
 
 ## What needs you
 
@@ -163,7 +188,7 @@ To add others, make `~/.openfactory/workers.json`:
 
 - **Any command line agent fits** if it takes the task as an argument, ends by itself and prints its last message. `{task}` is where the words go.
 - **You sign in with each tool yourself.** The list refuses keys it recognises, and `run` never reads or keeps a sign-in.
-- **You or your lead choose who goes on.** `run` doesn't move to another account by itself. Check what your plans allow before you use several.
+- **You or your lead choose who goes on.** `run` doesn't move to another account by itself, and a place only to [one you allowed](#when-a-plan-runs-out). Check what your plans allow before you use several.
 
 ### Token counts from your own worker (experimental)
 

@@ -56,7 +56,9 @@ export function whereTo({ flow, steps: all }) {
   if (last?.ask) return { at, stop: `The ${last.role} needs an answer: ${last.ask}` };
   const asks = at.asks.length ? `, and asks ${at.asks.join('; ')}` : '';
   if (!works(flow, at)) return { at, stop: `"${at.title}" is for ${at.by.join(', ')}${asks}` };
-  if (at.gate && !(last?.role === 'person' && last.step === id)) return { at, yes: true, stop: `"${at.title}" uses something a person decides about first${asks}. "--next ${id}" is that person's yes` };
+  // A yes is for doing the step once. A break at a limit, where others may stand in (it has `passes`, true or false), did not use it up.
+  const gave = steps.findLast((s) => !(s.step === id && s.passes !== undefined));
+  if (at.gate && !(gave?.role === 'person' && gave.step === id)) return { at, yes: true, stop: `"${at.title}" uses something a person decides about first${asks}. "--next ${id}" is that person's yes` };
   const since = steps.slice(steps.findLastIndex((s) => s.role === 'person' || s.asked) + 1);
   if (since.filter((s) => s.ok && s.next && s.step === id).length >= TIMES) return { at, stuck: true, stop: `"${at.title}" was done ${TIMES} times and is still not through. Look at the plan before you go on` };
   return { at };
@@ -167,10 +169,10 @@ ${at ? `${at.next.map((n) => `Next: ${n.to}${n.when ? `   (${n.when})` : ''}`).j
 }
 
 /** Has one step of a task done by a worker, and nothing after it. */
-export function doStep(run, at, worker, more) {
+export function doStep(run, at, worker, { spare, ...more } = {}) {
   const [role] = at.by;
   const reads = reading(run.flow, at, role);
-  return step(run, worker, role, { mode: reads ? 'reviewer' : 'builder', text: words(run, at, role), judge: way(run, at, reads), more: { step: at.id, reads, ...more } });
+  return step(run, worker, role, { mode: reads ? 'reviewer' : 'builder', text: words(run, at, role), judge: way(run, at, reads), spare, more: { step: at.id, reads, ...more } });
 }
 
 /** Goes on until a person is needed, a step fails or the end is reached. `pick(role, reads)` gives the worker, `tell` hears of each step. */

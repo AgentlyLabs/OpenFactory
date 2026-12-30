@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { talkable, whereTo, isReview } from './flow.mjs';
 import { clean, seen } from './keys.mjs';
-import { breaks, MOST_BREAKS, shortOf, standing, unread, written } from './run.mjs';
+import { doneBy } from './roles.mjs';
+import { breaks, MOST_BREAKS, MOST_TURNS, passedOn, shortOf, standing, unread, written } from './run.mjs';
 
 const said = (text) => (text ?? '').split('\n').map((l) => clean(l).trim()).filter(Boolean);
 /** How long something took, in the largest unit that says enough. */
@@ -20,12 +21,17 @@ export const KINDS = { question: 'a question', yes: 'a yes', stuck: 'stuck' }; /
  *  give it to next: only the person closes it. */
 export const readerOf = (run) => { const last = standing(run.steps).at(-1); return last?.ok && last.next === 'end' ? null : run.flow ? 'the next step an agent does' : 'the next agent you give this task to'; };
 export const LOST = 2; // how often the same step may be cut off before a person has to look
+/** Why accounts take no more turns at a step, once they did so too often without an end. */
+function turns({ steps }) {
+  const all = passedOn(steps);
+  return all.length < MOST_TURNS ? null : `broke off at a limit ${all.length} times in a row, and nothing was finished in between. These accounts took turns: ${[...new Set(all.map((s) => s.worker))].join(', ')}`;
+}
 /** What a task that was begun needs next. When that is the person, `kind` says how: a question, a yes to go on, or stuck work. */
 export function standsAt(run) {
   const title = (id) => plain(run.flow?.steps.find((s) => s.id === id)?.title ?? id ?? '');
   const called = (s) => calledOf(run, s);
   const now = run.steps.at(-1);
-  if (now?.running) return { state: 'working', step: called(now), role: now.role, worker: now.worker, place: now.place, since: now.began };
+  if (now?.running) return { state: 'working', step: called(now), role: now.role, worker: now.worker, place: now.place, ...(now.stands ? { stands: now.stands, by: doneBy(now) } : {}), since: now.began };
   const last = standing(run.steps).at(-1);
   const since = last ? endOf(last) : null;
   const me = shortOf(run.id);
@@ -38,6 +44,7 @@ export function standsAt(run) {
     if (lost >= LOST) return stuck(`was cut off ${lost} times`);
     // Stopped by hand on the screen, or in the terminal of whoever did the step without a place.
     const held = fs.existsSync(path.join(run.at, `${last.n}.held`)) || (last.told && !last.place);
+    if (last.fault && turns(run)) return stuck(turns(run));
     if (last.fault && bad.length >= MOST_BREAKS) return stuck(`broke off ${bad.length} times in a row: ${last.why}`);
     if (held && last.fault) return stuck(`broke off ${bad.length} times, while other tasks went well: ${last.why}`);
     // Nobody goes on by itself with a task that is not on the list.
@@ -56,7 +63,7 @@ export function taskOf(t) {
   const order = t.flow?.steps.map((s) => s.id) ?? [];
   const called = (id) => (id === 'end' ? 'the end' : plain(t.flow?.steps.find((s) => s.id === id)?.title ?? id));
   const steps = t.steps.map((s) => ({
-    title: t.flow ? called(s.step) : s.role === 'reviewer' ? 'Review' : 'Build', role: s.role, worker: s.worker, agent: s.agent ?? null, asked: s.asked ? said(s.asked) : null, reads: s.reads ?? s.role === 'reviewer', review: isReview(t, s), changed: !!s.changed, step: s.step ?? null, seconds: s.seconds ?? null, began: s.began ?? null, ok: s.ok, only: !!s.only, running: !!s.running,
+    title: t.flow ? called(s.step) : s.role === 'reviewer' ? 'Review' : 'Build', role: s.role, worker: s.worker, instead: s.stands ? doneBy(s) : null, agent: s.agent ?? null, asked: s.asked ? said(s.asked) : null, reads: s.reads ?? s.role === 'reviewer', review: isReview(t, s), changed: !!s.changed, step: s.step ?? null, seconds: s.seconds ?? null, began: s.began ?? null, ok: s.ok, only: !!s.only, running: !!s.running,
     // Sent on or back, by an agent or by the person. A step of the person holds what they said.
     next: s.next && s.next !== s.step ? called(s.next) : null, back: !!s.next && s.next !== 'end' && order.indexOf(s.next) < order.indexOf(s.step), why: s.ok || s.running ? '' : s.why,
     notes: (t.notes ?? []).filter((x) => s.notes?.includes(x.n)).flatMap((x) => said(x.words)), said: s.role === 'person' ? said(s.answer ?? s.said) : said(s.handover).filter((l) => !/^[*_`#\s]*((next|ask):|only an answer\b)/i.test(l)), ask: s.ask ?? null,
@@ -69,7 +76,7 @@ export function taskOf(t) {
   try { again = !!last && !last.ok && !last.running && !!t.at && (t.listed || !!last.place) && standsAt(t).state === 'ready'; } catch { /* a page of an older kind */ }
   const state = !last ? (to.stop ? 'waits' : 'new') : last.running ? 'running' : again ? 'paused' : !last.ok ? 'failed' : last.ask ? 'asks' : to.end ? 'end' : to.stop ? 'waits' : t.flow ? 'paused' : 'done';
   return {
-    id: t.id, short: shortOf(t.id), listed: !!t.listed, n: last?.n ?? 0, notes: unread(t).flatMap((x) => said(x.words)), reader: readerOf(t), task: t.task.split('\n').map(clean).join('\n'), flow: t.flow?.id ?? null, state, since: last?.began ?? null, ended: last?.running ? null : last?.began ? endOf(last) : !last && state === 'waits' ? standsAt(t).since : null, talks: talkable(t).map((s) => ({ n: s.n, worker: s.worker, title: t.flow ? called(s.step) : s.role === 'reviewer' ? 'Review' : 'Build', role: s.role })), branch: t.branch, work: t.work, base: t.base, steps, ask: last?.ask ?? null, stop: to.stop ?? null, stuck: !!to.stuck, nothing: (to.end && last.nothing) || null, why: state === 'failed' ? last.why : '', person: last?.role === 'person', reads: last?.reads ?? last?.role === 'reviewer', verdict: last?.verdict ?? null, worker: last?.worker ?? null,
+    id: t.id, short: shortOf(t.id), listed: !!t.listed, n: last?.n ?? 0, notes: unread(t).flatMap((x) => said(x.words)), reader: readerOf(t), task: t.task.split('\n').map(clean).join('\n'), flow: t.flow?.id ?? null, state, since: last?.began ?? null, ended: last?.running ? null : last?.began ? endOf(last) : !last && state === 'waits' ? standsAt(t).since : null, talks: talkable(t).map((s) => ({ n: s.n, worker: s.worker, title: t.flow ? called(s.step) : s.role === 'reviewer' ? 'Review' : 'Build', role: s.role })), branch: t.branch, work: t.work, base: t.base, steps, ask: last?.ask ?? null, stop: to.stop ?? null, stuck: !!to.stuck, nothing: (to.end && last.nothing) || null, why: state === 'failed' ? (last.fault && turns(t)) || last.why : '', person: last?.role === 'person', reads: last?.reads ?? last?.role === 'reviewer', verdict: last?.verdict ?? null, worker: last?.worker ?? null,
     at: at ? { id: at.id, title: plain(at.title), full: at.title, by: at.by, asks: at.asks, next: at.next.map((n) => n.to), page: t.flow.file, roles: at.by.map((r) => t.flow.roles[r]?.file).filter(Boolean), own: at.by.length === 1 && !!(t.flow.roles[at.by[0]]?.edits || t.flow.roles[at.by[0]]?.reviews) } : null,
     ways: t.flow ? [...t.flow.steps.map((s) => ({ id: s.id, title: plain(s.title) })), { id: 'end', title: 'The end: this task is done' }] : [],
     ahead: from < 0 || to.end ? [] : t.flow.steps.slice(from + (last?.running || !last?.ok ? 1 : 0)).map((s) => ({ title: plain(s.title), by: s.by.map((r) => (t.does?.[r] ? `${r}, ${t.does[r]}` : r)).join(', ') })),
@@ -110,7 +117,7 @@ export function taskLine(t, of) {
   const seen = ['waits', 'end', 'done'].includes(t.state) && t.steps.length && !t.nothing ? [{ key: 'd', say: 'See the change, line by line', diff: true }] : [];
   return {
     id: `task:${t.id}`, of: of ?? t, title: t.task, state: ['running', 'end', 'done'].includes(t.state) && t.verdict !== 'not ready' ? 'good' : 'warn', since: null, live: true, acts: [...acts, ...talk, ...seen], approve: t.state === 'waits' && !!t.at && t.steps.length > 0, own: !!t.at?.own, stuck: t.stuck ? stop : null, asks: t.at?.asks ?? [], at: t.at?.title ?? null, by: t.at?.by.join(', ') ?? '', branch: t.branch, short: t.short, notes: t.notes, reader: t.reader, steps: t.steps, ahead: t.ahead, now: t.state, sign: t.sign, last: t.last,
-    parts: [['Now', [t.state === 'running' ? `${t.steps.at(-1).title}: ${t.steps.at(-1).worker} works on it` : `${t.state === 'done' && t.verdict ? `Reviewed: ${t.verdict}` : t.nothing ? `Done without a change: ${t.nothing}` : WORDS[t.state]}${t.state === 'failed' ? `: ${t.why}` : ''}`,
+    parts: [['Now', [t.state === 'running' ? `${t.steps.at(-1).title}: ${t.steps.at(-1).instead ?? t.steps.at(-1).worker} works on it` : `${t.state === 'done' && t.verdict ? `Reviewed: ${t.verdict}` : t.nothing ? `Done without a change: ${t.nothing}` : WORDS[t.state]}${t.state === 'failed' ? `: ${t.why}` : ''}`,
       ...(t.ask ? [large(t.ask)] : stop ? [stop] : [])]],
     ...(['end', 'done', 'waits'].includes(t.state) && !t.nothing ? [['Where the work is', [`On the branch ${t.branch}`]]] : [])],
     ...(t.state === 'waits' && t.at && !t.at.own ? { verb: `Have "${t.at.title}" done`, task: lead(t) } : {}),

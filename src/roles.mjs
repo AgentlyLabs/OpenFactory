@@ -32,8 +32,23 @@ export function assign(roles, { names, who, reader, chosen = {} }) {
  *  its start. A builder that only looked did another kind of work, so whoever did that doesn't build because of it. `given` and `workers` are
  *  what older versions kept. */
 export function whoDoes({ by, reads, flowing, who, reader, did = [], does = {}, given = [], workers = [] }) {
+  did = did.map((s) => (s.stands ? { ...s, worker: s.stands.for } : s)); // whoever stood in did so for that step only
   return (reads && flowing ? reader : who) ?? did.findLast((s) => s.role === by && (!flowing || s.reads === undefined || s.reads === reads))?.worker ?? does[by] ?? given[Number(reads)]
     ?? (flowing ? did.findLast((s) => s.reads === reads)?.worker : undefined) ?? workers[Number(reads)] ?? who;
+}
+
+/** Why a worker has no room: behind the name of the one it is said of, and alone. */
+export const NO_ROOM = { full: ['whose plan is used up', 'plan used up'], limit: ['which broke off at its limit', 'broke off at its limit'], out: ['which is not signed in', 'not signed in'], gone: ['which is not installed', 'not installed'], away: ['which is not here any more', 'not here any more'],
+  same: ['which did the work that is read here'], push: ['', 'may not push, and this place may'], role: ['', 'does not do this kind of step'] };
+/** Who did a step, and for whom: "claude-work for claude, whose plan is used up". */
+export const doneBy = (s) => (s.stands ? `${s.worker} for ${s.stands.for}, ${NO_ROOM[s.stands.why]?.[0] || 'which had no room'}` : s.worker);
+/** Two names can stand for one account: a preset of it, or a second folder with the same sign-in. */
+export const sameAccount = (a, b) => a.account === b.account || (!!a.sign && a.sign === b.sign);
+/** Who stands in, of those that are allowed: one with room. Whoever only reads is first another AI than `by`, who changed the files last, then at least
+ *  another account. Among equals it is the one with the most room, and one that does not say how much comes last. */
+export function standIn(all, { reads, by } = {}) {
+  const near = (c) => (!reads || !by || c.agent !== by.agent ? 0 : sameAccount(c, by) ? 2 : 1);
+  return all.filter((c) => !c.why).sort((a, b) => near(a) - near(b) || (b.left ?? -1) - (a.left ?? -1))[0];
 }
 
 /** Keeps a choice. Without a worker the role is open again. */

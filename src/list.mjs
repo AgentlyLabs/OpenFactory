@@ -34,7 +34,7 @@ function decide(choose) {
 const TRIES = 3; // how often a worker may break off at a task while others go well with it
 
 // A task keeps its room among those in work until somebody other than a place did something, or its worker broke off. Then it asks for room again.
-const hasRoom = (run, entries) => { const o = entries.findLast((e) => e.does === 'open'); return !!o && !run.steps.some((s) => s.n > (o.steps ?? 0) && (!s.place || s.fault)); };
+const hasRoom = (run, entries) => { const o = entries.findLast((e) => e.does === 'open'); return !!o && !run.steps.some((s) => s.n > (o.steps ?? 0) && (!s.place || (s.fault && !s.passes))); };
 // A task is over as long as nothing came after the last step that was there when this was written down.
 const isOver = ({ id, entries }) => { const e = entries.at(-1); return e.does === 'done' && !fs.existsSync(path.join(home(), 'runs', id, `${e.steps + 1}.start`)); };
 function read(t) {
@@ -48,7 +48,7 @@ function read(t) {
     const its = { ...about, branch: run.branch, folder: run.work };
     if (isOver(t)) return { ...its, state: 'done', since: last.at };
     if (!fs.existsSync(path.join(run.work, '.git'))) return { ...its, state: 'needs you', damaged: true, why: `Its folder ${run.work} is gone, and with it what was not committed`, repair: `git -C "${run.project}" worktree add -f "${run.work}" ${run.branch}`, since: last.at };
-    return { ...its, ...standsAt(run), room: hasRoom(run, entries), last: run.last };
+    return { ...its, ...standsAt(run), passes: !!run.steps.at(-1)?.passes, room: hasRoom(run, entries), last: run.last };
   }
   if (last.does === 'stuck') return { ...about, state: 'needs you', why: last.why, go: `task --first ${shortOf(id)}`, since: last.at };
   const tries = entries.slice(entries.findLastIndex((e) => !['open', 'failed'].includes(e.does)) + 1);
@@ -78,7 +78,7 @@ function tasksOf(all, look, keep = () => true) {
   const tasks = [...by.values()].filter(keep).map((t) => ({ ...t, ...look(t) }));
   return [...tasks.filter((t) => t.state !== 'waiting').sort((a, b) => a.open - b.open), ...tasks.filter((t) => t.state === 'waiting').sort((a, b) => b.first - a.first)];
 }
-const shown = ({ entries, words, first, open, begins, room, last, ...t }) => ({ ...t, state: t.state === 'ready' ? 'next' : t.state });
+const shown = ({ entries, words, first, open, begins, room, passes, last, ...t }) => ({ ...t, state: t.state === 'ready' ? 'next' : t.state });
 /** Every task that was put on the list, in the order the places go by. */
 export const tasks = () => tasksOf(order(), statusOf).map(shown);
 export const taskOnList = (id) => tasksOf(order().filter((e) => e.id === id), statusOf).map(shown)[0];
@@ -150,12 +150,12 @@ export function taker({ name, project, role }) {
     return is;
   };
   const here = (t) => t.project === project && t.entries.at(-1).does !== 'back' && !isOver(t); // what is over is not read again
-  // What has room goes on. The rest needs room, and what a worker broke off at comes after what it did not.
-  function choose(all, limit) {
+  // What is passed on to another account goes first, then what has room. The rest needs room, and what a worker broke off at comes after what it did not.
+  function choose(all, limit, only) {
     const now = tasksOf(all, look, here);
-    const mine = now.filter((t) => ['ready', 'waiting'].includes(t.state) && (t.role === role || !t.role));
+    const mine = now.filter((t) => ['ready', 'waiting'].includes(t.state) && (t.role === role || !t.role) && (!only || t.id === only));
     const room = now.filter((t) => t.state === 'working' || (t.state === 'ready' && t.room)).length < limit;
-    return mine.find((t) => t.room) ?? (room ? mine.sort((a, b) => (a.tries ?? 0) - (b.tries ?? 0))[0] : undefined);
+    return mine.find((t) => t.passes) ?? mine.find((t) => t.room) ?? (room ? mine.sort((a, b) => (a.tries ?? 0) - (b.tries ?? 0))[0] : undefined);
   }
   const fresh = (id) => { seen.delete(id); return tasksOf(order().filter((e) => e.id === id), look)[0]; };
   return {
@@ -165,10 +165,10 @@ export function taker({ name, project, role }) {
       for (const t of tasksOf(all, look, here)) if (t.state === 'done') decide((now) => (now.findLast((e) => e.id === t.id && e.does === 'done')?.steps === t.last ? null : { does: 'done', id: t.id, project, steps: t.last }));
       return choose(all, limit);
     },
-    /** The task to do a step of, with its folder made. Null when there is none any more. */
-    take(limit) {
+    /** The task to do a step of, with its folder made, or `only` this one. Null when there is none any more. */
+    take(limit, only) {
       let t;
-      decide((all) => { t = choose(all, limit); return !t || t.room && !t.begins ? null : { does: 'open', id: t.id, project, place: name, steps: t.begins ? 0 : load(t.id).last, ...self() }; });
+      decide((all) => { t = choose(all, limit, only); return !t || t.room && !t.begins ? null : { does: 'open', id: t.id, project, place: name, steps: t.begins ? 0 : load(t.id).last, ...self() }; });
       if (!t) return null;
       if (t.begins) try { begin(t.id); } catch (e) {
         const owed = () => decide(() => ({ does: 'failed', id: t.id, project, why: `Its folder could not be made: ${clean(e.message)}` }));
@@ -181,6 +181,8 @@ export function taker({ name, project, role }) {
       const { at } = whereTo(run);
       return at?.by[0] === role ? { run, at } : null;
     },
+    /** Nobody can take over what broke off at a limit, so it waits like after any other break. */
+    leave(id) { const s = load(id).steps.at(-1); if (s?.passes) try { claim(path.join(home(), 'runs', id, `${s.n}.waits`), ''); } catch (e) { if (e.code !== 'EEXIST') throw e; } },
     /** After a worker broke off at a task: whether that is the task's own fault after all. It is when that happened a few times, and another task went well
      *  with the same worker meanwhile. Then the task waits for the person. */
     blame(id, worker) {
