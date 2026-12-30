@@ -3,7 +3,7 @@
 ## 1.32.0
 
 - **Every AI plan as a card.** The accounts stand beside each other, each with a curve of its last seven days, how full its week and its 5 hours are, and when each starts again. An account that is signed in on this computer already gets a card too, and Enter adds it.
-- **An AI that isn't on this computer is installed with Enter.** It shows the line from that company's own docs, runs it in your terminal when you press `Enter` once more, and goes on to the sign-in. Nothing is installed without that. One that needs npm on a computer without it says so first.
+- **An AI that isn't on this computer is installed with Enter.** It shows the line from that company's own docs, runs it in your terminal when you press `Enter` once more, and goes on to the sign-in. Nothing is installed without that. One that needs npm on a computer without it says so first. On Windows, one that comes through npm still shows its line for you to run.
 - **Usage shows more, and first what matters.** One curve of the week by account, and `At this pace`: a line for each plan to the moment it runs out or starts again, as an estimate.
 - **Claude, hour by hour.** When you used it in the last seven days. Only Claude Code writes the time of each answer into its records, so only Claude is in it. The records are counted once more after this update, which can take a minute or two.
 - **The six building blocks have their pictures** on the Setup page, in grey while a block isn't there yet. The opening throws sparks.
