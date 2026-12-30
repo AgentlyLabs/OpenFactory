@@ -9,10 +9,11 @@ for (const b of document.querySelectorAll('[data-copy]')) {
 
 // The terminal: every screen in demo.js was drawn by the program itself. It plays until somebody takes the keys.
 const box = document.querySelector('[data-live]');
-const glass = box.querySelector('.glass'), pre = glass.querySelector('pre'), who = box.querySelector('.who'), spots = [...box.querySelectorAll('[data-spot]')];
+const glass = box?.querySelector('.glass'), pre = glass?.querySelector('pre'), who = box?.querySelector('.who'), spots = [...(box?.querySelectorAll('[data-spot]') ?? [])];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NAMES = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'return', Escape: 'escape', c: 'c', a: 'a', f: 'f', t: 't', o: 'o', '/': '/', s: 's', d: 'd' };
-if (!window.DEMO) box.hidden = true;
+if (!box) ; // the page of the spec has no terminal
+else if (!window.DEMO) box.hidden = true;
 else {
   const all = window.DEMO;
   const small = matchMedia('(max-width: 760px)');

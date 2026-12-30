@@ -1,5 +1,5 @@
 // What a click does. Every part answers one: the sculpture and the AI marks, the rings, the lists in the terminal pictures,
-// the steps, the four workers, the six blocks and the handovers. Without this file the page still says everything.
+// the steps, the four workers and the handovers. Without this file the page still says everything.
 (() => {
   const $ = (q, el = document) => el.querySelector(q), all = (q, el = document) => [...el.querySelectorAll(q)], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const move = (el, frames, ms, more) => { if (!calm) el.animate(frames, { duration: ms, easing: 'cubic-bezier(.2,.8,.2,1)', ...more }); };
@@ -19,7 +19,7 @@
     addEventListener('sculpt', (e) => each.forEach((d) => d.classList.toggle('on', d.title === e.detail)));
   }
   $('[data-copy="#msg"]')?.addEventListener('click', () => { const [one, two] = all('.begin li'); one.classList.add('did'); two.classList.add('next'); });
-  const places = all('header nav a').map((a) => [a, $(a.getAttribute('href'))]).filter((x) => x[1]), near = new IntersectionObserver((seen) => { for (const e of seen) places.find((x) => x[1] === e.target)[0].classList.toggle('here', e.isIntersecting); }, { rootMargin: '-35% 0px -60%' }); places.forEach((x) => near.observe(x[1]));
+  const places = all('header nav a[href^="#"]').map((a) => [a, $(a.getAttribute('href'))]).filter((x) => x[1]), near = new IntersectionObserver((seen) => { for (const e of seen) places.find((x) => x[1] === e.target)[0].classList.toggle('here', e.isIntersecting); }, { rootMargin: '-35% 0px -60%' }); places.forEach((x) => near.observe(x[1]));
   if (matchMedia('(pointer: coarse)').matches) { const u = $('.live .under p'); if (u) u.textContent = 'The real app with sample data. Tap a page, or use the keys.'; }
 
   // The rings fill when they come into view, and again on a click, which says what they show.
@@ -76,21 +76,6 @@
     const spots = WORK.map(([name, text, x]) => { const s = document.createElement('button'); s.type = 'button'; s.className = 'spot'; s.style.left = `${x}%`; s.textContent = name; lane.append(s); return [s, name, text]; }); spots.forEach(([s, name, text]) => tap(s, name, () => { pressed(spots.map((x) => x[0]), s); note.textContent = text; move(note, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 350); })); belt.append(note);
   }
 
-  // The six blocks open the page they stand for, as it is in the software factory.
-  const FILES = {
-    Roles: ['factory/roles/reviewer.md', 'name: Reviewer\ndoes: reads one change it didn’t write, and reports what breaks,\n      with the line and a failing case\nnever: edits, commits or merges\nuse: Use before every merge'],
-    Workflows: ['factory/workflows/feature.md', '## 4. Review\n- By: reviewer\n- Next: build, when a finding breaks something\n- Next: merge, when nothing is open\n\n## 5. Merge\n- By: lead\n- Uses: check\n- Next: go live'],
-    Checks: ['factory/extensions/check.md', 'name: The check\ndoes: says whether the project works, and is the only way\n      into the main branch\nkind: check\n\nRed means no merge, whoever asks.'],
-    Limits: ['AGENTS.md', '## Ask first\nReading, tests, builds, edits in this project and branches\ngo without asking. Ask before you delete data, send a message,\nspend money, change who has access, or do something in\nproduction that can’t be undone.'],
-    Standard: ['factory/factory.json', '"standard":\n- The instructions are true, and give goals\n- Safe actions run without a click, risky ones stop\n- A fresh copy installs and passes\n- The agent can test its own work from end to end\n- A second agent reviews every change'],
-    Numbers: ['factory/limits.json', '"title": "Share of changes that were repairs"\n"max": 50, "unit": "%"\n"why": "More repairing than building: the check or the review\n        lets too much through."\n\n"title": "Changes taken back in 7 days"\n"max": 2'],
-  };
-  const tiles = all('.grid > li'), sheet = document.createElement('dialog'); if (tiles.length && sheet.showModal) {
-    sheet.className = 'sheet'; sheet.innerHTML = '<div><header><img alt=""><div><h3></h3><p></p></div></header><p class="path"></p><pre></pre><footer><button type="button" class="pill dark" data-go="-1">Back</button><button type="button" class="pill dark" data-go="1">Next</button><button type="button" class="pill" data-go="0">Close</button></footer></div>'; document.body.append(sheet); let at = 0;
-    const open = (i) => { at = (i + tiles.length) % tiles.length; const li = tiles[at], name = $('h3', li).textContent, [path, text] = FILES[name]; $('img', sheet).src = $('img', li).src; $('h3', sheet).textContent = name; $('header p', sheet).textContent = $('p', li).textContent; $('.path', sheet).textContent = path; $('pre', sheet).innerHTML = safe(text).replace(/^(##.*|"?[a-z]+"?:)/gm, '<i>$1</i>'); sheet.setAttribute('aria-label', name); if (!sheet.open) { sheet.showModal(); move(sheet, [{ opacity: 0, transform: 'translateY(24px) scale(.96)' }, { opacity: 1, transform: 'none' }], 380); } else move($('div', sheet), [{ opacity: 0.2 }, { opacity: 1 }], 300); };
-    tiles.forEach((li, i) => tap(li, `Open ${$('h3', li).textContent}`, () => open(i))); sheet.addEventListener('click', (e) => { const go = e.target.closest('[data-go]')?.dataset.go; if (e.target === sheet || go === '0') sheet.close(); else if (go) open(at + Number(go)); }); sheet.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') open(at + 1); if (e.key === 'ArrowLeft') open(at - 1); });
-  }
-
   // A handover opens what the next agent reads.
   const LEFT = ['Done: export button and file.\nChecked: 212 tests.\nOpen: nothing.', 'Found: commas split a row.\nTry: a note called “Milk, eggs”.\nBack to: builder.', 'Done: commas are quoted.\nChecked: 213 tests, one new.\nOpen: nothing.', 'Read: the whole change.\nFound: nothing.\nNext: test it for real.', 'Did: exported 200 notes.\nSaw: every row and comma.\nNext: your decision.'], hands = all('.relay ol > li');
   hands.forEach((li, i) => { if (li.classList.contains('you')) { const p = $('p', li), q = p.textContent; tap(li, '', () => { const yes = p.textContent === q; p.textContent = yes ? 'Yes. Every agent after this one sees your answer.' : q; li.classList.toggle('yes', yes); }); return; }
@@ -118,5 +103,5 @@
   const word = $('footer .word'); if (word) { word.classList.add('tap'); word.addEventListener('click', (e) => { const r = word.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 52; all('path', word).forEach((p) => { const box = p.getBBox(); move(p, [{ transform: 'none' }, { transform: 'translateY(-1.1px)' }, { transform: 'none' }], 520, { delay: Math.abs(box.x - x) * 22 }); }); }); }
 
   // Arrow keys walk through a list once one of its parts is chosen.
-  for (const list of [chips, models, takes, steps, hands, tiles, all('.spot')]) list.forEach((el, i) => el.addEventListener('keydown', (e) => { const to = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (to && e.target === el) { e.preventDefault(); list[(i + to + list.length) % list.length].focus(); } }));
+  for (const list of [chips, models, takes, steps, hands, all('.spot')]) list.forEach((el, i) => el.addEventListener('keydown', (e) => { const to = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (to && e.target === el) { e.preventDefault(); list[(i + to + list.length) % list.length].focus(); } }));
 })();
