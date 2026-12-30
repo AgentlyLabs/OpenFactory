@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://openfactory.agently.dev/film.mp4"><img src="assets/film.webp" width="100%" alt="A small pink worker types openfactory in a terminal. Then five terminals stand side by side: Codex, Grok, Claude Code, OpenCode and Antigravity. They fold into one, and that one shows every chat."></a>
+  <a href="https://openfactory.agently.dev/film.mp4"><img src="assets/film.webp" width="100%" alt="The film: OpenFactory opens in a terminal, shows every AI account as a card, the tokens of the week, the hours you use them and the six building blocks of a factory. Then Claude builds, Codex reviews and sends it back."></a>
 </p>
 
 <h1 align="center">OpenFactory</h1>
@@ -11,6 +11,8 @@
 <p align="center"><b>Running on the AI plans you already pay for.</b><br>Connect Claude Code, Codex, Grok and more in one terminal. One AI builds, another reviews, and you make the decisions.</p>
 
 <p align="center"><b><a href="https://openfactory.agently.dev/film.mp4">Watch the film</a></b> · <b><a href="https://openfactory.agently.dev">Try the live demo</a></b> · <a href="#connect-your-ai">Connect your AI</a> · <a href="#start-here">Set up a factory</a></p>
+
+<p align="center"><sub>Accounts, usage and the building blocks look like this today. The board and the task page of the film come next.</sub></p>
 
 <p align="center">
   <a href="https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml"><img src="https://github.com/AgentlyLabs/openfactory/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
@@ -31,7 +33,7 @@ npm install -g @agentlylabs/openfactory   # once
 openfactory                               # from then on, anywhere
 ```
 
-It finds the AI tools you have and connects them. Already signed in? Then your first message is two key presses away.
+It finds the AI tools you have and connects them. **One is missing? Press `Enter` and its maker's own installer runs.** Already signed in? Then your first message is two key presses away.
 
 In a project with a factory, `openfactory lead` opens [one chat that leads the work](docs/run.md#talk-with-the-one-who-leads): it puts your wishes on the list, follows them, and brings you what needs you.
 
@@ -41,7 +43,7 @@ In a project with a factory, `openfactory lead` opens [one chat that leads the w
 
 **You already pay for Claude, ChatGPT or Grok. Now they work side by side.**
 
-<img src="assets/screen-accounts.png" width="100%" alt="The Accounts page with sample data: three Claude accounts, ChatGPT and Grok in one list, each with its plan and how much of the five hours and of the week is used. Below it, more about the chosen account.">
+<img src="assets/screen-accounts.png" width="100%" alt="The Accounts page with sample data: two Claude accounts, ChatGPT and Grok as cards, each with its tokens of the week and how much of the week and of the five hours is used. A third Claude account was found on this computer, and Enter adds it.">
 
 - **Several accounts of the same kind.** Work and private, or two plans, each with its own sign-in. Ones you have on this computer already are found, and one Enter adds them. Check what your plans allow first.
 - **Every limit at a glance.** What is used in five hours and in the week, when it starts again, and a warning before one runs out.
@@ -113,6 +115,8 @@ other work.
 </tr>
 </table>
 
+<img src="assets/screen-setup.png" width="100%" alt="The Setup page with sample data: a drawing for each of the six building blocks with what is in it, and below them the team: Lead, Builder and Reviewer.">
+
 | Factory | Where it stands |
 |---|---|
 | **[Software](factories/software)** | Ready. We hold our own engineering to it, and it gets most of our work |
@@ -167,9 +171,9 @@ first. Answer by its short id: `openfactory answer k7m2 "Green tea"`. A place ta
 
 ## See where it goes
 
-<img src="assets/screen-usage.png" width="100%" alt="The Usage page with sample accounts: how much of each plan is used in five hours and in the week and when it starts again, and below that the new tokens of the last seven days for each account">
+<img src="assets/screen-usage.png" width="100%" alt="The Usage page with sample data: the tokens of the last seven days for two Claude accounts, one on top of the other. Below it, at this pace, one of them runs out in 21 hours, and then every limit with when it starts again.">
 
-Tokens by day, account, project and model, and how the work ended. It is counted on your computer and stays there.
+**See when a plan runs out before it does.** An estimate at your pace, the hours you use it most, and tokens by day, account, project and model. It is counted on your computer and stays there.
 
 > ### Don't want to host it yourself? Use Agently Rooms
 >
@@ -183,7 +187,7 @@ Tokens by day, account, project and model, and how the work ended. It is counted
 
 ## One screen for all of it
 
-<img src="assets/screen.webp" width="100%" alt="A small block worker stands at a conveyor belt above the name OpenFactory. Then the screen: connect your AI, say what you want, a chat that works while the next message waits, how much of each plan is used, and a factory with work that waits for a decision.">
+<img src="assets/screen.webp" width="100%" alt="The screen with sample data: the opening, every account as a card, the usage of the week, a chat that works while the next message waits, the six building blocks, and work that waits for a decision.">
 
 | | Key | |
 |---|---|---|
@@ -198,7 +202,7 @@ Tokens by day, account, project and model, and how the work ended. It is counted
 
 The screen says when a newer version is out, and `u` installs it. From the terminal: `openfactory update`. A copy from pnpm, yarn or bun is updated with that program. On 1.14.0 or older, run the install line again. Without installing: `npx @agentlylabs/openfactory`.
 
-<img src="assets/screen-task.png" width="100%" alt="A sample task: built by Claude, tried, sent back by the review of Codex, built again, reviewed again, and now waiting for the person at the merge">
+<img src="assets/screen-task.png" width="100%" alt="A sample task, paying with a gift card: built by Claude, tried, sent back by the review of Codex, built again, reviewed again, and now waiting for the person at the merge">
 
 **Nothing is merged without you.** Here a second agent found a fault and sent the work back. Now it waits for a person. [Every key](docs/good-to-know.md#everything-from-one-screen)
 
