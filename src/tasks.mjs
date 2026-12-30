@@ -29,7 +29,7 @@ export function taskOf(t) {
   const again = last?.fault && last.place && breaks(t.steps).length < MOST_BREAKS && t.at && !fs.existsSync(path.join(t.at, `${last.n}.held`)); // its place tries again by itself
   const state = !last ? 'new' : last.running ? 'running' : again ? 'paused' : !last.ok ? 'failed' : last.ask ? 'asks' : to.end ? 'end' : to.stop ? 'waits' : t.flow ? 'paused' : 'done';
   return {
-    id: t.id, task: t.task.split('\n').map(clean).join('\n'), flow: t.flow?.id ?? null, state, since: last?.began ?? null, talks: talkable(t).map((s) => ({ n: s.n, worker: s.worker, title: t.flow ? called(s.step) : s.role === 'reviewer' ? 'Review' : 'Build', role: s.role })), branch: t.branch, work: t.work, base: t.base, steps, ask: last?.ask ?? null, stop: to.stop ?? null, stuck: !!to.stuck, why: state === 'failed' ? last.why : '', person: last?.role === 'person', reads: last?.reads ?? last?.role === 'reviewer', verdict: last?.verdict ?? null, worker: last?.worker ?? null,
+    id: t.id, task: t.task.split('\n').map(clean).join('\n'), flow: t.flow?.id ?? null, state, since: last?.began ?? null, talks: talkable(t).map((s) => ({ n: s.n, worker: s.worker, title: t.flow ? called(s.step) : s.role === 'reviewer' ? 'Review' : 'Build', role: s.role })), branch: t.branch, work: t.work, base: t.base, steps, ask: last?.ask ?? null, stop: to.stop ?? null, stuck: !!to.stuck, nothing: (to.end && last.nothing) || null, why: state === 'failed' ? last.why : '', person: last?.role === 'person', reads: last?.reads ?? last?.role === 'reviewer', verdict: last?.verdict ?? null, worker: last?.worker ?? null,
     at: at ? { id: at.id, title: plain(at.title), full: at.title, by: at.by, asks: at.asks, next: at.next.map((n) => n.to), page: t.flow.file, roles: at.by.map((r) => t.flow.roles[r]?.file).filter(Boolean), own: at.by.length === 1 && !!(t.flow.roles[at.by[0]]?.edits || t.flow.roles[at.by[0]]?.reviews) } : null,
     ways: t.flow ? [...t.flow.steps.map((s) => ({ id: s.id, title: plain(s.title) })), { id: 'end', title: 'The end: this task is done' }] : [],
     ahead: from < 0 || to.end ? [] : t.flow.steps.slice(from + (last?.running || !last?.ok ? 1 : 0)).map((s) => ({ title: plain(s.title), by: s.by.map((r) => (t.does?.[r] ? `${r}, ${t.does[r]}` : r)).join(', ') })),
@@ -66,12 +66,12 @@ export function taskLine(t, of) {
     paused: [{ key: 'g', say: 'Go on', run: on }],
     waits: t.at ? [go(t.stuck ? `Have "${t.at.title}" done once more, or send it elsewhere` : t.at.own ? `Say yes to "${t.at.title}", or send it elsewhere` : `"${t.at.title}" is done: go on, or send it back`, t.at.own ? t.at.id : t.at.next[0]), ...back] : [],
   }[t.state] ?? [];
-  const seen = ['waits', 'end', 'done'].includes(t.state) && t.steps.length ? [{ key: 'd', say: 'See the change, line by line', diff: true }] : [];
+  const seen = ['waits', 'end', 'done'].includes(t.state) && t.steps.length && !t.nothing ? [{ key: 'd', say: 'See the change, line by line', diff: true }] : [];
   return {
     id: `task:${t.id}`, of: of ?? t, title: t.task, state: ['running', 'end', 'done'].includes(t.state) && t.verdict !== 'not ready' ? 'good' : 'warn', since: null, live: true, acts: [...acts, ...talk, ...seen], approve: t.state === 'waits' && !!t.at && t.steps.length > 0, own: !!t.at?.own, stuck: t.stuck ? stop : null, asks: t.at?.asks ?? [], at: t.at?.title ?? null, by: t.at?.by.join(', ') ?? '', branch: t.branch, steps: t.steps, ahead: t.ahead, now: t.state, sign: t.sign, last: t.last,
-    parts: [['Now', [t.state === 'running' ? `${t.steps.at(-1).title}: ${t.steps.at(-1).worker} works on it` : `${t.state === 'done' && t.verdict ? `Reviewed: ${t.verdict}` : WORDS[t.state]}${t.state === 'failed' ? `: ${t.why}` : ''}`,
+    parts: [['Now', [t.state === 'running' ? `${t.steps.at(-1).title}: ${t.steps.at(-1).worker} works on it` : `${t.state === 'done' && t.verdict ? `Reviewed: ${t.verdict}` : t.nothing ? `Done without a change: ${t.nothing}` : WORDS[t.state]}${t.state === 'failed' ? `: ${t.why}` : ''}`,
       ...(t.ask ? [large(t.ask)] : stop ? [stop] : [])]],
-    ...(['end', 'done', 'waits'].includes(t.state) ? [['Where the work is', [`On the branch ${t.branch}`]]] : [])],
+    ...(['end', 'done', 'waits'].includes(t.state) && !t.nothing ? [['Where the work is', [`On the branch ${t.branch}`]]] : [])],
     ...(t.state === 'waits' && t.at && !t.at.own ? { verb: `Have "${t.at.title}" done`, task: lead(t) } : {}),
   };
 }

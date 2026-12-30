@@ -42,7 +42,7 @@ export function doing({ chats = [], factories = [], status = {}, accounts = [], 
       const min = kind === 'work' ? quietFor(t.sign, on) : 0;
       const at = kind === 'work' ? t.sign ?? time(t.since) : time(t.since) + (t.steps.at(-1)?.seconds ?? 0) * 1000;
       return add({ ...e, task: t.id, n: t.steps.length, kind: min ? 'quiet' : kind, min, agent: step?.agent, who: { agent: step?.agent, name: step?.worker ?? t.flow, label: accounts.find((a) => a.name === step?.worker)?.label }, what: t.task, at, from: kind === 'work' ? time(t.since) : at, stopped: t.why === 'was stopped by you',
-        last: kind === 'work' ? t.last ?? (t.sign ? '' : 'Says what it did only when it is done') : kind === 'done' ? 'Done' : t.why === 'was stopped by you' ? 'You stopped it. It can go on from here' : t.why ? `It stopped: ${t.why}` : t.ask ? `It asks: ${t.ask}` : `Your yes is next${t.at ? `: ${t.at.title}` : ''}`, ...(kind === 'work' ? { stop: { task: t.id, n: t.steps.at(-1)?.n } } : {}) });
+        last: kind === 'work' ? t.last ?? (t.sign ? '' : 'Says what it did only when it is done') : kind === 'done' ? (t.nothing ? 'Done without a change' : 'Done') : t.why === 'was stopped by you' ? 'You stopped it. It can go on from here' : t.why ? `It stopped: ${t.why}` : t.ask ? `It asks: ${t.ask}` : `Your yes is next${t.at ? `: ${t.at.title}` : ''}`, ...(kind === 'work' ? { stop: { task: t.id, n: t.steps.at(-1)?.n } } : {}) });
     };
     (s.needs ?? []).forEach(row('needs')); (s.working ?? []).forEach(row('work')); (s.apart?.rests ?? []).forEach(row('done'));
     for (const t of tasks.values()) if (['end', 'done'].includes(t.state) && now - time(t.since) < DAY) row('done')({ task: t.id });

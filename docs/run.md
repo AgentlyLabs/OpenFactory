@@ -31,6 +31,9 @@ step, and ends by saying where the work goes next: on, or back when a review fou
   it do that step, and `--on <id> --next <step>` goes on after it. `--next end` closes the task. Add `--answer "..."` to say what
   the next one should know, like why it failed when it was live.
 - **A question stops it too.** `--on <id> --answer "..."` replies. The one who asked goes on, and everyone after sees what you decided.
+- **Nothing had to change?** When a bug turns out to be none, whoever builds ends its last message with `No change: <why>`. The task is then done
+  without a change, with that reason, and nobody reviews an empty one. It counts only when no file differs from the start of the task. Otherwise
+  the step stops and says so. A step that only reads can't end a task this way.
 - **A step that uses something you decide about first,** an extension with `asks: yes`, waits for `--next <step>`, whoever does it. Any other `Asks`
   line is told to the agent, which then asks where it applies.
 - **It follows the pages as they were last committed,** because the agents work in a copy that holds only that.

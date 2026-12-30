@@ -42,6 +42,16 @@ test('the page of a finished review shows the way, who did it, what changed and 
   assert.match(shows(at(run({ ...built, next: 'merge' }))), /Nobody has reviewed this/);
 });
 
+test('a task that is done without a change says why, and offers no change to look at', () => {
+  const t = taskOf(run({ ...built, next: 'end', changed: false, nothing: 'the date was right', handover: 'Tried it.\nNo change: the date was right' }));
+  const line = taskLine(t);
+  assert.equal(t.state, 'end');
+  assert.deepEqual(line.parts, [['Now', ['Done without a change: the date was right']]]);
+  assert.ok(!line.acts.some((a) => a.diff));
+  const sent = taskOf(run({ ...built, next: 'end', nothing: 'the date was right' }, did(2, 'build', 'person', 'you', { next: 'end' })));
+  assert.equal(sent.nothing, null);
+});
+
 test('Enter has the own agent do it only after its words were read, b sends it back to who built it', () => {
   const state = at(run(built, passed));
   const early = press(state, 'return', { ready: false, long: 90, high: 20 });
