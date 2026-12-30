@@ -96,6 +96,24 @@
   hands.forEach((li, i) => { if (li.classList.contains('you')) { const p = $('p', li), q = p.textContent; tap(li, '', () => { const yes = p.textContent === q; p.textContent = yes ? 'Yes. Every agent after this one sees your answer.' : q; li.classList.toggle('yes', yes); }); return; }
     const more = document.createElement('div'), t = document.createElement('pre'); more.className = 'more-of'; t.textContent = LEFT[i]; more.append(t); li.append(more); li.setAttribute('aria-expanded', 'false'); tap(li, '', () => li.setAttribute('aria-expanded', li.classList.toggle('open'))); });
 
+  // Agently Rooms: the app itself, loaded when it comes near and playing one room once it is in view.
+  const app = $('.app'), fr = app && $('iframe', app); if (fr) {
+    const wide = matchMedia('(min-width: 761px)'), tell = (m) => fr.contentWindow?.postMessage(m, '*'); let ready = false, seen = false, played = false;
+    const fit = () => { const k = app.clientWidth / 1360; fr.style.transform = wide.matches ? `scale(${k})` : ''; app.style.height = wide.matches ? `${850 * k}px` : ''; }; fit(); new ResizeObserver(fit).observe(app);
+    const start = () => { if (ready && seen && !played) { played = true; tell({ agently: 'play' }); } };
+    addEventListener('message', (e) => { if (e.source !== fr.contentWindow) return; if (e.data?.agently === 'ready') { ready = true; fr.classList.add('in'); start(); } if (e.data?.agently === 'wheel') scrollBy({ top: e.data.by, behavior: 'instant' }); });
+    new IntersectionObserver(([e], me) => { if (e.isIntersecting) { fr.src = fr.dataset.src; me.disconnect(); } }, { rootMargin: '1200px' }).observe(app);
+    new IntersectionObserver(([e]) => { seen = e.intersectionRatio > 0.4; tell({ agently: 'still', on: !e.isIntersecting }); start(); }, { threshold: [0, 0.41] }).observe(app);
+    $('.hint-of .again').addEventListener('click', () => tell({ agently: 'play' })); addEventListener('pointerdown', (e) => { if (!app.contains(e.target)) tell({ agently: 'rest' }); });
+  }
+
+  // Download: the line is copied at once, and the window says where it goes on this computer.
+  const get = $('dialog.get'); if (get?.showModal) {
+    const HOW = { mac: 'Open Terminal.', win: 'Open PowerShell.', linux: 'Open your terminal.' }, tabs = all('[data-os]', get), pick = (b) => { pressed(tabs, b); $('[data-open]', get).textContent = HOW[b.dataset.os]; };
+    pick(tabs.find((b) => b.dataset.os === (/Win/.test(navigator.platform) ? 'win' : /Linux/.test(navigator.platform) ? 'linux' : 'mac'))); tabs.forEach((b) => b.addEventListener('click', () => pick(b)));
+    $('#get').addEventListener('click', () => { get.showModal(); move(get, [{ opacity: 0, transform: 'translateY(24px) scale(.96)' }, { opacity: 1, transform: 'none' }], 380); $('[data-copy]', get).click(); }); get.addEventListener('click', (e) => { if (e.target === get || e.target.closest('.shut')) get.close(); });
+  }
+
   // The name at the end: a wave runs through its blocks from where it was touched.
   const word = $('footer .word'); if (word) { word.classList.add('tap'); word.addEventListener('click', (e) => { const r = word.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 52; all('path', word).forEach((p) => { const box = p.getBBox(); move(p, [{ transform: 'none' }, { transform: 'translateY(-1.1px)' }, { transform: 'none' }], 520, { delay: Math.abs(box.x - x) * 22 }); }); }); }
 
