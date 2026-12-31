@@ -335,7 +335,6 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     const passOn = (to) => {
       standing(to);
       say(to.id, { ...to, handed: true });
-      seen.add(to.id);
       if (state.view === 'chat' && state.chat === to.id) state = { ...state, ...FRESH, alone: without(to.account), draft: state.draft, caret: state.caret };
     };
     // Called off: the person's own words are in the field again, before what they wrote since.
@@ -379,16 +378,17 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     // A page that a word after a slash leads to.
     const goTo = (view) => { state = settle({ ...state, view, chat: undefined, at: 0, tab: 0, line: 0, on: undefined, open: null, side: false, writing: true, paged: false, from: 0, ...FRESH }, true); if (view === 'usage') readOwn(); if (['usage', 'accounts'].includes(view)) readAccounts(); };
     const toDoing = () => { state = settle({ ...state, view: 'doing', chat: undefined, at: 0, line: 0, on: undefined, open: null, side: false, writing: true, paged: false, from: 0, ...FRESH }, true); };
-    // A message that waits goes when the answer before it ended well, here where that was seen. Only one screen can take it.
+    // A message that waits goes when the answer before it ended well, here where that was seen or begun. Only one screen can take it.
     const seen = new Set();
     const sendWaiting = () => {
-      for (const c of state.chats) {
-        if (state.stopping?.id === c.id) continue; // what comes of the handover is settled first
+      for (const { id } of state.chats) {
+        const c = state.chats.find((x) => x.id === id); // as it is now: sending in one chat looks at all of them again
+        if (!c || state.stopping?.id === c.id) continue; // what comes of the handover is settled first
         if (c.running) { seen.add(c.id); continue; }
         if (seen.delete(c.id)) try { sendAfter(c, (w) => sent(c.id, w)); } catch (e) { readChats(true); if (c.id === state.chat) state = { ...state, note: clean(e.message) }; }
       }
     };
-    const sent = (id, w) => { say(id, { ...w, from: w.n }); seen.add(id); };
+    const sent = (id, w) => say(id, { ...w, from: w.n });
     const say = (id, { account: name, text, model, alone, allow: rules, from, handed }) => {
       const a = (state.accounts ?? accounts()).find((x) => x.name === name);
       if (!a) throw new Error(`There is no account called ${name} here`);
@@ -397,6 +397,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       const left = leaves(chat);
       send(id, a, text, { file: openWith(a, {}).file, model: model ?? '', alone: !!alone, allow: rules, from, handed, env: cleanEnv(fs.realpathSync.native(at), { own: true }) });
       if (left) state = { ...state, note: `${state.chat === id ? '' : `${chat.title}: `}Something the last answer started may still run` };
+      seen.add(id); // begun here, so its end counts as seen, also when it comes before the first look
       readChats(true);
     };
     const drop = (id) => {

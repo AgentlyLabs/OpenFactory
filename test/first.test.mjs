@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import childProcess from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import { AGENTS } from '../src/agents.mjs';
 import { changeWait, chatOf, chats, newChatIn, sendAfter, sendWait, takeBack, waitIn } from '../src/chats.mjs';
 import { installWith, keepAccount, leaveAccount, newAccount, readyName, unsettled } from '../src/accounts.mjs';
@@ -497,6 +499,31 @@ test('after a permission question each message goes with what was stored for it'
   await s.key('y');
   await s.until(/❯ next[^]*Done\./);
   assert.deepEqual(calls().map((c) => [c.told.split('\n').at(-1), modelOf(c), alone(c)]), [['need slow', 'opus', false], ['Go on.', 'opus', false], ['next', 'haiku', false]]);
+}));
+
+test('what waits goes on also when the answer before it ends before the screen looks at it', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls, over, top }) => {
+  await s.until(/✻ Claude/);
+  await s.type('need slow'); await s.key(ENTER);
+  await s.until(/It answers/);
+  await s.type('next'); await s.key(ENTER);
+  over('need slow');
+  await s.until(/It asks you first[^]*y allow this/);
+  // A busy computer: the answer to the yes stands there before the start of it gives the screen back.
+  const { spawn } = childProcess; const slept = new Int32Array(new SharedArrayBuffer(4));
+  const out = path.join(top, 'home/chats', chats()[0].id, '2.out'); let ended = false;
+  childProcess.spawn = (...a) => {
+    const child = spawn(...a);
+    if (!ended && a[2]?.detached && fs.existsSync(out)) { for (let n = 0; n < 3000 && !ended; n += 1) { ended = /"type":"result"/.test(fs.readFileSync(out, 'utf8')); Atomics.wait(slept, 0, 0, 10); } }
+    return child;
+  };
+  syncBuiltinESMExports();
+  try {
+    await new Promise((r) => setTimeout(r, 800));
+    await s.key('y');
+    await s.until(/❯ next[^]*Done\./);
+  } finally { childProcess.spawn = spawn; syncBuiltinESMExports(); }
+  assert.ok(ended);
+  assert.deepEqual(calls().map((c) => c.told.split('\n').at(-1)), ['need slow', 'Go on.', 'next']);
 }));
 
 test('whether to leave without unsent words is asked where it is always in sight', posix, () => open({ claude: 'in' }, { fresh: false, width: 80, height: 16 }, async (s) => {

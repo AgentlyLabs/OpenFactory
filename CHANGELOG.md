@@ -5,6 +5,7 @@
 - **A chat with any agent can work by itself.** `shift tab` switches on the agent's own auto mode, and takes it back. Until now only Claude Code had it here. Now Codex, Grok Build and Antigravity do too, where the agent's maker has risky steps checked first.
 - **OpenCode has it as well, without such a check.** It approves everything your own settings don't refuse, so the screen says "approves everything" beside it.
 - **The choice stays with the agent you made it for.** Another account in the same chat starts without it.
+- **Fixed: a waiting message could stay behind.** When an answer came very fast, the message waiting after it was not sent, and the screen said that OpenFactory had been closed.
 
 ## 1.32.0
 

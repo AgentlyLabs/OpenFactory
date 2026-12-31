@@ -19,9 +19,9 @@ const read = (file) => { try { return head(file, 8_000_000); } catch { return ''
 /** Our own command, which a chat about the setup of a project needs again and again. */
 export const OURS = (version) => ['', `#v${version}`].map((v) => `Bash(npx --yes github:AgentlyLabs/openfactory${v}:*)`);
 
-/** Whether an agent can be told what it may do, and to work by itself. */
-/** Whether it can work by itself: each agent's own way of deciding what needs nobody's yes. */
+/** Whether an agent can work by itself: each agent's own way of deciding what needs nobody's yes. */
 export const canAlone = (id) => !!AGENTS.find((a) => a.id === id)?.chat?.ask?.alone;
+/** Whether it can be told what it may do. */
 export const canAllow = (id) => !!AGENTS.find((a) => a.id === id)?.chat?.ask?.allow;
 /** The agents whose answers can be drawn here. */
 export const canChat = (id) => canRead(id) && !!AGENTS.find((a) => a.id === id)?.chat?.ask;
