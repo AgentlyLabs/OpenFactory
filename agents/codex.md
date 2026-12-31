@@ -36,6 +36,9 @@ How Codex does what [the standard](../STANDARD.md) asks. Checked against https:/
   only comes from a `.rules` file, so nothing of ours can add one for a chat. That is why the commands of the person are refused there.
 - Tried on 2026-12-30 with 0.167.0: `codex exec` follows words given this way. The chat itself was not tried.
 
+**Work by itself**
+- By itself in a chat (`shift tab`): `codex exec --approve-for-me`. It has the steps that leave the sandbox checked by a reviewer of its own, and codex refuses it together with `--sandbox`. Tried on 2026-12-31 with 0.167.0: both a new chat and one that goes on take the option. A whole answer with it was not tried. An older Codex may not know it.
+
 ## What the audit reads
 
 ```json
@@ -49,7 +52,8 @@ How Codex does what [the standard](../STANDARD.md) asks. Checked against https:/
     "resume": { "builder": ["exec", "--ignore-user-config", "--sandbox", "workspace-write", "resume", "{session}", "{task}"], "reviewer": ["exec", "--ignore-user-config", "--sandbox", "read-only", "resume", "{session}", "{task}"] } },
   "account": { "home": "CODEX_HOME", "usual": ".codex", "signs": "auth.json", "signIn": ["login"], "signOut": ["logout"], "keys": ["CODEX_API_KEY", "CODEX_ACCESS_TOKEN"], "state": ["login", "status"], "log": "sessions", "server": ["app-server"] },
   "chat": { "model": "--model", "models": [], "list": ["debug", "models"], "words": true,
-    "ask": { "first": ["exec", "--sandbox", "workspace-write", "--skip-git-repo-check"], "next": ["exec", "--sandbox", "workspace-write", "resume", "{session}", "--skip-git-repo-check"], "last": ["--json", "-"] } },
+    "ask": { "first": ["exec", "--sandbox", "workspace-write", "--skip-git-repo-check"], "next": ["exec", "--sandbox", "workspace-write", "resume", "{session}", "--skip-git-repo-check"], "last": ["--json", "-"],
+      "alone": { "first": ["exec", "--approve-for-me", "--skip-git-repo-check"], "next": ["exec", "--approve-for-me", "resume", "{session}", "--skip-git-repo-check"] } } },
   "lead": { "open": ["-c", "developer_instructions={quoted}", "{first}"] },
   "places": ["/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"],
   "install": { "unix": "npm install -g @openai/codex", "windows": "npm install -g @openai/codex" },

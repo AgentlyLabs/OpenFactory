@@ -134,7 +134,7 @@ test('what an agent was not allowed to do is shown whole, and y allows exactly t
   assert.equal(talkingTo({ ...state, room: 90, high: 8 }).may.length, 0);
   assert.equal(talkingTo({ ...state, room: 46, high: 40 }).may.length, 0);
   assert.equal(talkingTo({ ...state, note: 'It did not work' }).may.length, 0);
-  assert.match(text({ ...state, alone: true, model: 'a-model-with-a-very-long-name-indeed', draft: 'x' }, { width: 60, height: 24 }), /works by itself/);
+  assert.match(text({ ...state, alone: { 'claude-work': true }, model: 'a-model-with-a-very-long-name-indeed', draft: 'x' }, { width: 60, height: 24 }), /works by itself/);
   assert.equal(talkingTo({ ...state, accounts: [account('claude-work', 3, { agent: 'codex' })] }).may.length, 0);
 });
 

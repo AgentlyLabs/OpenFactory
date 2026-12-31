@@ -3,7 +3,7 @@
 import { blockPicture, curve, FLOW, rest, run, short, bars, belt, beside, blocks, bold, card, chart, column, cut, dim, ends, ground, HERE, ink, large, left, meter, middle, mix, name, on, pad, pick, pill, ruler, size, spinner, whole, wrap } from './draw.mjs';
 import { accountCards, CARDS } from './account-cards.mjs';
 import { FULL, worst, toldBy } from './accounts.mjs';
-import { canAllow, canChat, holds, stays } from './chats.mjs';
+import { canAllow, canAlone, canChat, holds, stays } from './chats.mjs';
 import { suggest } from './commands.mjs';
 import { CONNECT_WIDTH, connectLines, connectPage, installPage, missingLine, missingRows, nextStep, heldLines, heldRows, rank } from './connect.mjs';
 import { countOf, doing, doingLines, doingPage } from './doing.mjs';
@@ -454,7 +454,7 @@ function sidebar({ view, chat, chats = [], accounts = [], side, line = 0 }, { fa
 /** The accounts that can go on with a chat somebody else answered, the one with the most room first, and what a message to each would go with. */
 export const others = (c, accounts = []) => accounts.filter((a) => a.name !== c?.turns.at(-1)?.account && canChat(a.agent) && !['out', 'gone', 'late'].includes(a.state)).map((a) => ({ a, used: worst(a) })).sort((a, b) => (a.used < 0) - (b.used < 0) || a.used - b.used)
   .map(({ a, used }) => { const { model, alone } = goesOn(c, a); return { account: a.name, used, model, alone }; });
-export const talkingTo = ({ chats = [], chat, accounts = [], next, model, alone, up, room, high, note, draft = '', caret = draft.length, now = Date.now(), set, awake, stopping }) => {
+export const talkingTo = ({ chats = [], chat, accounts = [], next, model, alone: wished, up, room, high, note, draft = '', caret = draft.length, now = Date.now(), set, awake, stopping }) => {
   const c = chats.find((x) => x.id === chat);
   const waits = c?.waits ?? [];
   const t = c?.turns.at(-1);
@@ -462,13 +462,15 @@ export const talkingTo = ({ chats = [], chat, accounts = [], next, model, alone,
   const held = waits.length && !c.running ? waits[0].why ?? holds(c) ?? 'OpenFactory was closed when the answer came' : null;
   const asked = !!c && !c.running && c.turns.at(-1)?.account === c.account && canAllow(accounts.find((a) => a.name === c.account)?.agent) && wantsOf(c).some((x) => x.rule);
   // Each card says what is stored with its message, and nothing else.
-  const cards = waits.map((w) => { const of = accounts.find((a) => a.name === w.account); return { ...w, of, canAlone: !!of && canAllow(of.agent) }; });
+  const cards = waits.map((w) => { const of = accounts.find((a) => a.name === w.account); return { ...w, of, canAlone: !!of && canAlone(of.agent) }; });
   // Of what is held, Enter sends the first while nothing else is written. A choice made then is a choice for that one, and is stored with it. The
   // field stands for the same message, except after a question of an agent: that is answered with what the chat goes on with.
   const handing = stopping && stopping.id === chat ? accounts.find((a) => a.name === stopping.account) : null;
   const front = held && !draft.trim() ? cards[0] : null;
   const same = front && !asked ? front : null;
   const account = toldBy(accounts.find((a) => a.name === (front ? (same ?? c).account : next ?? c?.account)), c?.turns, now);
+  // The right to work by itself is kept by account, so it never reaches another one, whoever answers next and however that came about.
+  const alone = wished?.[account?.name];
   const { model: use, alone: by } = same ?? goesOn(c, account, front ? { alone } : { model, alone });
   // Near the end of a plan the person is asked, once for each message, and the ones with most room are offered. Nothing moves by itself.
   const goal = front ? toldBy(front.of, c?.turns, now) : account;
@@ -477,11 +479,15 @@ export const talkingTo = ({ chats = [], chat, accounts = [], next, model, alone,
   const stops = move.length ? goal.limits.filter((l) => l.main).sort((a, b) => b.used - a.used)[0]?.resets : null;
   // It can be allowed only while all of it stands on the screen, and only for the account that asked.
   const able = !!account && canAllow(account.agent);
+  const byItself = !!account && canAlone(account.agent);
   const asks = able && !(next && !front) && !c?.running ? wantsOf(c).filter((x) => x.rule) : [];
   const may = asks.length && !up && !note && (room === undefined || room >= 56) && (high === undefined || asksFirst(c, room).length <= high - 6 - (waits.length ? Math.min(waits.length, 4) + 3 : 0)) ? asks : [];
   // What shift tab, ctrl o and ctrl s start from: the message they would change.
-  const turns = front ? { of: front.of, model: front.model, alone: front.alone, canAlone: front.canAlone } : { of: account, model: use, alone: by, canAlone: able };
-  return { quiet: min ? { min, last: t.last } : null, handing, stay: !!waits.length && (!!handing || stays(c)), may, canAlone: able, alone: by, turns, front, apart: !!front && !same, move, full: full ? { account: goal, used: worst(goal) } : null, moved: !!account && account.name !== c?.account && !!(next || same), resets: stops ? soonest(stops, now) : '', draft, caret, running: !!c?.running, works: !!c?.running || !!t?.lingers, account, model: use, ran: c?.turns.findLast((x) => x.ran && x.account === account?.name && (x.model ?? '') === (use ?? ''))?.ran ?? null, waits: cards, held, used: account && worst(account) >= 0 ? worst(account) : null };
+  const turns = front ? { of: front.of, model: front.model, alone: front.alone, canAlone: front.canAlone } : { of: account, model: use, alone: by, canAlone: byItself };
+  // Who shift tab is for: the message that stands beside the field, but never one for another agent while this one asks something.
+  const other = !!front && !same && front.account !== c.account;
+  const free = other ? { of: account, alone: by, can: byItself, stored: false } : { of: turns.of, alone: turns.alone, can: turns.canAlone, stored: !!front };
+  return { free, quiet: min ? { min, last: t.last } : null, handing, stay: !!waits.length && (!!handing || stays(c)), may, canAlone: byItself, alone: by, turns, front, apart: !!front && !same, move, full: full ? { account: goal, used: worst(goal) } : null, moved: !!account && account.name !== c?.account && !!(next || same), resets: stops ? soonest(stops, now) : '', draft, caret, running: !!c?.running, works: !!c?.running || !!t?.lingers, account, model: use, ran: c?.turns.findLast((x) => x.ran && x.account === account?.name && (x.model ?? '') === (use ?? ''))?.ran ?? null, waits: cards, held, used: account && worst(account) >= 0 ? worst(account) : null };
 };
 
 const boxOf = (to, room, height) => [...waiting(to, room), ...field(height < 19 && to.draft ? { ...to, move: [], may: [], moved: false, quiet: null } : to, room)];
@@ -582,7 +588,7 @@ export function frame(state, { width, height }) {
     : state.side ? [m('up'), m('in'), ...(state.view === 'chat' ? [p('remove', 'delete')] : f ? [p('remove')] : []), p('help'), p('quit')]
     : state.hand && inChat ? [l('up'), l('take', state.hand.sure ? 'stop it and hand over' : 'hand over'), l('leave')]
     : state.models ? [l('up'), l('take'), l('leave')]
-    : state.view === 'chat' ? [c('send', to?.running ? 'let it wait' : 'send'), ...(to?.quiet ? [c('stop')] : []), ...(to?.quiet || now0?.turns.length && !to.running ? [c('hand')] : []), c('model'), c('account'), ...(to?.turns.canAlone ? [c('alone', to.turns.alone ? 'ask first' : 'by itself')] : []), ...(to?.running && !to.quiet ? [c('stop')] : []), ...(all.length > high ? [c('up')] : []), ['/', 'commands'], c('leave')]
+    : state.view === 'chat' ? [c('send', to?.running ? 'let it wait' : 'send'), ...(to?.quiet ? [c('stop')] : []), ...(to?.quiet || now0?.turns.length && !to.running ? [c('hand')] : []), c('model'), c('account'), ...(to?.free.can ? [c('alone', to.free.alone ? canAllow(to.free.of?.agent) ? 'ask first' : 'as before' : 'by itself')] : []), ...(to?.running && !to.quiet ? [c('stop')] : []), ...(all.length > high ? [c('up')] : []), ['/', 'commands'], c('leave')]
     : state.view === 'home' && state.writing ? [b('send'), b('preset', state.presets?.length ? 'preset' : 'account'), b('model'), b('leave'), b('doing'), ['/', 'commands'], ...(side && !state.wish?.words ? [b('menu')] : []), b('find'), ...(state.presets?.length ? [b('account')] : []), b('quit')]
     : state.meet && !here ? [foot('connect', 'up'), ['enter', some[line]?.on ? 'continue' : some[line]?.missing ? some[line].acts.length ? 'install it' : 'how to get it' : some[line]?.use ? 'start with it' : some[line]?.take ? 'add' : 'sign in'], ...(some[line]?.another || some[line]?.on && some.some((x) => x.another) ? [foot('connect', 'another')] : []), ...(some[line]?.on ? [] : [foot('connect', 'on')]), ['esc', 'skip'], p('quit')]
     : here?.approve && !(state.sent?.id === here.id) ? [p('back'), ...(here.own ? [['enter', here.stuck ? 'choose' : 'say yes']] : state.helpers?.length ? [['enter', ready ? 'have it done' : 'read on, then again']] : []), ...acts.filter(([k]) => ['b', 't', 'd'].includes(k)), ...more]
