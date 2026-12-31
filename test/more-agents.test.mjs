@@ -10,9 +10,10 @@ import { waitFor } from './wait.mjs';
 
 const top = fs.mkdtempSync(path.join(os.tmpdir(), 'of-more-'));
 process.env.OPENFACTORY_HOME = path.join(top, 'of');
-const { answerOf, canChat, chatOf, newChatIn, send } = await import('../src/chats.mjs');
+const { answerOf, canAlone, canChat, chatOf, newChatIn, send } = await import('../src/chats.mjs');
 const { askAccount, fromBilling, fromGroups, kinds } = await import('../src/accounts.mjs');
 const { AGENTS } = await import('../src/agents.mjs');
+const { mayWords } = await import('../src/who.mjs');
 const lines = (...l) => l.map((x) => JSON.stringify(x)).join('\n');
 const DIFF = { kind: 'diff', file: 'a.css', minus: ['white'], plus: ['black'] };
 
@@ -95,4 +96,34 @@ test('the programs are asked and answer in their own way', { skip: process.platf
     assert.deepEqual([one[0], two[0], one[1] === two[1]], ['--always-approve "hi"', 'and now?', true]);
     assert.deepEqual(await talk('antigravity', 'agy', 'line one\n{"event":"x"}'), [['line one\n{"event":"x"} false', 'c9'], ['and now? true', 'c9']]);
   } finally { process.env.PATH = old; }
+});
+
+test('every agent that chats here can work by itself, with its own options in place of the usual ones', () => {
+  const chatting = AGENTS.filter((a) => canChat(a.id));
+  assert.deepEqual(chatting.filter((a) => !canAlone(a.id)).map((a) => a.id), []);
+  const flags = { 'claude-code': ['--permission-mode', 'auto'], codex: ['--approve-for-me'], 'grok-build': ['--permission-mode', 'auto'], antigravity: ['--mode', 'auto'], opencode: ['--auto'] };
+  for (const { id, chat: { ask } } of chatting) for (const way of ['first', 'next']) {
+    const usual = [...ask[way], ...(ask.last ?? [])]; const free = [...({ ...ask, ...ask.alone })[way], ...(({ ...ask, ...ask.alone }).last ?? [])];
+    assert.ok(free.join(' ').includes(flags[id].join(' ')) && !usual.join(' ').includes(flags[id].join(' ')), `${id} ${way}: ${free}`);
+    // An option given twice, or codex's sandbox beside it, is refused by some of them.
+    assert.equal(new Set(free.filter((x) => x.startsWith('--'))).size, free.filter((x) => x.startsWith('--')).length, `${id} ${way}`);
+    assert.ok(!free.includes('--sandbox') && !/accept-?edits/i.test(free.join(' ')), `${id} ${way}`);
+    assert.deepEqual(free.filter((x) => /^\{/.test(x)), usual.filter((x) => /^\{/.test(x)), `${id} ${way}`);
+  }
+});
+
+test('the screen says how it works by itself, and only for an agent that can', () => {
+  assert.deepEqual(['claude-code', 'grok-build', 'codex', 'antigravity', 'opencode', 'gemini-cli'].map((id) => mayWords(id, true)), ['works by itself', 'works by itself', 'works by itself', 'works by itself', 'approves everything', '']);
+  assert.deepEqual(['claude-code', 'grok-build', 'codex'].map((id) => mayWords(id, false)), ['asks first', "by its own rules, can't ask", "in its sandbox, can't ask"]);
+});
+
+test('by itself reaches the program, holds for the next message, and goes again', { skip: process.platform === 'win32' }, async () => {
+  const seen = path.join(top, 'seen');
+  const file = path.join(top, 'said-to');
+  fs.writeFileSync(file, `#!${process.execPath}\nrequire('fs').appendFileSync(${JSON.stringify(seen)},JSON.stringify(process.argv.slice(2))+'\\n');console.log(JSON.stringify({type:'end',stopReason:'end_turn',sessionId:'s1'}));\n`, { mode: 0o755 });
+  const id = newChatIn(top, 'by itself', new Date(Date.now() + 9000));
+  const account = { name: 'g', agent: 'grok-build', title: 'Grok', env: {} };
+  for (const alone of [undefined, true, undefined, false]) { send(id, account, 'go', { file, env: process.env, alone }); await waitFor(() => { const c = chatOf(id); return c.turns.at(-1).done && !c.running; }, 'the end of the answer'); }
+  const modes = fs.readFileSync(seen, 'utf8').trim().split('\n').map((l) => { const a = JSON.parse(l); return a[a.indexOf('--permission-mode') + 1]; });
+  assert.deepEqual(modes, ['acceptEdits', 'auto', 'auto', 'acceptEdits']);
 });

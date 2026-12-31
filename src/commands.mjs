@@ -4,7 +4,7 @@ import { canChat } from './chats.mjs';
 
 const ALL = [
   { name: 'model', arg: 'maybe', say: 'choose the model, or name it' }, { name: 'account', arg: 'maybe', say: 'another account answers' }, { name: 'use', arg: 'yes', say: 'a preset: account and model by one name' },
-  { name: 'folder', arg: 'yes', say: 'where it works', only: 'box' }, { name: 'handover', arg: 'no', say: 'another account goes on with this chat', only: 'chat' }, { name: 'auto', arg: 'no', say: 'let it work by itself, or ask first again', only: 'chat' },
+  { name: 'folder', arg: 'yes', say: 'where it works', only: 'box' }, { name: 'handover', arg: 'no', say: 'another account goes on with this chat', only: 'chat' }, { name: 'auto', arg: 'no', say: 'let it work by itself, or take that back', only: 'chat' },
   { name: 'stop', arg: 'no', say: 'stop the answer', only: 'chat' }, { name: 'steps', arg: 'no', say: 'show or fold everything it did', only: 'chat' }, { name: 'menu', arg: 'no', say: 'show or fold the menu on the left', only: 'chat' }, { name: 'new', arg: 'no', say: 'a new chat', only: 'chat' }, { name: 'delete', arg: 'no', say: 'delete this chat, after a question', only: 'chat' },
   { name: 'chats', arg: 'no', say: 'all your chats' }, { name: 'who', arg: 'no', say: 'who is doing what' }, { name: 'usage', arg: 'no', say: 'what you used, and every limit' }, { name: 'accounts', arg: 'no', say: 'your AI plans, and add another' },
   { name: 'factories', arg: 'no', say: 'your factories' }, { name: 'settings', arg: 'no', say: 'presets, and how chats start' }, { name: 'help', arg: 'no', say: 'the keys' },

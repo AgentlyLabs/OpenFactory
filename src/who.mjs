@@ -60,10 +60,10 @@ export const withPresets = (workers) => [...workers, ...presets().flatMap((p) =>
   return [{ ...w, name: p.name, of: w.name, model: p.model, run: { ...on(ways), ...(events ? { events } : {}), ...(resume ? { resume: on(resume) } : {}) } }];
 })];
 
-/** What an agent may do in here, in the words every card uses. Only one that can be told what it may do can ask on this screen. */
+/** What an agent may do in here, in the words every card uses. Only one with `allow` can ask on this screen. `says` is for one that works by itself without anything checking what it does. */
 export function mayWords(id, alone) {
   const how = chatOfAgent(id)?.ask;
-  return !how ? '' : how.allow ? alone ? 'works by itself' : 'asks first' : how.first.includes('--sandbox') ? "in its sandbox, can't ask" : "by its own rules, can't ask";
+  return !how ? '' : alone && how.alone ? how.alone.says ?? 'works by itself' : how.allow ? 'asks first' : how.first.includes('--sandbox') ? "in its sandbox, can't ask" : "by its own rules, can't ask";
 }
 /** What holds for the next message of a chat: the model and the rights last used with this account, until the person says otherwise. An empty
  *  model is the account's own choice again. */

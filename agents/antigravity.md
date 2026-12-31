@@ -24,6 +24,9 @@ How Antigravity CLI does what [the standard](../STANDARD.md) asks. Checked again
 - On Windows we count a rule as not held before it happens: hooks run through `cmd.exe` there, which doesn't fill in the `$(git ...)` of ours, and nobody could try it. The look at the files after a step stays.
 - **Not tried by us.**
 
+**Work by itself**
+- By itself in a chat (`shift tab`): `--mode auto`. Read on 2026-12-31, https://antigravity.google/docs/cli/reference/: commands run in its sandbox, and the ones outside it are checked. What still needs a yes is refused. It isn't there for business and enterprise accounts: they stay in the default mode. **Not tried by us.**
+
 ## What the audit reads
 
 ```json
@@ -33,7 +36,8 @@ How Antigravity CLI does what [the standard](../STANDARD.md) asks. Checked again
   "command": "agy",
   "account": { "signIn": ["login"], "signOut": ["logout"], "state": ["login", "--status"], "usage": ["usage", "--json"] },
   "chat": { "model": "--model", "models": [], "list": ["models"],
-    "ask": { "as": "event", "first": ["--mode", "accept-edits", "--disable-slash-commands"], "next": ["--mode", "accept-edits", "--disable-slash-commands", "--conversation", "{session}"], "last": ["--input-format", "stream-json", "--output-format", "stream-json"] } },
+    "ask": { "as": "event", "first": ["--mode", "accept-edits", "--disable-slash-commands"], "next": ["--mode", "accept-edits", "--disable-slash-commands", "--conversation", "{session}"], "last": ["--input-format", "stream-json", "--output-format", "stream-json"],
+      "alone": { "first": ["--mode", "auto", "--disable-slash-commands"], "next": ["--mode", "auto", "--disable-slash-commands", "--conversation", "{session}"] } } },
   "docs": "https://antigravity.google/docs/",
   "uses": ["(^|/)\\.agents/(rules/|hooks\\.json$|mcp_config\\.json$)"],
   "instructions": ["AGENTS.md", "GEMINI.md"],

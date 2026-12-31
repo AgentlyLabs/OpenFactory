@@ -453,7 +453,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       if (c.name === 'model') { if (!c.arg || /\s/.test(c.arg)) openModels(c.arg); else if (state.view === 'home') state = { ...state, wish: { ...state.wish, account: wishOf(look()).account?.name, model: c.arg, preset: undefined } }; else if (!store({ model: c.arg })) state = { ...state, model: c.arg }; }
       // The rest does what its key does, or goes to its page.
       const by = { handover: 'ctrl-g', auto: 'shift-tab', stop: 'ctrl-x', menu: 'ctrl-b', who: 'ctrl-t', delete: 'ctrl-d' }[c.name];
-      if (c.name === 'auto' && !talkingTo(state).turns.canAlone) throw new Error('The agent of this account cannot be told that here. Its own settings decide what it may do');
+      if (c.name === 'auto' && !talkingTo(state).turns.canAlone) throw new Error('This agent has no way to work by itself in here. Its own settings decide what it may do');
       if (by && state.view === 'chat') typed(undefined, undefined, by, false); else if (by) toDoing();
       if (c.name === 'steps') state = { ...state, steps: !state.steps };
       if (['chats', 'usage', 'accounts', 'settings', 'factories'].includes(c.name)) goTo(c.name === 'factories' ? undefined : c.name);

@@ -20,6 +20,8 @@ const read = (file) => { try { return head(file, 8_000_000); } catch { return ''
 export const OURS = (version) => ['', `#v${version}`].map((v) => `Bash(npx --yes github:AgentlyLabs/openfactory${v}:*)`);
 
 /** Whether an agent can be told what it may do, and to work by itself. */
+/** Whether it can work by itself: each agent's own way of deciding what needs nobody's yes. */
+export const canAlone = (id) => !!AGENTS.find((a) => a.id === id)?.chat?.ask?.alone;
 export const canAllow = (id) => !!AGENTS.find((a) => a.id === id)?.chat?.ask?.allow;
 /** The agents whose answers can be drawn here. */
 export const canChat = (id) => canRead(id) && !!AGENTS.find((a) => a.id === id)?.chat?.ask;
@@ -197,14 +199,16 @@ export function send(id, account, text, { file, model, env, allow = [], alone, f
   if (chat.running) throw new Error('It still answers. Wait for it, or stop it');
   if (chat.turns.at(-1)?.lingers) throw new Error(ENDING);
   if (!text.trim()) throw new Error('Say something first');
-  const how = AGENTS.find((a) => a.id === account.agent)?.chat?.ask;
-  if (!how) throw new Error(`${account.title} can't chat inside the screen yet`);
+  const asks = AGENTS.find((a) => a.id === account.agent)?.chat?.ask;
+  if (!asks) throw new Error(`${account.title} can't chat inside the screen yet`);
   // The same account goes on with its session. Any other one starts a session of its own, and is told what was said.
   const before = chat.turns.findLast((t) => t.account === account.name && t.session);
   const since = before ? chat.turns.filter((t) => t.n > before.n) : chat.turns;
   const { model: use, allow: may, alone: free } = goesOn(chat, account, { model, allow, alone });
+  // Its own options take the place of the usual ones: Codex refuses both at once.
+  const how = free ? { ...asks, ...asks.alone } : asks;
   const session = before?.session ?? (how.first.includes('{session}') ? randomUUID() : null);
-  const args = [...(before ? how.next : how.first), ...(use ? [AGENTS.find((a) => a.id === account.agent).chat.model, use] : []), ...(how.last ?? []), ...(free ? how.alone : []), ...(may.length ? [how.allow, ...may] : [])];
+  const args = [...(before ? how.next : how.first), ...(use ? [AGENTS.find((a) => a.id === account.agent).chat.model, use] : []), ...(how.last ?? []), ...(may.length ? [how.allow, ...may] : [])];
   const n = (chat.turns.at(-1)?.n ?? 0) + 1;
   const dir = at(id);
   const said = `${since.length ? told(since) : ''}${text}`;

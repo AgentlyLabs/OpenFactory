@@ -22,6 +22,9 @@ How Grok Build does what [the standard](../STANDARD.md) asks. Cursor's docs now 
   No output blocks only with `failClosed`, which our entry doesn't set. In the terminal only a `deny` blocks.
 - **Not tried by us.**
 
+**Work by itself**
+- By itself in a chat (`shift tab`): `--permission-mode auto`. Read on 2026-12-31, https://docs.grok.com/build/features/permissions and the user guide in xai-org/grok-build: a classifier approves what is safe. Where nobody can answer, as in a chat here, a call it doesn't approve fails, and Grok is told so. **Not tried by us.**
+
 ## What the audit reads
 
 ```json
@@ -31,7 +34,8 @@ How Grok Build does what [the standard](../STANDARD.md) asks. Cursor's docs now 
   "command": "cursor-agent",
   "account": { "command": "grok", "home": "GROK_HOME", "signIn": ["login"], "signOut": ["logout"], "keys": ["XAI_API_KEY"], "asks": { "with": ["agent", "stdio"], "plan": "_x.ai/billing" } },
   "chat": { "model": "--model", "models": [], "list": ["models"],
-    "ask": { "first": ["--no-auto-update", "--permission-mode", "acceptEdits", "--session-id", "{session}"], "next": ["--no-auto-update", "--permission-mode", "acceptEdits", "--resume", "{session}"], "last": ["--output-format", "streaming-json", "--prompt-file", "{words}"] } },
+    "ask": { "first": ["--no-auto-update", "--permission-mode", "acceptEdits", "--session-id", "{session}"], "next": ["--no-auto-update", "--permission-mode", "acceptEdits", "--resume", "{session}"], "last": ["--output-format", "streaming-json", "--prompt-file", "{words}"],
+      "alone": { "first": ["--no-auto-update", "--permission-mode", "auto", "--session-id", "{session}"], "next": ["--no-auto-update", "--permission-mode", "auto", "--resume", "{session}"] } } },
   "install": { "unix": "curl -fsSL https://x.ai/cli/unified/install.sh | bash", "windows": "irm https://x.ai/cli/unified/install.ps1 | iex" },
   "docs": "https://docs.grok.com/build/",
   "uses": ["(^|/)\\.(cursor|grok)/", "^\\.cursorrules$"],
