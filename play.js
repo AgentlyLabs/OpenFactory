@@ -12,6 +12,9 @@
   // The hero: a mark in the box builds that mark, the sculpture itself goes on to the next one.
   const seat = $('.sculpt'); if (seat && window.sculpt) { seat.addEventListener('click', () => window.sculpt()); seat.classList.add('tap'); all('.with [title]').forEach((el) => tap(el, `Show ${el.title}`, () => window.sculpt(el.title))); }
 
+  // The headline takes the light of the pointer.
+  const title = $('.hero h1'); if (title) addEventListener('pointermove', (e) => { if (scrollY > innerHeight) return; for (const el of title.children) { const r = el.getBoundingClientRect(); el.style.setProperty('--hx', `${e.clientX - r.left}px`); el.style.setProperty('--hy', `${e.clientY - r.top}px`); } }, { passive: true });
+
   // The dots below it say which mark this is; copying the message moves the three steps on by one.
   if (seat && window.sculpt) {
     const dots = document.createElement('span'), TURN = ['OpenFactory', 'Claude', 'ChatGPT', 'Grok', 'Antigravity', 'OpenCode']; dots.className = 'dots-of';
@@ -81,16 +84,8 @@
   hands.forEach((li, i) => { if (li.classList.contains('you')) { const p = $('p', li), q = p.textContent; tap(li, '', () => { const yes = p.textContent === q; p.textContent = yes ? 'Yes. Every agent after this one sees your answer.' : q; li.classList.toggle('yes', yes); }); return; }
     const more = document.createElement('div'), t = document.createElement('pre'); more.className = 'more-of'; t.textContent = LEFT[i]; more.append(t); li.append(more); li.setAttribute('aria-expanded', 'false'); tap(li, '', () => li.setAttribute('aria-expanded', li.classList.toggle('open'))); });
 
-  // Agently Rooms: the app itself, loaded when it comes near and playing one room once it is in view.
-  const app = $('.app'), fr = app && $('iframe', app); if (fr) {
-    const wide = matchMedia('(min-width: 761px)'), tell = (m) => fr.contentWindow?.postMessage(m, '*'); let ready = false, seen = false, played = false;
-    const fit = () => { const k = app.clientWidth / 1360; fr.style.transform = wide.matches ? `scale(${k})` : ''; app.style.height = wide.matches ? `${850 * k}px` : ''; }; fit(); new ResizeObserver(fit).observe(app);
-    const start = () => { if (ready && seen && !played) { played = true; tell({ agently: 'play' }); } };
-    addEventListener('message', (e) => { if (e.source !== fr.contentWindow) return; if (e.data?.agently === 'ready') { ready = true; fr.classList.add('in'); start(); } if (e.data?.agently === 'wheel') scrollBy({ top: e.data.by, behavior: 'instant' }); });
-    new IntersectionObserver(([e], me) => { if (e.isIntersecting) { fr.src = fr.dataset.src; me.disconnect(); } }, { rootMargin: '1200px' }).observe(app);
-    new IntersectionObserver(([e]) => { seen = e.intersectionRatio > 0.4; tell({ agently: 'still', on: !e.isIntersecting }); start(); }, { threshold: [0, 0.41] }).observe(app);
-    $('.hint-of .again').addEventListener('click', () => tell({ agently: 'play' })); addEventListener('pointerdown', (e) => { if (!app.contains(e.target)) tell({ agently: 'rest' }); });
-  }
+  // Agently Rooms: one screen at a time, and only a click changes it.
+  const shots = all('.shots button'), screens = all('.app img'); shots.forEach((b, i) => b.addEventListener('click', () => { pressed(shots, b); screens.forEach((s, n) => s.classList.toggle('on', n === i)); }));
 
   // Download: the line is copied at once, and the window says where it goes on this computer.
   const get = $('dialog.get'); if (get?.showModal) {
@@ -103,5 +98,5 @@
   const word = $('footer .word'); if (word) { word.classList.add('tap'); word.addEventListener('click', (e) => { const r = word.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 52; all('path', word).forEach((p) => { const box = p.getBBox(); move(p, [{ transform: 'none' }, { transform: 'translateY(-1.1px)' }, { transform: 'none' }], 520, { delay: Math.abs(box.x - x) * 22 }); }); }); }
 
   // Arrow keys walk through a list once one of its parts is chosen.
-  for (const list of [chips, models, takes, steps, hands, all('.spot')]) list.forEach((el, i) => el.addEventListener('keydown', (e) => { const to = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (to && e.target === el) { e.preventDefault(); list[(i + to + list.length) % list.length].focus(); } }));
+  for (const list of [chips, models, takes, steps, hands, shots, all('.spot')]) list.forEach((el, i) => el.addEventListener('keydown', (e) => { const to = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (to && e.target === el) { e.preventDefault(); list[(i + to + list.length) % list.length].focus(); } }));
 })();

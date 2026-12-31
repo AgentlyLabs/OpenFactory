@@ -32,11 +32,13 @@
   };
   const wake = () => { if (!busy) { busy = true; before = performance.now(); requestAnimationFrame(step); } };
   addEventListener('scroll', wake, { passive: true }); addEventListener('resize', touch ? wake : fit);
+  addEventListener('landed', () => lamp.animate([{ scale: 1 }, { scale: 1.32, offset: 0.2 }, { scale: 1 }], { duration: 1500, easing: 'ease-out' }));
   if (touch) { canvas.remove(); wake(); return; }
   addEventListener('pointermove', (e) => {
     const x = e.clientX, y = e.clientY + scrollY; if (px < 0) { px = x; py = y; } const far = Math.hypot(x - px, y - py), n = Math.min(14, Math.ceil(far / CELL));
     for (let i = 1; i <= n; i++) { const cx = Math.floor((px + (x - px) * i / n) / CELL), cy = Math.floor((py + (y - py) * i / n) / CELL); warm(cx, cy, 0.7); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (Math.random() < 0.45) warm(cx + dx, cy + dy, 0.35, 0.7); }
     px = x; py = y; wake();
   }, { passive: true });
+  addEventListener('sparks', ({ detail: { x, y, n } }) => { for (let i = 0; i < n; i++) cells.set(`b${performance.now()}${i}`, { cx: Math.floor(x / CELL + (Math.random() - 0.5) * (n > 20 ? 16 : 5)), cy: Math.floor((y + scrollY) / CELL), h: 0.8 + Math.random() * 0.5, tone: Math.random(), up: 70 + Math.random() * 260 }); wake(); });
   fit();
 })();

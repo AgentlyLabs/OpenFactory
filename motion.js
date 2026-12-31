@@ -11,7 +11,7 @@
     track(h, 0.95, 0.5, (p) => words.forEach((w, i) => { const q = out(clamp(p * (words.length + 3) / 4 - i / 4 + 0)); w.style.opacity = 0.1 + 0.9 * q; w.style.transform = q < 1 ? `translateY(${(1 - q) * 14}px)` : ''; }));
   }
   const rise = (el, late = 0) => track(el, 1.02 - late * 0.05, 0.7 - late * 0.05, (p) => { const q = out(p); el.style.opacity = q; el.style.transform = p < 1 ? `translateY(${(1 - q) * 90}px) scale(${0.94 + 0.06 * q})` : ''; });
-  all('.bento > .card').forEach((el) => rise(el, el.classList.contains('w7') ? 1 : 0)); all('.grid > li').forEach((el, i) => rise(el, i % 3)); all('.belt, .tree').forEach((el) => rise(el)); all('.head p, .relay > div > p, .relay dl > *, .rooms .sub, .rooms .cta, .app, .faq details').forEach((el) => rise(el));
+  all('.bento > .card').forEach((el) => rise(el, el.classList.contains('w7') ? 1 : 0)); all('.grid > li').forEach((el, i) => rise(el, i % 3)); all('.belt, .tree').forEach((el) => rise(el)); all('.head p, .relay > div > p, .relay dl > *, .rooms .sub, .rooms .cta, .app, .shots, .own li, .own-box, .faq details').forEach((el) => rise(el));
   all('.pic img').forEach((el) => track(el, 1, 0.15, (p) => { el.style.transform = `scale(${1.22 - 0.22 * p})`; }));
   const machine = document.querySelector('.machine');
   if (machine) track(machine, 1, 0.3, (p) => { const q = out(p); machine.style.transform = p < 1 ? `perspective(1500px) rotateX(${(1 - q) * 26}deg) scale(${0.88 + 0.12 * q})` : ''; });
