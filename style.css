@@ -246,3 +246,5 @@ footer .word path{transition:transform .5s cubic-bezier(.2,.8,.2,1)}footer .word
 @media (max-width:760px){.yours-t{margin-top:72px;font-size:32px}.jobs{margin-top:26px}}
 @media (max-width:760px){.plant .nm b{white-space:nowrap;letter-spacing:-.035em}}
 @media (min-width:601px){.lane{aspect-ratio:1126/346;overflow:hidden}.belt{margin-bottom:-8px}.belt .note{margin-top:8px;min-height:1.6em}}
+.who{display:inline-flex;justify-content:flex-end;align-items:center;gap:7px}.who svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+@media (max-width:900px){.machine .who{display:flex;grid-column:1/-1;justify-content:center;padding:10px 0 2px;font-size:13px}}
