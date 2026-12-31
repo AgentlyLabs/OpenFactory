@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.33.0
+
+- **A chat with any agent can work by itself.** `shift tab` switches on the agent's own auto mode, and takes it back. Until now only Claude Code had it here. Now Codex, Grok Build and Antigravity do too, where the agent's maker has risky steps checked first.
+- **OpenCode has it as well, without such a check.** It approves everything your own settings don't refuse, so the screen says "approves everything" beside it.
+- **The choice stays with the agent you made it for.** Another account in the same chat starts without it.
+
 ## 1.32.0
 
 - **Every AI plan as a card.** The accounts stand beside each other, each with a curve of its last seven days, how full its week and its 5 hours are, and when each starts again. An account that is signed in on this computer already gets a card too, and Enter adds it.

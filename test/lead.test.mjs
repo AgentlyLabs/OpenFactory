@@ -121,7 +121,7 @@ test('every AI is opened in its own way, and one that takes no role gets the wor
     const { ask } = JSON.parse(open.args[open.args.indexOf('--settings') + 1]).permissions;
     // Each form in which the chat is told to call one of these is asked about, and nothing the Lead does by itself.
     const hits = (line) => ask.some((p) => { const [, tool, glob] = /^(\w+)\((.*)\)$/.exec(p); return tool === 'Bash' && new RegExp(`^${glob.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^]*')}$`).test(line); });
-    for (const me of ['openfactory', 'npx --yes github:AgentlyLabs/openfactory#v1.32.0', 'npx @agentlylabs/openfactory@latest', `node ${CLI}`, `node '${CLI}'`, `cd x && node "${CLI}"`]) {
+    for (const me of ['openfactory', 'npx --yes github:AgentlyLabs/openfactory#v1.33.0', 'npx @agentlylabs/openfactory@latest', `node ${CLI}`, `node '${CLI}'`, `cd x && node "${CLI}"`]) {
       for (const does of ['answer abcd "a\nb"', 'run --on x --next end', 'run --on x --answer y', 'run --on x --say y', 'allow w', 'board on', 'schedule on weekly', 'rules --write', 'rules . --write']) assert.ok(hits(`${me} ${does}`), `${me} ${does}`);
       if (!/[#@]/.test(me)) assert.ok(!hits(`${me} task "the answer is no"`) && !hits(`${me} note abcd "the board on the wall"`), me);
       for (const does of ['needs', 'tasks', 'task "the page" --workflow page', 'note abcd "the wall"', 'start writer --count 2', 'stop all', 'schedule', 'board']) assert.ok(!hits(`${me} ${does}`), `${me} ${does}`);

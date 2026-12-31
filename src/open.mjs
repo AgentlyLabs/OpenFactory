@@ -420,7 +420,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     const able = () => answering(state.accounts, state.view === 'home' ? 'box' : 'chat');
     const after = (names, now) => names[(names.indexOf(now) + 1) % names.length];
     /** Who answers next, on which model: for the box of the first page, or for the open chat. */
-    const turnTo = ({ account, model, preset }) => { if (state.view === 'home') state = { ...state, wish: { ...state.wish, account, model, preset } }; else if (!store({ account, model })) state = { ...state, next: account, model }; };
+    const turnTo = ({ account, model, preset }) => { if (state.view === 'home') state = { ...state, wish: { ...state.wish, account, model, preset } }; else if (!store({ account, model })) state = { ...state, next: account, model, alone: account === talkingTo(state).account?.name ? state.alone : undefined }; }; // the right to work by itself was given to one agent, not to the next
     /** A choice for the held message Enter would send is stored with that message. False when there is none. */
     const store = ({ account, model, alone }) => {
       const { front } = talkingTo(state);
@@ -453,7 +453,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       if (c.name === 'model') { if (!c.arg || /\s/.test(c.arg)) openModels(c.arg); else if (state.view === 'home') state = { ...state, wish: { ...state.wish, account: wishOf(look()).account?.name, model: c.arg, preset: undefined } }; else if (!store({ model: c.arg })) state = { ...state, model: c.arg }; }
       // The rest does what its key does, or goes to its page.
       const by = { handover: 'ctrl-g', auto: 'shift-tab', stop: 'ctrl-x', menu: 'ctrl-b', who: 'ctrl-t', delete: 'ctrl-d' }[c.name];
-      if (c.name === 'auto' && !talkingTo(state).turns.canAlone) throw new Error('This agent has no way to work by itself in here. Its own settings decide what it may do');
+      if (c.name === 'auto' && !talkingTo(state).free.can) throw new Error('This agent has no way to work by itself in here. Its own settings decide what it may do');
       if (by && state.view === 'chat') typed(undefined, undefined, by, false); else if (by) toDoing();
       if (c.name === 'steps') state = { ...state, steps: !state.steps };
       if (['chats', 'usage', 'accounts', 'settings', 'factories'].includes(c.name)) goTo(c.name === 'factories' ? undefined : c.name);
@@ -541,7 +541,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       const draft = state.draft ?? '';
       const other = !draft && !quick && /^[12]$/.test(char ?? '') && talkingTo(state).move[Number(char) - 1];
       if (other) { turnTo({ account: other.name }); return draw(); }
-      const { may, turns, apart, account: who } = talkingTo({ ...state, room: chatRoom(state, dims()).text, high: chatRoom(state, dims()).high });
+      const { may, turns, free, apart, account: who } = talkingTo({ ...state, room: chatRoom(state, dims()).text, high: chatRoom(state, dims()).high });
       const row = (by) => { const t = draft && from === null && byRow({ text: draft, caret }, by, chatRoom(state, dims()).room - 4); if (t) wrote(t); else scroll(-by); };
       // The box has to have been there for a moment, and a y with more behind it is the beginning of a word.
       if (char === 'y' && !draft && !quick && !sure && may.length) { if (Date.now() - boxed.at < 700) return draw(); yes = setTimeout(safe(() => { yes = undefined; if (left || away || state.view !== 'chat' || state.chat !== c.id || state.draft) return; try { allow(c, who, may); } catch (e) { wrong(clean(e.message)); } draw(); }), HELD_MS); return draw(); }
@@ -553,7 +553,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       const recall = (n) => { const text = mine[n] ?? ''; state = { ...state, draft: text, caret: text.length, recall: n < mine.length ? n : undefined }; };
       switch (does) {
         case 'delete': if (sure) drop(state.chat); else state = { ...state, sure: true }; break;
-        case 'alone': if (turns.canAlone && !quick) { if (!store({ alone: !turns.alone }) || apart) state = { ...state, alone: !turns.alone }; } break;
+        case 'alone': if (free.can && !quick) { if (!free.stored || !store({ alone: !free.alone }) || apart) state = { ...state, alone: !free.alone }; } break;
         case 'leave': state = settle({ ...state, view: 'chats', chat: undefined, model: undefined, open: null, note: undefined, on: `chat:${state.chat}` }); break;
         case 'fold': if (hasSide(dims().width)) state = { ...state, menu: !state.menu }; else state = { ...state, note: 'The menu needs a window of 100 letters or more. /chats, /accounts and /factories lead there too' }; break;
         case 'menu': if (!draft && hasSide(dims().width)) state = { ...state, side: true }; else wrote(edit({ text: draft, caret }, '', k)); break;

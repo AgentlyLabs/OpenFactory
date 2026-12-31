@@ -632,3 +632,24 @@ test('Backspace takes the last letter away, on the first page and in a chat', po
   await s.type('more'); await s.key('\x7f'); await s.type('ning');
   await s.until(/❯ morning/);
 }));
+
+test('the right to work by itself stays with the agent it was given to', posix, () => open({ claude: 'in', codex: 'in' }, { fresh: false }, async (s, { calls }) => {
+  await s.until(/✻ Claude/);
+  await s.type('first'); await s.key(ENTER);
+  await s.until(/Done\./);
+  await s.key('\x1b[Z');
+  await s.until(/works by itself/);
+  await s.type('/account'); await s.key(ENTER);
+  await s.until(/in its sandbox, can't ask/);
+  await s.type('second'); await s.key(ENTER);
+  await s.until(/❯ second[^]*Done\./);
+  assert.ok(!calls().at(-1).args.includes('--approve-for-me'), calls().at(-1).args.join(' '));
+}));
+
+test('shift tab while one agent asks changes nothing on a message that waits for another', () => alone0(() => {
+  const id = newChatIn('/p', 'hello');
+  waitIn(id, { text: 'one', account: 'b', model: '' });
+  const wants = [{ what: 'touch x', rule: 'Bash(touch x)' }];
+  const to = (more) => talkingTo({ chats: [{ ...chatOf(id), account: 'a', turns: [{ n: 1, account: 'a', done: true, items: [], wants }] }], chat: id, accounts: [{ state: 'in', agent: 'claude-code', limits: [], name: 'a' }, { state: 'in', agent: 'opencode', limits: [], name: 'b' }], ...more });
+  assert.deepEqual([to().apart, to().free.of.name, to().free.stored, to().free.alone, to({ alone: true }).free.alone], [true, 'a', false, false, true]);
+}));
