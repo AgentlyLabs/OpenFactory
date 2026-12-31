@@ -15,19 +15,16 @@
     Standard: [['standard', [false], 'factory/factory.json', RULES(false)], ['standard', [true], 'factory/factory.json', RULES(true)]],
     Numbers: [['numbers', [15], '.openfactory.json', LIMIT(15)], ['numbers', [8], '.openfactory.json', LIMIT(8)]],
   };
-  const items = [...pick.querySelectorAll('.blox>li')], path = pick.querySelector('figcaption'), pre = pick.querySelector('pre'), canvas = pick.querySelector('canvas'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let at = 0, way = 0, to = null, own = false, timer = 0, near = false;
+  const items = [...pick.querySelectorAll('.blox>li')], path = pick.querySelector('figcaption'), pre = pick.querySelector('pre'), canvas = pick.querySelector('canvas');
+  let at = 0, way = 0, to = null;
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'), ink = (l) => esc(l).replace(/^(##.*|(?:- )?[A-Z a-z-]{2,12}:(?= )|\s*(?:\{ )?"[a-z-]+":)/, '<b>$1</b>');
   const show = (i, w) => {
     const same = i === at, name = items[i].dataset.name, [form, args, file, text, mark] = SET[name][w], before = new Set(SET[name][0][3].split('\n')); at = i; way = w;
     items.forEach((li, n) => { li.classList.toggle('on', n === i); li.querySelector('h3 button').setAttribute('aria-expanded', n === i); li.querySelectorAll('.ways button').forEach((b, k) => b.setAttribute('aria-pressed', n === i ? k === w : k === 0)); });
     path.textContent = file; pre.innerHTML = text.split('\n').map((l) => `<span${(mark ? mark.test(l) : (same || w) && w && !before.has(l)) ? ' class="new"' : ''}>${ink(l) || ' '}</span>`).join(''); to?.(form, ...args);
   };
-  // It walks through by itself until somebody takes over.
-  const next = () => { clearTimeout(timer); if (own || calm || !near) return; timer = setTimeout(() => { const n = SET[items[at].dataset.name].length; if (way + 1 < n) show(at, way + 1); else show((at + 1) % items.length, 0); next(); }, way ? 3400 : 2900); };
-  const mine = (i, w) => { own = true; clearTimeout(timer); show(i, w); };
+  const mine = (i, w) => show(i, w);
   items.forEach((li, i) => { li.querySelector('h3 button').onclick = () => mine(i, 0); li.querySelectorAll('.ways button').forEach((b, k) => { b.onclick = () => mine(i, k); }); });
   show(0, 0);
   new IntersectionObserver(([e], me) => { if (e.isIntersecting && window.stage) { to = stage(canvas, SET.Roles[0][0], ...SET.Roles[0][1]); show(at, way); me.disconnect(); } }, { rootMargin: '100px' }).observe(canvas);
-  new IntersectionObserver(([e]) => { near = e.intersectionRatio > 0.5; next(); }, { threshold: [0, 0.51] }).observe(canvas);
 })();
