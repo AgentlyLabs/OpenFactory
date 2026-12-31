@@ -95,6 +95,11 @@ Read `openfactory guide build`, only for the rows you are changing, and the guid
 `codex`, `grok-build`, `gemini-cli` or `opencode`. Add an agent's own files only for agents this project uses. If the
 project's agent has no guide, use its current docs, and say so.
 
+**The message asks for roles, steps or rules of their own?** Then build those too: `openfactory guide factory` says how each is written. An
+AI is chosen when a role is started, so write who runs what in the guide file, and put the start commands in your report. For commands to
+refuse, write the rule's page and run `openfactory rules --write`. Its own output says where a rule holds and what the person has to allow:
+pass that on.
+
 ## 4. Prove it
 
 1. Run the project's check command from start to finish. Then break its rules in a temporary copy of the project:
@@ -131,6 +136,7 @@ project back most, and what is different now. Then this, every line filled in. W
    Bugs I found and left alone: <at most three, with file and line>
    Who merges: the agent, once the check is green and a second agent finds nothing open. You decide the risky ones. One line in AGENTS.md changes that
    Waiting on you: <each open thing, with the exact text or command. None of it stops the work>
+   Start each role with: <only if they asked who runs what: `openfactory start <role> --with <worker>`, one for each. It works once the new files are committed>
    Not checked: <what you did not try>
    A first job, if you want one: <one sentence>
    ```

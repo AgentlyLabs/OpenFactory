@@ -167,12 +167,13 @@ test('the promises in docs/how-it-works.md name tests that exist', () => {
   assert.ok(lines < 10350, `src/ has ${lines} lines, and the page says under 10,350`);
 });
 
-test('a command a reader copies names a workflow and a role the software factory has', () => {
+test('a command a reader copies names a workflow and a role the software factory has, and an AI there is', () => {
   for (const page of ['README.md', 'docs/run.md']) {
     const text = fs.readFileSync(path.join(ROOT, page), 'utf8');
     const of = (kind, re) => { const names = [...text.matchAll(re)].map((m) => m[1]); assert.ok(names.length, `${page} shows no ${kind}`); for (const n of names) assert.ok(fs.existsSync(path.join(ROOT, 'factories/software', kind, `${n}.md`)), `${page}: ${n} is not in ${kind}`); };
     of('workflows', /^(?:openfactory|npx \S+) .*--workflow ([a-z-]+)/gm);
     of('roles', /^openfactory start ([a-z-]+)/gm);
+    for (const [, n] of text.matchAll(/^openfactory .*?--(?:review-)?with ([a-z-]+)/gm)) assert.ok(fs.existsSync(path.join(AGENTS_DIR, `${n}.md`)), `${page}: there is no worker ${n}`);
   }
 });
 
