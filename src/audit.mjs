@@ -16,7 +16,7 @@ export const ANSWER_DAYS = 180;
 const PMS = ['npm', 'pnpm', 'yarn', 'bun'];
 const list = (x) => (Array.isArray(x) ? x : []);
 const table = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}); const uniq = (items) => [...new Set(items)];
-const eventsIn = (hooks) => (Array.isArray(hooks) ? hooks.filter((h) => h?.enabled !== false && h?.action?.type === 'command').map((h) => [h.trigger, [h.action]]) : Object.entries(table(hooks))); // by event, or a list where each names its own, and can be off or no program
+const eventsIn = (hooks) => (Array.isArray(hooks) ? hooks.filter((h) => typeof h?.trigger === 'string' && h.enabled !== false && h.action?.type === 'command').map((h) => [h.trigger, [h.action]]) : Object.entries(table(hooks))); // by event, or a list where each names its own, and can be off or no program
 const inForce = (text) => { try { const { hooks } = JSON.parse(text); return Array.isArray(hooks) ? JSON.stringify(eventsIn(hooks)) : text; } catch { return text; } };
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const at = (obj, dotted) => dotted.split('.').reduce((o, k) => o?.[k], obj);
@@ -277,7 +277,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
       if (size > a.maxInstructionBytes) add('instructions', 'problem', 'cut-off', `${Math.round(size / 1024)} KiB, and ${a.name} stops reading at ${a.maxInstructionBytes / 1024} KiB without saying so.`, { file: 'AGENTS.md' });
     }
   } else if (topGuides.length) {
-    const unread = using.filter((a) => ![...a.instructions, ...(a.alsoReads ?? [])].some(has));
+    const unread = using.filter((a) => ![...a.instructions, ...(a.alsoReads ?? [])].some(has) && !(a.includes && find(a.rules).some((f) => topGuides.some((g) => read(f).includes(a.includes.replace('{file}', g))))));
     if (unread.length) add('instructions', 'problem', 'no-shared-file', `${unread.map((a) => a.name).join(' and ')} can't read ${topGuides[0]}. Put the shared part in AGENTS.md and import it.`, { file: topGuides[0] });
     else add('instructions', 'warn', 'one-agent-only', `Only some agents read ${topGuides[0]}. AGENTS.md is the name they share.`, { file: topGuides[0] });
   }
@@ -353,7 +353,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
         if (a.hookEvents && !a.hookEvents.includes(event)) { add('safety', 'problem', 'unknown-hook', `"${event}" isn't an event ${a.name} has, so this never runs.`, { file: f, line: lineOf(f, new RegExp(`"${escape(event)}"`)) }); continue; }
         for (const h of (Array.isArray(groups) ? groups : []).flatMap((g) => g?.hooks ?? [g])) {
           for (const m of `${h?.command ?? ''} ${list(h?.args).join(' ')}`.matchAll(/(?:\$\{?CLAUDE_PROJECT_DIR\}?"?\/|\$\(git rev-parse --show-toplevel\)"?\/|(?<![\w/~$}])\.\/|(?<=^|[\s"']))((?:\.claude|\.codex|\.cursor|\.kiro|scripts|hooks|tools|bin)\/[\w./-]+\.\w+)/g)) {
-            const at = [m[1], path.posix.join(f.replace(/(^|\/)\.[^/]+\/.+$/, '') || '.', m[1])].find(has); // a package can hold its own .claude folder
+            const at = [m[1], path.posix.join(f.slice(0, a.hooks.exec(f).index) || '.', m[1])].find(has); // a package can hold its own .claude folder
             if (!at) add('safety', 'problem', 'dead-hook', `The ${event} hook runs ${m[1]}, which doesn't exist.`, { file: f, line: lineOf(f, new RegExp(escape(m[1]))) });
             else if (/\.(sh|bash|zsh)$/.test(at) && inside(at) && fs.statSync(path.join(root, at)).size < 2000 && !read(at).split(/\r?\n/).some((l) => !/^\s*(#.*|exit(\s+0)?|true|:|set\s.*)?\s*$/.test(l))) add('safety', 'problem', 'empty-hook', `The ${event} hook runs ${m[1]}, which does nothing. Remove the hook, or write what it should do.`, { file: f, line: lineOf(f, new RegExp(escape(m[1]))) });
           }
@@ -425,7 +425,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
     else { const found = table(at(parse(f, 'tools', a.name), t.key)); servers = table(found.servers ?? found); }
     for (const [name, srv] of Object.entries(servers)) {
       if (!srv || typeof srv === 'boolean') continue;
-      if (!t.file.exec(f).index) facts.tools.push(name); // a nested file belongs to a package or an example
+      if (/^(\.[^/]+)?$/.test(f.slice(0, t.file.exec(f).index))) facts.tools.push(name); // a nested file belongs to a package or an example
       const line = lineOf(f, new RegExp(escape(name)));
       const key = keyIn(srv);
       if (key === 'yes') add('tools', 'problem', 'secret-in-file', `The "${name}" tool has a key written in the file. Change the key, and name a variable here instead.`, { file: f, line });

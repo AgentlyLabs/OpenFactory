@@ -254,6 +254,24 @@ test('a settings file with a fault, or one that leads elsewhere, is left alone a
   assert.match(read(twice, '.claude/settings.json'), /"PreToolUse":\[\{"a":1\}\],"PreToolUse":\[\n[^]*hold\.mjs/);
 });
 
+test('an AI is told about the script only by a list of hooks that starts it', () => {
+  for (const { id, holds } of AGENTS.filter((x) => x.holds)) {
+    const entry = JSON.parse(JSON.stringify(holds.entry).replaceAll('{script}', 'factory/hold.mjs').replaceAll('{from}', ''));
+    const is = (v) => wired({ holds }, 'factory', JSON.stringify(holds.at.reduceRight((all, k) => ({ [k]: all }), v)));
+    assert.deepEqual([[entry], entry, 'node factory/hold.mjs', [], [null]].map(is), ['yes', 'no', 'no', 'no', 'no'], id);
+  }
+  const kiro = (more) => wired(AGENTS.find((a) => a.id === 'kiro-cli'), 'factory', JSON.stringify({ hooks: [{ name: 'a', trigger: 'PreToolUse', ...more }] }));
+  assert.equal(kiro({ action: { type: 'agent', prompt: 'Look at factory/hold.mjs' } }), 'no');
+  assert.equal(kiro({ name: 'factory/hold.mjs', action: { type: 'command', command: 'true' } }), 'no');
+});
+
+test('a file that is added to, deleted or moved is held like one that is written', () => {
+  const dir = held(page('- Edit: locked/**'));
+  const does = (tool_name, tool_input) => refused(hook(dir, { hook_event_name: 'PreToolUse', cwd: dir, tool_name, tool_input }));
+  for (const [tool, input] of [['fs_write', { path: 'locked/a' }], ['fs_append', { path: 'locked/a' }], ['delete_file', { targetFile: 'locked/a' }], ['smart_relocate', { sourcePath: 'locked/a', destinationPath: 'b' }], ['smart_relocate', { sourcePath: 'b', destinationPath: 'locked/a' }]]) assert.ok(does(tool, input), `goes through: ${tool}`);
+  for (const [tool, input] of [['fs_append', { path: 'b' }], ['delete_file', { targetFile: 'b' }], ['smart_relocate', { sourcePath: 'b', destinationPath: 'c' }], ['fs_read', { path: 'locked/a' }]]) assert.ok(!does(tool, input), `is refused: ${tool}`);
+});
+
 test('a script that is older is renewed, one somebody changed stays, and its number moves with its text', () => {
   const [first, ...rest] = script().split('\n');
   const older = (() => { const text = `${rest.join('\n')}// old\n`; return `${first.replace(/version \d+, \w+/, `version 0, ${createHash('sha256').update(text).digest('hex').slice(0, 12)}`)}\n${text}`; })();
@@ -266,7 +284,7 @@ test('a script that is older is renewed, one somebody changed stays, and its num
   assert.match(cli(dir, 'rules', '--write').stdout, /factory\/hold\.mjs stays as it is: somebody changed it here/);
   assert.match(read(dir, 'factory/hold.mjs'), /\/\/ ours\n$/);
   // Changed src/hold.mjs? Then raise VERSION there, unless this one was never released, and put the new sum here.
-  assert.deepEqual([VERSION, first.split(', ')[2].slice(0, 12)], [1, '887ead5d4b0c']);
+  assert.deepEqual([VERSION, first.split(', ')[2].slice(0, 12)], [2, '8d6fa4401cbf']);
 });
 
 test('the check finds a rule nobody holds, a hook that points to nothing, a wrong word and a role that isn\'t there', () => {

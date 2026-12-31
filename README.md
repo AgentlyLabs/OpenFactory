@@ -56,7 +56,7 @@ It finds the AI tools you have. **One is missing? Press `Enter`, and its maker's
 | **OpenCode** | | ✓ | | With [a few lines of yours](docs/run.md#your-workers) |
 | **Kiro CLI** | | ✓ | | With [a few lines of yours](docs/run.md#your-workers) |
 
-We use the first two ourselves. The others follow their own docs, and we have not signed in with them yet.
+We use the first two ourselves. The others follow their own docs, and we have not signed in with them yet, except with Kiro CLI on Linux.
 
 ## See when a plan runs out
 

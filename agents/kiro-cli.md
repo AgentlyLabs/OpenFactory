@@ -4,7 +4,7 @@ How Kiro CLI does what [the standard](../STANDARD.md) asks. Checked against http
 
 | The standard asks for | In Kiro CLI |
 |---|---|
-| Instructions | `AGENTS.md`. It doesn't read `CLAUDE.md`. |
+| Instructions | `AGENTS.md`. It doesn't read `CLAUDE.md`, unless a steering file takes it in with `#[[file:CLAUDE.md]]`. |
 | Rules for one part of the code | `.kiro/steering/<topic>.md` with `inclusion: fileMatch` and a `fileMatchPattern`, or an `AGENTS.md` in that folder. By its docs: ours wasn't there when a chat began at the top. |
 | Repeatable jobs | `.kiro/skills/<name>/SKILL.md` or `.agents/skills/<name>/SKILL.md`, with `name` and `description` |
 | Safe actions run, risky ones stop | A `PreToolUse` hook in `.kiro/hooks/<name>.json`. `permissions` in an agent of `.kiro/agents/` hold for that agent only. The person's own rules are in `~/.kiro/settings/permissions.yaml`, never in the project. |
@@ -46,6 +46,7 @@ How Kiro CLI does what [the standard](../STANDARD.md) asks. Checked against http
   "uses": ["(^|/)\\.kiro/(steering|skills|agents|hooks|settings)/"],
   "instructions": ["AGENTS.md"],
   "sharesAgentsMd": "native",
+  "includes": "#[[file:{file}]]",
   "rules": "(^|/)\\.kiro/steering/.+\\.md$",
   "skills": "(^|/)\\.(kiro|agents)/skills/[^/]+/SKILL\\.md$",
   "subagents": "(^|/)\\.kiro/agents/.+\\.(md|json)$",

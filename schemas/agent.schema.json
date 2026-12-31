@@ -78,6 +78,10 @@
       "type": "object",
       "description": "A setting that makes it read AGENTS.md too."
     },
+    "includes": {
+      "type": "string",
+      "description": "How its rules take in another file, with {file} for the path from the top"
+    },
     "alsoReads": {
       "type": "array",
       "items": {

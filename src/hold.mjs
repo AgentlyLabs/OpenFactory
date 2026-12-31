@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = 1; // one more with each change of this file, so an older copy is found
+export const VERSION = 2; // one more with each change of this file, so an older copy is found
 const SECONDS = 5; // for a program that decides
 const MOST = 2000; // letters of a reason
 
@@ -221,8 +221,8 @@ export function about(input) {
   const patch = [command, args.input, args.patch].find((t) => typeof t === 'string' && t.includes('*** Begin Patch'));
   if (patch && (/patch/i.test(tool) || commandsIn(patch).some((w) => nameOf(w[0].text) === 'apply_patch'))) return { files: [...patch.matchAll(/^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm)].map((m) => m[1]) };
   if (command !== undefined) return { command };
-  const file = ['file_path', 'notebook_path', 'path', 'Path', 'filePath', 'target_file', 'TargetFile'].map((k) => args[k]).find((v) => typeof v === 'string');
-  return file && /edit|write|replace|delete|patch|create|move|rename/i.test(tool) ? { files: [file] } : {};
+  const files = ['file_path', 'notebook_path', 'path', 'Path', 'filePath', 'target_file', 'TargetFile', 'targetFile', 'sourcePath', 'destinationPath'].map((k) => args[k]).filter((v) => typeof v === 'string');
+  return files.length && /edit|write|append|replace|delete|patch|create|move|rename|relocate/i.test(tool) ? { files } : {};
 }
 
 // Asks a program of the team. Only 0 and 2 are an answer.
