@@ -13,7 +13,7 @@ export function loadAgent(file) {
   for (const k of RE_FIELDS) if (a[k]) a[k] = new RegExp(a[k]);
   a.uses = a.uses.map((u) => new RegExp(u));
   a.stops = (a.stops ?? []).map((s) => ({ file: new RegExp(s.file), text: new RegExp(s.text, 'm') }));
-  a.tools = (a.tools ?? []).map((t) => ({ file: new RegExp(t.file), key: t.key }));
+  a.tools = (a.tools ?? []).map((t) => ({ ...t, file: new RegExp(t.file) }));
   a.keeps = (a.keeps ?? []).map((k) => ({ file: new RegExp(k.file), key: k.key }));
   for (const k of ['ci', 'review']) if (a[k]) a[k] = new RegExp(a[k], 'm');
   return a;

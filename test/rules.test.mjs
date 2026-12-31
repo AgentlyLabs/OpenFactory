@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { AGENTS } from '../src/agents.mjs';
 import { audit } from '../src/audit.mjs';
 import { commandsIn, readRule, refusedCommand, refusedFile, rulesFrom, VERSION } from '../src/hold.mjs';
-import { script, scriptIs, toRules, wired } from '../src/rules.mjs';
+import { planRules, script, scriptIs, toRules, wired } from '../src/rules.mjs';
 import { CLI, ROOT, commit, complete, project } from './helpers.mjs';
 
 const posix = { skip: process.platform === 'win32' };
@@ -208,6 +208,7 @@ test('"rules --write" adds the script and one line for each AI in use, beside wh
   const on = (system) => toRules(dir, 'factory', AGENTS.filter((a) => ['claude-code', 'codex', 'antigravity'].includes(a.id)), [], system).text;
   assert.match(on('linux'), /Codex\n {4}Command {2}held before it happens, but not in a step that OpenFactory starts\n[^\n]*there it is found after it\n {4}By hand: .*\/hooks/);
   assert.match(on('linux'), /Antigravity CLI\n {4}Command {2}held before it happens\n/);
+  if (process.platform !== 'win32') assert.match(later, /Kiro CLI\n {4}Command {2}held before it happens, but not in a step that OpenFactory starts\n[^\n]*there it is found after it\n {4}By hand: start it with kiro-cli --v3 [^\n]*v2, passes the hook over/);
   assert.doesNotMatch(on('linux'), /Windows/);
   // Nobody could try these two on Windows, so there nothing says that they hold it before it happens.
   for (const name of ['Codex', 'Antigravity CLI']) assert.match(on('win32'), new RegExp(`${name}\\n {4}Command {2}not held\\n {4}Edit {5}found after a step that OpenFactory starts, else not held\\n {4}Not held before it happens on Windows, since nobody could try its hook there\\.`));
@@ -220,7 +221,7 @@ test('"rules --write" adds the script and one line for each AI in use, beside wh
   // Without a matcher: Kiro CLI let a command through with each one that looked right.
   const kiro = JSON.parse(read(dir, '.kiro/hooks/openfactory.json'));
   assert.deepEqual([kiro.version, kiro.hooks.length, kiro.hooks[0].trigger, 'matcher' in kiro.hooks[0], kiro.hooks[0].action.command, kiro.hooks[0].timeout], ['v1', 1, 'PreToolUse', false, 'node factory/hold.mjs', 15]);
-  for (const [change, is] of [[{}, 'yes'], [{ enabled: false }, 'off'], [{ trigger: 'preToolUse' }, 'yes'], [{ trigger: 'pretooluse' }, 'no'], [{ trigger: 1 }, 'no'], [{ trigger: 'PostToolUse' }, 'no']]) assert.equal(wired(AGENTS.find((a) => a.id === 'kiro-cli'), 'factory', JSON.stringify({ hooks: [{ ...kiro.hooks[0], ...change }] })), is);
+  for (const [change, is] of [[{}, 'yes'], [{ enabled: false }, 'off'], [{ trigger: 'preToolUse' }, 'yes'], [{ trigger: 'pretooluse' }, 'no'], [{ trigger: 1 }, 'no'], [{ trigger: ['PreToolUse'] }, 'no'], [{ trigger: { replace: 'x' } }, 'no'], [{ trigger: 'PostToolUse' }, 'no']]) assert.equal(wired(AGENTS.find((a) => a.id === 'kiro-cli'), 'factory', JSON.stringify({ version: 'v1', hooks: [{ ...kiro.hooks[0], ...change }] })), is);
   const all = files.map((f) => read(dir, f));
   const again = cli(dir, 'rules', '--write');
   assert.match(again.stdout, /^Nothing to add/);
@@ -257,19 +258,23 @@ test('a settings file with a fault, or one that leads elsewhere, is left alone a
 test('an AI is told about the script only by a list of hooks that starts it', () => {
   for (const { id, holds } of AGENTS.filter((x) => x.holds)) {
     const entry = JSON.parse(JSON.stringify(holds.entry).replaceAll('{script}', 'factory/hold.mjs').replaceAll('{from}', ''));
-    const is = (v) => wired({ holds }, 'factory', JSON.stringify(holds.at.reduceRight((all, k) => ({ [k]: all }), v)));
+    const is = (v) => wired({ holds }, 'factory', JSON.stringify({ ...holds.needs, ...holds.at.reduceRight((all, k) => ({ [k]: all }), v) }));
     assert.deepEqual([[entry], entry, 'node factory/hold.mjs', [], [null]].map(is), ['yes', 'no', 'no', 'no', 'no'], id);
   }
-  const kiro = (more) => wired(AGENTS.find((a) => a.id === 'kiro-cli'), 'factory', JSON.stringify({ hooks: [{ name: 'a', trigger: 'PreToolUse', ...more }] }));
+  const kiro = (more) => wired(AGENTS.find((a) => a.id === 'kiro-cli'), 'factory', JSON.stringify({ version: 'v1', hooks: [{ name: 'a', trigger: 'PreToolUse', ...more }] }));
+  // Kiro passes over a file that doesn't say its version, so that one is left alone and said.
+  const its = AGENTS.find((a) => a.id === 'kiro-cli');
+  for (const text of ['{}', '{"hooks":[]}', '{"version":1,"hooks":[]}']) assert.match(planRules(project({ '.kiro/hooks/openfactory.json': text }), 'factory', [its]).find((p) => p.file.startsWith('.kiro')).left, /doesn't say "version":"v1"/, text);
+  assert.equal(wired(its, 'factory', JSON.stringify({ hooks: [{ trigger: 'PreToolUse', action: { type: 'command', command: 'node factory/hold.mjs' } }] })), 'no');
   assert.equal(kiro({ action: { type: 'agent', prompt: 'Look at factory/hold.mjs' } }), 'no');
   assert.equal(kiro({ name: 'factory/hold.mjs', action: { type: 'command', command: 'true' } }), 'no');
   assert.equal(kiro({ command: 'node factory/hold.mjs', hooks: [{ command: 'node factory/hold.mjs' }], action: { type: 'command', command: 'true' } }), 'no');
 });
 
 test('a file that is added to, deleted or moved is held like one that is written', () => {
-  const dir = held(page('- Edit: locked/**'));
+  const dir = held(page('- Edit: locked/**, .kiro/**'));
   const does = (tool_name, tool_input) => refused(hook(dir, { hook_event_name: 'PreToolUse', cwd: dir, tool_name, tool_input }, { HOME: dir, USERPROFILE: dir }));
-  for (const [tool, input] of [['fs_write', { path: 'locked/a' }], ['fs_append', { path: 'locked/a' }], ['delete_file', { targetFile: 'locked/a' }], ['smart_relocate', { sourcePath: 'locked/a', destinationPath: 'b' }], ['smart_relocate', { sourcePath: 'b', destinationPath: 'locked/a' }], ['code', { operation: 'rename_symbol', file_path: 'locked/a' }], ['code', { operation: 'format_code', file_path: 'locked/a' }], ['fs_write', { path: '~/locked/a' }], ['Write', { file_path: '~/x/../locked/a' }]]) assert.ok(does(tool, input), `goes through: ${tool}`);
+  for (const [tool, input] of [['fs_write', { path: 'locked/a' }], ['fs_append', { path: 'locked/a' }], ['delete_file', { targetFile: 'locked/a' }], ['smart_relocate', { sourcePath: 'locked/a', destinationPath: 'b' }], ['smart_relocate', { sourcePath: 'b', destinationPath: 'locked/a' }], ['code', { operation: 'rename_symbol', file_path: 'locked/a' }], ['code', { operation: 'format_code', file_path: 'locked/a' }], ['fs_write', { path: '~/locked/a' }], ['createHook', { id: 'a', name: 'b', trigger: 'Stop', command: 'true' }], ['Write', { file_path: '~/x/../locked/a' }]]) assert.ok(does(tool, input), `goes through: ${tool}`);
   for (const [tool, input] of [['fs_append', { path: 'b' }], ['delete_file', { targetFile: 'b' }], ['smart_relocate', { sourcePath: 'b', destinationPath: 'c' }], ['fs_read', { path: 'locked/a' }], ['code', { operation: 'search_symbols', file_path: 'locked/a' }], ['code', { operation: 'pattern_rewrite', file_path: 'locked/a' }], ['fs_write', { path: '~/b' }], ['fs_write', { path: 'a~/locked/a' }]]) assert.ok(!does(tool, input), `is refused: ${tool}`);
 });
 
@@ -285,7 +290,7 @@ test('a script that is older is renewed, one somebody changed stays, and its num
   assert.match(cli(dir, 'rules', '--write').stdout, /factory\/hold\.mjs stays as it is: somebody changed it here/);
   assert.match(read(dir, 'factory/hold.mjs'), /\/\/ ours\n$/);
   // Changed src/hold.mjs? Then raise VERSION there, unless this one was never released, and put the new sum here.
-  assert.deepEqual([VERSION, first.split(', ')[2].slice(0, 12)], [2, '23a569dfc74a']);
+  assert.deepEqual([VERSION, first.split(', ')[2].slice(0, 12)], [2, '3c66ed7a254f']);
 });
 
 test('the check finds a rule nobody holds, a hook that points to nothing, a wrong word and a role that isn\'t there', () => {

@@ -80,7 +80,7 @@
     },
     "includes": {
       "type": "string",
-      "description": "How its rules take in another file: a pattern with {file} for the path from the top"
+      "description": "How its rules take in another file: a pattern with {file} for the path from the top, and {text} for where the whole text of that file stands"
     },
     "alsoReads": {
       "type": "array",
@@ -242,7 +242,9 @@
         "file": { "type": "string" },
         "at": { "type": "array", "minItems": 1, "items": { "type": "string" } },
         "entry": { "type": "object" },
+        "trigger": { "type": "string", "description": "Which spellings of the entry's trigger the agent takes. A JavaScript regular expression." },
         "first": { "type": "object", "description": "What a new settings file begins with" },
+        "needs": { "type": "object", "description": "What a settings file has to say at its top, or the agent passes it over" },
         "off": { "type": "object", "description": "The setting that switches its hooks off", "required": ["at", "is"], "additionalProperties": false, "properties": { "at": { "type": "array", "items": { "type": "string" } }, "is": { "type": "boolean" } } },
         "steps": { "type": "boolean", "description": "false: started the way \"run\" does it, this agent leaves out the hooks of the project" },
         "windows": { "type": "boolean", "description": "false: nobody could try the entry on Windows, so there it counts as not held before it happens" },
@@ -270,6 +272,10 @@
           },
           "key": {
             "type": "string"
+          },
+          "comments": {
+            "type": "boolean",
+            "description": "true: the agent takes this file with comments and trailing commas"
           }
         }
       },

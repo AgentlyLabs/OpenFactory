@@ -17,7 +17,7 @@ const PMS = ['npm', 'pnpm', 'yarn', 'bun'];
 const list = (x) => (Array.isArray(x) ? x : []);
 const table = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}); const uniq = (items) => [...new Set(items)];
 const eventsIn = (hooks) => (Array.isArray(hooks) ? hooks.filter((h) => typeof h?.trigger === 'string' && h.enabled !== false && h.action?.type === 'command').map((h) => [h.trigger, [h.action]]) : Object.entries(table(hooks))); // by event, or a list where each names its own, and can be off or no program
-const inForce = (text) => { try { const all = JSON.parse(text); return Array.isArray(all.hooks) ? JSON.stringify({ ...all, hooks: eventsIn(all.hooks) }) : text; } catch { return text; } };
+const inForce = (text, needs = {}) => { try { const all = JSON.parse(text); return Object.entries(needs).some(([k, v]) => all[k] !== v) ? '' : Array.isArray(all.hooks) ? JSON.stringify({ ...all, hooks: eventsIn(all.hooks) }) : text; } catch { return text; } };
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const at = (obj, dotted) => dotted.split('.').reduce((o, k) => o?.[k], obj);
 // A heading that is about the words, not one that happens to hold them ("Code style", "Security of our GitHub Actions").
@@ -277,7 +277,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
       if (size > a.maxInstructionBytes) add('instructions', 'problem', 'cut-off', `${Math.round(size / 1024)} KiB, and ${a.name} stops reading at ${a.maxInstructionBytes / 1024} KiB without saying so.`, { file: 'AGENTS.md' });
     }
   } else if (topGuides.length) {
-    const unread = using.filter((a) => ![...a.instructions, ...(a.alsoReads ?? [])].some(has) && !(a.includes && find(a.rules).some((f) => topGuides.some((g) => new RegExp(a.includes.replace('{file}', () => escape(g))).test(read(f))))));
+    const unread = using.filter((a) => ![...a.instructions, ...(a.alsoReads ?? [])].some(has) && !(a.includes && find(a.rules).some((f) => topGuides.some((g) => new RegExp(a.includes.replace('{file}', () => escape(g)).replace('{text}', '\\0')).test(read(f).replace(read(g).trim(), '\0'))))));
     if (unread.length) add('instructions', 'problem', 'no-shared-file', `${unread.map((a) => a.name).join(' and ')} can't read ${topGuides[0]}. Put the shared part in AGENTS.md and import it.`, { file: topGuides[0] });
     else add('instructions', 'warn', 'one-agent-only', `Only some agents read ${topGuides[0]}. AGENTS.md is the name they share.`, { file: topGuides[0] });
   }
@@ -330,9 +330,9 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
 
   // --- Safety ----------------------------------------------------------------------------------------------------------
   const badJson = new Set();
-  const parse = (f, row, who) => {
+  const parse = (f, row, who, notes) => {
     try { return JSON.parse(read(f)); } catch (e) {
-      if (f.endsWith('.jsonc') || /opencode\.json$/.test(f)) { try { return JSON.parse(read(f).replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '$1').replace(/,(\s*[}\]])/g, '$1')); } catch { /* reported below */ } }
+      if (notes || f.endsWith('.jsonc') || /opencode\.json$/.test(f)) { try { return JSON.parse(read(f).replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '$1').replace(/,(\s*[}\]])/g, '$1')); } catch { /* reported below */ } }
       if (!badJson.has(f)) { badJson.add(f); add(row, 'problem', 'bad-json', `Not valid JSON, so ${who} can't use it.`, { file: f, line: read(f).slice(0, Number(/position (\d+)/.exec(e.message)?.[1] ?? 0)).split('\n').length }); }
       return null;
     }
@@ -360,7 +360,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
         }
       }
     }
-    for (const s of a.stops) for (const f of find(s.file)) if (s.text.test(a.hooks?.test(f) ? inForce(read(f)) : read(f)) && !evidence.safety.some((e) => e.file === f)) saw('safety', `${a.name}'s rules`, f, lineOf(f, s.text));
+    for (const s of a.stops) for (const f of find(s.file)) if (s.text.test(a.hooks?.test(f) ? inForce(read(f), a.holds?.needs) : read(f)) && !evidence.safety.some((e) => e.file === f)) saw('safety', `${a.name}'s rules`, f, lineOf(f, s.text));
   }
   const askFirst = heading('(?:always |when to |what to |stop and )?ask(?: me| us)? (?:first|before)|when to ask|stop and ask|(?:needs?|requires?) (?:(?:a|the|your|human) )?(?:yes|approval|permission)|(?:safety )?boundaries|off limits|(?:never|do not|don.t|approvals?)(?=\\W*$)', 60);
   const stopper = guideFiles.find((f) => sectionOf(f, askFirst));
@@ -422,7 +422,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
   for (const a of agentsKnown) for (const t of a.tools) for (const f of find(t.file)) {
     let servers = {};
     if (f.endsWith('.toml')) servers = tomlTables(read(f), t.key);
-    else { const found = table(at(parse(f, 'tools', a.name), t.key)); servers = table(found.servers ?? found); }
+    else { const found = table(at(parse(f, 'tools', a.name, t.comments), t.key)); servers = table(found.servers ?? found); }
     for (const [name, srv] of Object.entries(servers)) {
       if (!srv || typeof srv === 'boolean') continue;
       if (!t.file.exec(f).index || !f.replace(/^\.[^/]+\//, '').includes('/')) facts.tools.push(name); // a nested file belongs to a package or an example

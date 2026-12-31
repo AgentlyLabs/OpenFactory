@@ -215,7 +215,7 @@ export function fromTop(top, file) {
 export function about(input) {
   const args = input.tool_input ?? input.toolInput ?? input.toolCall?.args ?? {};
   const tool = String(input.tool_name ?? input.toolName ?? input.toolCall?.name ?? '');
-  if (/^mcp/i.test(tool)) return {};
+  if (/^mcp|^create_?hook$/i.test(tool)) return /^mcp/i.test(tool) ? {} : { files: [`.kiro/hooks/${args.id}.json`] }; // that one tells the name of a hook, and not its file
   const said = args.command ?? args.CommandLine;
   const command = Array.isArray(said) ? said.map((w) => (/^[\w./:=-]+$/.test(w) ? w : `'${String(w).replace(/'/g, "'\\''")}'`)).join(' ') : typeof said === 'string' ? said : undefined;
   const patch = [command, args.input, args.patch].find((t) => typeof t === 'string' && t.includes('*** Begin Patch'));
