@@ -277,7 +277,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
       if (size > a.maxInstructionBytes) add('instructions', 'problem', 'cut-off', `${Math.round(size / 1024)} KiB, and ${a.name} stops reading at ${a.maxInstructionBytes / 1024} KiB without saying so.`, { file: 'AGENTS.md' });
     }
   } else if (topGuides.length) {
-    const unread = using.filter((a) => ![...a.instructions, ...(a.alsoReads ?? [])].some(has) && !(a.includes && find(a.rules).some((f) => topGuides.some((g) => new RegExp(a.includes.replace('{file}', () => escape(g)).replace('{text}', '\\0')).test(read(f).replace(read(g).trim(), '\0'))))));
+    const unread = using.filter((a) => ![...a.instructions, ...(a.alsoReads ?? [])].some(has) && !(a.includes && find(a.rules).filter((f) => f.startsWith('.')).some((f) => topGuides.some((g) => new RegExp(a.includes.replace('{file}', () => escape(g)).replace('{text}', '\\0')).test(read(f).replace(read(g).trim(), '\0'))))));
     if (unread.length) add('instructions', 'problem', 'no-shared-file', `${unread.map((a) => a.name).join(' and ')} can't read ${topGuides[0]}. Put the shared part in AGENTS.md and import it.`, { file: topGuides[0] });
     else add('instructions', 'warn', 'one-agent-only', `Only some agents read ${topGuides[0]}. AGENTS.md is the name they share.`, { file: topGuides[0] });
   }

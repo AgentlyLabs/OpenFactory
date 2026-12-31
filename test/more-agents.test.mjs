@@ -69,6 +69,7 @@ test('Kiro CLI: a new file, a command it was not allowed, and a skill', () => {
 
 test('Kiro CLI: a command that a hook refused is shown, and what a helper of its own says is not its answer', () => {
   const helper = { _meta: { kiro: { agentSubtaskId: 'h1' } } };
+  assert.deepEqual(answerOf('kiro-cli', lines(kiro({ sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'failed', title: 'Run Command', rawInput: { command: 'git push' } }), kiroEnds)).items.map((i) => i.what), ['git push']); // no description, so the command itself
   const end = answerOf('kiro-cli', lines(kiroSays('Step 1'), kiro({ sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'failed', title: 'Run Command', rawInput: { command: 'touch no.txt', description: 'touch no.txt' } }), kiroSays('It was blocked.'),
     kiro({ sessionUpdate: 'tool_call', toolCallId: 't2', title: 'Sub-agent: general-task-execution', rawInput: { name: 'general-task-execution', prompt: 'Read a.txt' }, ...helper }), kiro({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'The file says hi' }, ...helper }), kiro({ sessionUpdate: 'tool_call_update', toolCallId: 't2', status: 'completed', ...helper }), kiroSays('Done.'), kiroEnds), '/p');
   assert.deepEqual(end.items, [{ kind: 'text', text: 'Step 1' }, { kind: 'did', what: 'touch no.txt', id: 't1', state: 'failed' }, { kind: 'text', text: 'It was blocked.' }, { kind: 'did', what: 'Sub-agent: general-task-execution', id: 't2', state: 'done' }, { kind: 'text', text: 'Done.' }]);

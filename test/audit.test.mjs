@@ -437,6 +437,7 @@ test('Kiro CLI: a steering file that takes in CLAUDE.md is how it reads it', () 
   assert.deepEqual(['#[[file:CLAUDE.md]]', '#[[file:./CLAUDE.md]]', '#[[file:CLAUDE.md:1-9]]', '#[[File:CLAUDE.md]]', '#[[FILE:CLAUDE.md]]', '# Demo\n\nBuild the page.\n\nMore.', 'Read CLAUDE.md', '#[[file:docs/CLAUDE.md]]', '#[[file:CLAUDEXmd]]', '# Demo\n\nBuild it.'].map(unread), [0, 0, 0, 0, 0, 0, 1, 1, 1, 1]);
   for (const mode of ['manual', 'fileMatch', 'auto', '"manual"']) for (const text of ['#[[file:CLAUDE.md]]', '# Demo\n\nBuild the page.']) assert.equal(unread(text, 0, 0, mode), 1, mode); // not there when a chat begins
   assert.equal(unread('#[[file:CLAUDE.md]]\n\ninclusion: manual'), 0); // words in the text switch nothing off
+  assert.ok(ids(audit(project({ 'CLAUDE.md': '# Demo', '.kiro/steering/a.md': '# A', 'packages/w/.kiro/steering/a.md': '#[[file:CLAUDE.md]]' }))).includes('no-shared-file')); // that is the CLAUDE.md of the package, not ours
   const linked = project({ 'CLAUDE.md': '# Demo', '.kiro/steering/other.md': '# Other' });
   const seen = () => ids(audit(linked)).includes('no-shared-file');
   assert.ok(seen());

@@ -95,7 +95,7 @@ const PARSE = {
     const { sessionId, stopReason, message, update: u = {} } = d.data ?? {}; const i = u.rawInput ?? {}; a.session = sessionId ?? a.session;
     if (u.sessionUpdate === 'agent_message_chunk' && !u._meta?.kiro?.agentSubtaskId) a.live += u.content?.text ?? ''; // what a helper of its own says is not its answer
     // A command that a hook refused comes as an update only, without the call before it.
-    if (/^tool_call(_update)?$/.test(u.sessionUpdate)) { let it = a.items.find((x) => x.id === u.toolCallId); if (!it) { settle(a); a.items.push(it = { ...used(u.kind, { description: u.title, ...i, old_string: i.oldStr, new_string: i.newStr ?? i.text }, folder), id: u.toolCallId, state: 'running' }); } if (['completed', 'failed'].includes(u.status)) it.state = ENDED[u.status]; }
+    if (/^tool_call(_update)?$/.test(u.sessionUpdate)) { let it = a.items.find((x) => x.id === u.toolCallId); if (!it) { settle(a); a.items.push(it = { ...used(u.kind, { description: i.command ?? u.title, ...i, old_string: i.oldStr, new_string: i.newStr ?? i.text }, folder), id: u.toolCallId, state: 'running' }); } if (['completed', 'failed'].includes(u.status)) it.state = ENDED[u.status]; }
     if (/^run(Finished|Error)$/.test(d.type)) { settle(a); a.done = d.type === 'runFinished'; a.error = !a.done ? tidy(message) || 'It ended with an error' : stopReason === 'refusal' ? 'It declined to answer' : stopReason === 'cancelled' ? 'It was stopped' : null; }
   },
 };

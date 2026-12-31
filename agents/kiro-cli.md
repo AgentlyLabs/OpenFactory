@@ -21,6 +21,7 @@ How Kiro CLI does what [the standard](../STANDARD.md) asks. Checked against http
 - Tried on 2026-12-31: a refused command, a new file and an edit did not happen, also with `--trust-all-tools`, and what no rule refuses still ran.
 - The entry has no `matcher` on purpose. With `shell|write`, and with `run_command` among the names, the command ran all the same: the hook calls the shell `execute_bash`.
 - It runs a hooks file only when that says `"version": "v1"`: without it, or with another value, the refused command ran.
+- One entry that isn't as Kiro wants it, and it passes over the whole file, ours in it too: tried with a wrong one beside a good one. `openfactory rules` doesn't see that.
 - Kiro has a tool, `createHook`, that writes `.kiro/hooks/<id>.json`, this file too. Nothing holds that unless a rule does: `Edit: .kiro/**`. An ordinary chat here refuses it, one by itself doesn't.
 - Kiro reads `.kiro/hooks/` only in the folder it starts in. Started in a folder below, it holds no rule and doesn't say so.
 - Renaming a symbol with its `code` tool names one file, and only that one is looked at. Other files that use the symbol can change too. We did not try it.

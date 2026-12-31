@@ -54,9 +54,9 @@ export const namesIt = (text, home) => (text ?? '').split(`${home}/${SCRIPT}`).s
 /** Whether an AI is told about the script, by the text of its settings: `yes`, `no`, `off` when its hooks are switched off, or `fault`. */
 export function wired({ holds }, home, text) {
   let all = {}; try { if (text.trim()) all = JSON.parse(text); } catch { return 'fault'; }
-  const its = at(all, holds.at); const runs = (e) => JSON.stringify((holds.entry.action ? [e?.action] : [e, e?.hooks].flat()).filter((h) => [undefined, 'command'].includes(h?.type)).map((h) => [h?.command, h?.args])); // what it starts, not what it only names
+  const its = at(all, holds.at); const runs = (e) => JSON.stringify(holds.entry.action ? e?.action?.type === 'command' && e.action.command : [e, e?.hooks].flat().filter((h) => [undefined, 'command'].includes(h?.type)).map((h) => [h?.command, h?.args])); // what it starts, not what it only names
   const ours = (Array.isArray(its) ? its : []).filter((e) => namesIt(runs(e), home) && [undefined, '', '*', holds.entry.matcher].includes(e.matcher) && Object.entries(holds.needs ?? {}).every(([k, v]) => all[k] === v) && (holds.trigger ? typeof e.trigger === 'string' && new RegExp(holds.trigger).test(e.trigger) : e.trigger === holds.entry.trigger));
-  return (holds.off && at(all, holds.off.at) === holds.off.is) || (ours.length && ours.every((e) => e.enabled === false)) ? 'off' : ours.length ? 'yes' : 'no';
+  return (holds.off && at(all, holds.off.at) === holds.off.is) || (holds.entry.action && ours.length && ours.every((e) => e.enabled === false)) ? 'off' : ours.length ? 'yes' : 'no';
 }
 
 // Where the value under these keys stands in a text of JSON, or the last of them that is there: { deep, from, to }.
