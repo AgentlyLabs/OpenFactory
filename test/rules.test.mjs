@@ -220,7 +220,7 @@ test('"rules --write" adds the script and one line for each AI in use, beside wh
   // Without a matcher: Kiro CLI let a command through with each one that looked right.
   const kiro = JSON.parse(read(dir, '.kiro/hooks/openfactory.json'));
   assert.deepEqual([kiro.version, kiro.hooks.length, kiro.hooks[0].trigger, 'matcher' in kiro.hooks[0], kiro.hooks[0].action.command, kiro.hooks[0].timeout], ['v1', 1, 'PreToolUse', false, 'node factory/hold.mjs', 15]);
-  for (const [change, is] of [[{}, 'yes'], [{ enabled: false }, 'off'], [{ trigger: 'PostToolUse' }, 'no']]) assert.equal(wired(AGENTS.find((a) => a.id === 'kiro-cli'), 'factory', JSON.stringify({ hooks: [{ ...kiro.hooks[0], ...change }] })), is);
+  for (const [change, is] of [[{}, 'yes'], [{ enabled: false }, 'off'], [{ trigger: 'preToolUse' }, 'yes'], [{ trigger: 'pretooluse' }, 'no'], [{ trigger: 1 }, 'no'], [{ trigger: 'PostToolUse' }, 'no']]) assert.equal(wired(AGENTS.find((a) => a.id === 'kiro-cli'), 'factory', JSON.stringify({ hooks: [{ ...kiro.hooks[0], ...change }] })), is);
   const all = files.map((f) => read(dir, f));
   const again = cli(dir, 'rules', '--write');
   assert.match(again.stdout, /^Nothing to add/);
@@ -263,13 +263,14 @@ test('an AI is told about the script only by a list of hooks that starts it', ()
   const kiro = (more) => wired(AGENTS.find((a) => a.id === 'kiro-cli'), 'factory', JSON.stringify({ hooks: [{ name: 'a', trigger: 'PreToolUse', ...more }] }));
   assert.equal(kiro({ action: { type: 'agent', prompt: 'Look at factory/hold.mjs' } }), 'no');
   assert.equal(kiro({ name: 'factory/hold.mjs', action: { type: 'command', command: 'true' } }), 'no');
+  assert.equal(kiro({ command: 'node factory/hold.mjs', hooks: [{ command: 'node factory/hold.mjs' }], action: { type: 'command', command: 'true' } }), 'no');
 });
 
 test('a file that is added to, deleted or moved is held like one that is written', () => {
   const dir = held(page('- Edit: locked/**'));
-  const does = (tool_name, tool_input) => refused(hook(dir, { hook_event_name: 'PreToolUse', cwd: dir, tool_name, tool_input }));
-  for (const [tool, input] of [['fs_write', { path: 'locked/a' }], ['fs_append', { path: 'locked/a' }], ['delete_file', { targetFile: 'locked/a' }], ['smart_relocate', { sourcePath: 'locked/a', destinationPath: 'b' }], ['smart_relocate', { sourcePath: 'b', destinationPath: 'locked/a' }]]) assert.ok(does(tool, input), `goes through: ${tool}`);
-  for (const [tool, input] of [['fs_append', { path: 'b' }], ['delete_file', { targetFile: 'b' }], ['smart_relocate', { sourcePath: 'b', destinationPath: 'c' }], ['fs_read', { path: 'locked/a' }]]) assert.ok(!does(tool, input), `is refused: ${tool}`);
+  const does = (tool_name, tool_input) => refused(hook(dir, { hook_event_name: 'PreToolUse', cwd: dir, tool_name, tool_input }, { HOME: dir, USERPROFILE: dir }));
+  for (const [tool, input] of [['fs_write', { path: 'locked/a' }], ['fs_append', { path: 'locked/a' }], ['delete_file', { targetFile: 'locked/a' }], ['smart_relocate', { sourcePath: 'locked/a', destinationPath: 'b' }], ['smart_relocate', { sourcePath: 'b', destinationPath: 'locked/a' }], ['code', { operation: 'rename_symbol', file_path: 'locked/a' }], ['code', { operation: 'format_code', file_path: 'locked/a' }], ['fs_write', { path: '~/locked/a' }], ['Write', { file_path: '~/x/../locked/a' }]]) assert.ok(does(tool, input), `goes through: ${tool}`);
+  for (const [tool, input] of [['fs_append', { path: 'b' }], ['delete_file', { targetFile: 'b' }], ['smart_relocate', { sourcePath: 'b', destinationPath: 'c' }], ['fs_read', { path: 'locked/a' }], ['code', { operation: 'search_symbols', file_path: 'locked/a' }], ['code', { operation: 'pattern_rewrite', file_path: 'locked/a' }], ['fs_write', { path: '~/b' }], ['fs_write', { path: 'a~/locked/a' }]]) assert.ok(!does(tool, input), `is refused: ${tool}`);
 });
 
 test('a script that is older is renewed, one somebody changed stays, and its number moves with its text', () => {
@@ -284,7 +285,7 @@ test('a script that is older is renewed, one somebody changed stays, and its num
   assert.match(cli(dir, 'rules', '--write').stdout, /factory\/hold\.mjs stays as it is: somebody changed it here/);
   assert.match(read(dir, 'factory/hold.mjs'), /\/\/ ours\n$/);
   // Changed src/hold.mjs? Then raise VERSION there, unless this one was never released, and put the new sum here.
-  assert.deepEqual([VERSION, first.split(', ')[2].slice(0, 12)], [2, '8d6fa4401cbf']);
+  assert.deepEqual([VERSION, first.split(', ')[2].slice(0, 12)], [2, '23a569dfc74a']);
 });
 
 test('the check finds a rule nobody holds, a hook that points to nothing, a wrong word and a role that isn\'t there', () => {

@@ -21,6 +21,7 @@ How Kiro CLI does what [the standard](../STANDARD.md) asks. Checked against http
 - Tried on 2026-12-31: a refused command, a new file and an edit did not happen, also with `--trust-all-tools`, and what no rule refuses still ran.
 - The entry has no `matcher` on purpose. With `shell|write`, and with `run_command` among the names, the command ran all the same: the hook calls the shell `execute_bash`.
 - Kiro reads `.kiro/hooks/` only in the folder it starts in. Started in a folder below, it holds no rule and doesn't say so.
+- Renaming a symbol with its `code` tool names one file, and only that one is looked at. Other files that use the symbol can change too. We did not try it.
 - A script that crashes (code 1), takes longer than its time or can't start, as on a computer without `node`, lets the action go on.
 
 **A chat here**
@@ -46,14 +47,14 @@ How Kiro CLI does what [the standard](../STANDARD.md) asks. Checked against http
   "uses": ["(^|/)\\.kiro/(steering|skills|agents|hooks|settings)/"],
   "instructions": ["AGENTS.md"],
   "sharesAgentsMd": "native",
-  "includes": "#[[file:{file}]]",
+  "includes": "^(?!---[^]*?\\ninclusion:\\s*manual)[^]*#\\[\\[file:\\s*(\\./)?{file}(:[\\d-]+)?\\s*\\]\\]",
   "rules": "(^|/)\\.kiro/steering/.+\\.md$",
   "skills": "(^|/)\\.(kiro|agents)/skills/[^/]+/SKILL\\.md$",
   "subagents": "(^|/)\\.kiro/agents/.+\\.(md|json)$",
-  "stops": [{ "file": "(^|/)\\.kiro/hooks/[^/]+\\.json$", "text": "\"PreToolUse\"" }],
+  "stops": [{ "file": "(^|/)\\.kiro/hooks/[^/]+\\.json$", "text": "(\\[|\"trigger\"\\s*:\\s*)\"[Pp]reToolUse\"" }],
   "hooks": "(^|/)\\.kiro/hooks/[^/]+\\.json$",
   "tools": [{ "file": "(^|/)\\.kiro/settings/mcp\\.json$", "key": "mcpServers" }],
   "ci": "\\bkiro-cli\\s+chat\\b|cli\\.kiro\\.dev/install",
-  "holds": {"file": ".kiro/hooks/openfactory.json", "at": ["hooks"], "first": {"version": "v1"}, "entry": {"name": "OpenFactory rules", "trigger": "PreToolUse", "action": {"type": "command", "command": "node {script}"}, "timeout": 15}, "windows": false, "person": "start Kiro in this folder and trust it when it asks. A chat here doesn't ask. Its older engine (--v2) passes the hook over."}
+  "holds": {"file": ".kiro/hooks/openfactory.json", "at": ["hooks"], "first": {"version": "v1"}, "entry": {"name": "OpenFactory rules", "trigger": "PreToolUse", "action": {"type": "command", "command": "node {script}"}, "timeout": 15}, "steps": false, "windows": false, "person": "start Kiro in this folder and trust it when it asks. A chat here doesn't ask. Without a person it starts its older engine, which passes the hook over, unless it gets --v3."}
 }
 ```

@@ -222,7 +222,7 @@ export function about(input) {
   if (patch && (/patch/i.test(tool) || commandsIn(patch).some((w) => nameOf(w[0].text) === 'apply_patch'))) return { files: [...patch.matchAll(/^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm)].map((m) => m[1]) };
   if (command !== undefined) return { command };
   const files = ['file_path', 'notebook_path', 'path', 'Path', 'filePath', 'target_file', 'TargetFile', 'targetFile', 'sourcePath', 'destinationPath'].map((k) => args[k]).filter((v) => typeof v === 'string');
-  return files.length && /edit|write|append|replace|delete|patch|create|move|rename|relocate/i.test(tool) ? { files } : {};
+  return files.length && (/edit|write|append|replace|delete|patch|create|move|rename|relocate/i.test(tool) || /^(rename|format)/i.test(args.operation)) ? { files } : {};
 }
 
 // Asks a program of the team. Only 0 and 2 are an answer.
@@ -255,7 +255,7 @@ async function main() {
   const its = idOf(String(input.agent_type ?? ''));
   const role = process.env.OPENFACTORY_ROLE || (its && parts.some((p) => list(`${p}roles`).some((f) => f.endsWith('.md') && idOf(f.slice(0, -3)) === its)) ? its : undefined);
   const { command, files } = about(input);
-  const paths = files && [...new Set(files.flatMap((f) => fromTop(top, path.resolve(input.cwd ?? top, f))))];
+  const paths = files && [...new Set(files.flatMap((f) => fromTop(top, path.resolve(input.cwd ?? top, f.replace(/^~(?=$|[\\/])/, (home) => process.env.HOME || process.env.USERPROFILE || home)))))]; // some take ~ for the home folder
   let no = command !== undefined ? refusedCommand(rules, command, role) : paths ? refusedFile(rules, paths, role) : undefined;
   if (!no && (command !== undefined || paths?.length)) {
     const what = { what: paths ? 'edit' : 'command', ...(paths ? { paths } : { command }), ...(role ? { role } : {}), folder: top };

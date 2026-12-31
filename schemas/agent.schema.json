@@ -80,7 +80,7 @@
     },
     "includes": {
       "type": "string",
-      "description": "How its rules take in another file, with {file} for the path from the top"
+      "description": "How its rules take in another file: a pattern with {file} for the path from the top"
     },
     "alsoReads": {
       "type": "array",
