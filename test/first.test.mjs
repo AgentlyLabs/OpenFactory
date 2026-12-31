@@ -653,3 +653,9 @@ test('shift tab while one agent asks changes nothing on a message that waits for
   const to = (more) => talkingTo({ chats: [{ ...chatOf(id), account: 'a', turns: [{ n: 1, account: 'a', done: true, items: [], wants }] }], chat: id, accounts: [{ state: 'in', agent: 'claude-code', limits: [], name: 'a' }, { state: 'in', agent: 'opencode', limits: [], name: 'b' }], ...more });
   assert.deepEqual([to().apart, to().free.of.name, to().free.stored, to().free.alone, to({ alone: true }).free.alone], [true, 'a', false, false, true]);
 }));
+
+test('a right given to one account never holds for another that answers next', () => alone0(() => {
+  const accounts = ['a', 'b'].map((name) => ({ state: 'in', agent: name === 'a' ? 'claude-code' : 'opencode', limits: [], name }));
+  const by = (account, more) => talkingTo({ chats: [{ id: 'c', account, waits: [], turns: [{ n: 1, account, done: true, items: [] }] }], chat: 'c', accounts, alone: true, aloneFor: 'a', ...more }).alone;
+  assert.deepEqual([by('a'), by('b'), by('a', { next: 'b' }), by('b', { next: 'a' })], [true, false, false, true]);
+}));
