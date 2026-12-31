@@ -25,7 +25,7 @@ else {
   const rest = () => { draw(d.states[state].f); light(Object.keys(d.spots).find((k) => d.spots[k] === state)); };
   const size = () => { d = small.matches ? all.small : all.big; state = d.spots.accounts; at = 0; draw(d.states[state].f); fit(); if (!playing) rest(); };
   const play = () => { clearTimeout(timer); if (!playing || !seen) return; const [f, ms, k] = d.demo[at]; draw(f); light(k); at = (at + 1) % d.demo.length; timer = setTimeout(play, ms); };
-  const take = () => { if (playing) { playing = false; clearTimeout(timer); } who.textContent = 'You have the keys'; box.classList.add('yours'); };
+  const take = () => { if (playing) { playing = false; clearTimeout(timer); } who.textContent = 'You have the keys'; box.classList.add('taken'); };
   const key = (k) => { take(); const to = d.states[state].k[k]; if (to !== undefined) state = to; rest(); };
   for (const s of spots) s.onclick = (e) => { take(); state = d.spots[s.dataset.spot]; rest(); if (e.detail) glass.focus({ preventScroll: true }); };
   for (const b of box.querySelectorAll('[data-key]')) b.onclick = () => key(b.dataset.key);
