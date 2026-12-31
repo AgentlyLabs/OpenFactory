@@ -454,7 +454,7 @@ function sidebar({ view, chat, chats = [], accounts = [], side, line = 0 }, { fa
 /** The accounts that can go on with a chat somebody else answered, the one with the most room first, and what a message to each would go with. */
 export const others = (c, accounts = []) => accounts.filter((a) => a.name !== c?.turns.at(-1)?.account && canChat(a.agent) && !['out', 'gone', 'late'].includes(a.state)).map((a) => ({ a, used: worst(a) })).sort((a, b) => (a.used < 0) - (b.used < 0) || a.used - b.used)
   .map(({ a, used }) => { const { model, alone } = goesOn(c, a); return { account: a.name, used, model, alone }; });
-export const talkingTo = ({ chats = [], chat, accounts = [], next, model, alone: wished, aloneFor, up, room, high, note, draft = '', caret = draft.length, now = Date.now(), set, awake, stopping }) => {
+export const talkingTo = ({ chats = [], chat, accounts = [], next, model, alone: wished, up, room, high, note, draft = '', caret = draft.length, now = Date.now(), set, awake, stopping }) => {
   const c = chats.find((x) => x.id === chat);
   const waits = c?.waits ?? [];
   const t = c?.turns.at(-1);
@@ -469,8 +469,8 @@ export const talkingTo = ({ chats = [], chat, accounts = [], next, model, alone:
   const front = held && !draft.trim() ? cards[0] : null;
   const same = front && !asked ? front : null;
   const account = toldBy(accounts.find((a) => a.name === (front ? (same ?? c).account : next ?? c?.account)), c?.turns, now);
-  // The right to work by itself holds for the account it was given to, whoever answers next and however that came about.
-  const alone = aloneFor === undefined || aloneFor === account?.name ? wished : undefined;
+  // The right to work by itself is kept by account, so it never reaches another one, whoever answers next and however that came about.
+  const alone = wished?.[account?.name];
   const { model: use, alone: by } = same ?? goesOn(c, account, front ? { alone } : { model, alone });
   // Near the end of a plan the person is asked, once for each message, and the ones with most room are offered. Nothing moves by itself.
   const goal = front ? toldBy(front.of, c?.turns, now) : account;

@@ -586,7 +586,7 @@ test('a card shows what is stored, and a later choice is stored with it', () => 
   const said = { state: 'in', agent: 'claude-code', limits: [] };
   const to = (more) => talkingTo({ chats: [{ ...chatOf(id), account: 'a', turns: [{ n: 1, account: 'a', model: 'old', alone: true, done: true, items: [] }] }], chat: id, accounts: [{ ...said, name: 'a' }, { ...said, name: 'b' }], ...more });
   const card = (t) => t.waits.map((w) => [w.account, w.model, w.alone])[0];
-  assert.deepEqual([card(to()), card(to({ next: 'b', model: 'x', alone: true }))], [['a', 'm', false], ['a', 'm', false]]);
+  assert.deepEqual([card(to()), card(to({ next: 'b', model: 'x', alone: { b: true } }))], [['a', 'm', false], ['a', 'm', false]]);
   changeWait(id, n, { account: 'b', model: 'x', alone: true }); changeWait(id, n, { account: 'b', model: 'y' });
   assert.deepEqual([card(to()), to().account.name, to().model], [['b', 'y', false], 'b', 'y']);
 }));
@@ -643,6 +643,8 @@ test('the right to work by itself stays with the agent it was given to', posix, 
   await s.until(/in its sandbox, can't ask/);
   await s.type('second'); await s.key(ENTER);
   await s.until(/❯ second[^]*Done\./);
+  await s.type('/account'); await s.key(ENTER);
+  await s.until(/works by itself/); // the choice for the first agent still stands
   assert.ok(!calls().at(-1).args.includes('--approve-for-me'), calls().at(-1).args.join(' '));
 }));
 
@@ -651,11 +653,11 @@ test('shift tab while one agent asks changes nothing on a message that waits for
   waitIn(id, { text: 'one', account: 'b', model: '' });
   const wants = [{ what: 'touch x', rule: 'Bash(touch x)' }];
   const to = (more) => talkingTo({ chats: [{ ...chatOf(id), account: 'a', turns: [{ n: 1, account: 'a', done: true, items: [], wants }] }], chat: id, accounts: [{ state: 'in', agent: 'claude-code', limits: [], name: 'a' }, { state: 'in', agent: 'opencode', limits: [], name: 'b' }], ...more });
-  assert.deepEqual([to().apart, to().free.of.name, to().free.stored, to().free.alone, to({ alone: true }).free.alone], [true, 'a', false, false, true]);
+  assert.deepEqual([to().apart, to().free.of.name, to().free.stored, to().free.alone, to({ alone: { a: true } }).free.alone], [true, 'a', false, false, true]);
 }));
 
 test('a right given to one account never holds for another that answers next', () => alone0(() => {
   const accounts = ['a', 'b'].map((name) => ({ state: 'in', agent: name === 'a' ? 'claude-code' : 'opencode', limits: [], name }));
-  const by = (account, more) => talkingTo({ chats: [{ id: 'c', account, waits: [], turns: [{ n: 1, account, done: true, items: [] }] }], chat: 'c', accounts, alone: true, aloneFor: 'a', ...more }).alone;
+  const by = (account, more) => talkingTo({ chats: [{ id: 'c', account, waits: [], turns: [{ n: 1, account, done: true, items: [] }] }], chat: 'c', accounts, alone: { a: true }, ...more }).alone;
   assert.deepEqual([by('a'), by('b'), by('a', { next: 'b' }), by('b', { next: 'a' })], [true, false, false, true]);
 }));

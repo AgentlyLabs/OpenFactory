@@ -416,7 +416,9 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     };
     let spent = false; // what stood in the field was a command, so it is no draft
     let yes; // a y that waits a moment, in case a word follows
-    const allow = (c, who, may) => { say(c.id, { account: who.name, text: `You may do this now:\n${may.map((x) => x.what).join('\n')}\nGo on.`, model: shown().model, alone: shown().alone, allow: may.map((x) => x.rule) }); state = { ...state, up: 0, alone: undefined, model: undefined }; };
+    /** What was chosen with shift tab for the other accounts: a message uses up only the choice for its own. */
+    const without = (name) => Object.fromEntries(Object.entries(state.alone ?? {}).filter(([n]) => n !== name));
+    const allow = (c, who, may) => { say(c.id, { account: who.name, text: `You may do this now:\n${may.map((x) => x.what).join('\n')}\nGo on.`, model: shown().model, alone: shown().alone, allow: may.map((x) => x.rule) }); state = { ...state, up: 0, alone: without(who.name), model: undefined }; };
     const able = () => answering(state.accounts, state.view === 'home' ? 'box' : 'chat');
     const after = (names, now) => names[(names.indexOf(now) + 1) % names.length];
     /** Who answers next, on which model: for the box of the first page, or for the open chat. */
@@ -553,7 +555,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       const recall = (n) => { const text = mine[n] ?? ''; state = { ...state, draft: text, caret: text.length, recall: n < mine.length ? n : undefined }; };
       switch (does) {
         case 'delete': if (sure) drop(state.chat); else state = { ...state, sure: true }; break;
-        case 'alone': if (free.can && !quick) { if (!free.stored || !store({ alone: !free.alone }) || apart) state = { ...state, alone: !free.alone, aloneFor: free.of.name }; } break;
+        case 'alone': if (free.can && !quick) { if (!free.stored || !store({ alone: !free.alone }) || apart) state = { ...state, alone: { ...state.alone, [free.of.name]: !free.alone } }; } break;
         case 'leave': state = settle({ ...state, view: 'chats', chat: undefined, model: undefined, open: null, note: undefined, on: `chat:${state.chat}` }); break;
         case 'fold': if (hasSide(dims().width)) state = { ...state, menu: !state.menu }; else state = { ...state, note: 'The menu needs a window of 100 letters or more. /chats, /accounts and /factories lead there too' }; break;
         case 'menu': if (!draft && hasSide(dims().width)) state = { ...state, side: true }; else wrote(edit({ text: draft, caret }, '', k)); break;
@@ -589,8 +591,9 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
             if (!now0.account) throw new Error('This account is not here any more. /account picks another');
             const m = { text: draft.trim(), account: now0.account.name, model: now0.model, alone: now0.alone };
             if (c.running) waitIn(c.id, m); else say(c.id, m);
+            state = { ...state, ...FRESH, alone: without(m.account) };
           }
-          state = { ...state, ...FRESH }; readChats(true);
+          readChats(true);
           break;
         default: { const t = edit({ text: draft, caret }, char === '\t' || char === ' ' ? ' ' : clean(char ?? ''), k === 'tab' ? undefined : k); if (t) wrote(t); }
       }
