@@ -1,38 +1,42 @@
-// The light behind the page: it glides from one side to the other as the page scrolls, takes the colour of the part that is on the screen, and leans
-// towards the pointer. On a touch screen it moves only when a new part comes in. With reduced motion it stands still.
+// The light behind the page is one furnace. It starts behind the logo, sinks to the bottom edge with the first scroll and stays there, turning slowly from
+// pink to plum on the way down. Scrolling makes it swell and throw sparks, and the pointer lights the blocks it passes. Nothing moves when nobody does.
 (() => {
-  const PARTS = { hero: ['pink', 0.76, 0.4], screen: ['rose', 0.2, 0.5], does: ['berry', 0.82, 0.45], blocks: ['plum', 0.16, 0.5], files: ['rose', 0.84, 0.5], rooms: ['violet', 0.2, 0.45], questions: ['pink', 0.8, 0.55],
-    top: ['pink', 0.74, 0.4], 'factory-json': ['violet', 0.2], roles: ['pink', 0.8], workflows: ['plum', 0.2], schedules: ['violet', 0.8], extensions: ['rose', 0.2], rules: ['berry', 0.8], board: ['plum', 0.2], limits: ['berry', 0.8], standard: ['rose', 0.2], numbers: ['violet', 0.8], departments: ['plum', 0.2], commands: ['rose', 0.8], yours: ['pink', 0.5] };
-  const parts = [...document.querySelectorAll('main section[id], main > section, footer')].map((el) => ({ el, of: PARTS[el.id || el.classList[0]] ?? ['pink', 0.5, 0.7] }));
-  if (!parts.length) return;
   const sky = document.createElement('div'); sky.className = 'sky'; sky.setAttribute('aria-hidden', 'true');
-  const light = (name) => { const el = document.createElement('div'); el.className = name; const by = Object.fromEntries(['pink', 'plum', 'rose', 'berry', 'violet'].map((c) => { const i = document.createElement('i'); i.className = c; el.append(i); return [c, i]; })); sky.append(el); return { el, by }; };
-  const near = light('near'), far = light('far'); document.body.prepend(sky);
-  const paint = (one, mix) => { for (const c in one.by) { const o = mix[c] ?? 0, el = one.by[c].style; el.opacity = o; el.visibility = o > 0.004 ? 'visible' : 'hidden'; } };
-  const put = (one, x, y) => { one.el.style.transform = `translate3d(${(x * innerWidth).toFixed(1)}px,${(y * innerHeight).toFixed(1)}px,0)`; };
-  const show = (a, b, t, dx = 0, dy = 0) => {
-    const [ca, xa, ya = 0.5] = a, [cb, xb, yb = 0.5] = b, x = xa + (xb - xa) * t, y = ya + (yb - ya) * t;
-    paint(near, ca === cb ? { [ca]: 1 } : { [ca]: 1 - t, [cb]: t }); paint(far, ca === cb ? { [ca]: 1 } : { [cb]: 1 - t, [ca]: t });
-    put(near, x + dx, y + dy); put(far, 1 - x - dx * 0.6, 1.1 - y - dy * 0.6);
+  sky.innerHTML = '<i class="lamp"></i><i class="fire"></i><i class="fire late"></i><canvas></canvas>'; document.body.prepend(sky);
+  const [lamp, fire, late, canvas] = sky.children, root = document.documentElement, clamp = (x) => Math.min(1, Math.max(0, x)), ease = (t) => t * t * (3 - 2 * t);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
+  const light = (y, heat) => {
+    const gone = ease(clamp(y / (innerHeight * 0.9))), way = clamp(y / Math.max(1, root.scrollHeight - innerHeight));
+    lamp.style.opacity = 1 - gone; lamp.style.transform = `translate3d(${-gone * 14}vw,${gone * 46}vh,0)`;
+    const size = `translate3d(0,${(1 - gone) * 34}%,0) scale(${1 + heat * 0.08},${1 + heat * 0.32})`, glow = (0.35 + 0.65 * gone) * (0.8 + heat * 0.2);
+    fire.style.transform = late.style.transform = size; fire.style.opacity = glow * (1 - way * 0.75); late.style.opacity = glow * way;
   };
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (still || matchMedia('(pointer: coarse)').matches) {
-    show(parts[0].of, parts[1].of, 0); if (still) return;
-    requestAnimationFrame(() => sky.classList.add('drifts'));
-    const seen = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { const i = parts.findIndex((p) => p.el === e.target); show(parts[i].of, parts[Math.min(i + 1, parts.length - 1)].of, 0); } }, { rootMargin: '-50% 0px -49% 0px' });
-    for (const p of parts) seen.observe(p.el); return;
-  }
-  let at = scrollY, mx = 0, my = 0, px = 0, py = 0, busy = false;
-  const measure = () => { for (const p of parts) { const r = p.el.getBoundingClientRect(); p.a = r.top + scrollY; p.b = r.bottom + scrollY; } wake(); };
-  const draw = () => {
-    const eye = at + innerHeight * 0.5; let i = parts.findIndex((p) => eye < p.b); if (i < 0) i = parts.length - 1;
-    // Inside a part the light stays its own colour, and in the last stretch it goes over to the next one.
-    const p = parts[i], next = parts[Math.min(i + 1, parts.length - 1)], room = Math.min(innerHeight * 0.6, (p.b - p.a) * 0.4), t = Math.min(1, Math.max(0, (eye - (p.b - room)) / room));
-    show(p.of, next.of, t * t * (3 - 2 * t), px * 0.07, py * 0.07 - Math.sin((eye - p.a) / Math.max(1, p.b - p.a) * Math.PI) * 0.12);
+  if (still) { light(innerHeight * 0.4, 0); return; }
+  const CELL = 22, cells = new Map(), pen = canvas.getContext('2d'); let sharp = 1, at = scrollY, last = scrollY, heat = 0, busy = false, px = -1, py = -1, before = performance.now();
+  const warm = (cx, cy, by, max = 1) => { const k = `${cx},${cy}`, c = cells.get(k); if (c) c.h = Math.min(max, c.h + by); else if (cells.size < 420) cells.set(k, { cx, cy, h: Math.min(max, by), tone: Math.random() }); };
+  const fit = () => { sharp = Math.min(2, devicePixelRatio || 1); canvas.width = innerWidth * sharp; canvas.height = innerHeight * sharp; wake(); };
+  const paint = (dt) => {
+    pen.setTransform(sharp, 0, 0, sharp, 0, 0); pen.clearRect(0, 0, innerWidth, innerHeight);
+    for (const [k, c] of cells) {
+      c.h -= dt * (c.up ? 0.55 : 0.8); if (c.up) c.lift = (c.lift ?? 0) + dt * c.up; if (c.h <= 0) { cells.delete(k); continue; }
+      const y = c.cy * CELL - scrollY - (c.lift ?? 0); if (y < -CELL || y > innerHeight) continue;
+      const s = (CELL - 5) * (c.up ? 0.5 : 0.7 + 0.3 * c.h); pen.fillStyle = `rgba(${c.tone > 0.72 ? '190,122,236' : '240,120,190'},${(ease(clamp(c.h)) * (c.up ? 0.6 : 0.26)).toFixed(3)})`;
+      pen.fillRect(c.cx * CELL + (CELL - s) / 2, y + (CELL - s) / 2, s, s);
+    }
   };
-  const step = () => { at += (scrollY - at) * 0.09; px += (mx - px) * 0.05; py += (my - py) * 0.05; busy = Math.abs(scrollY - at) > 0.5 || Math.abs(mx - px) > 0.002 || Math.abs(my - py) > 0.002; draw(); if (busy) requestAnimationFrame(step); };
-  const wake = () => { if (!busy) { busy = true; requestAnimationFrame(step); } };
-  addEventListener('scroll', wake, { passive: true }); addEventListener('resize', measure); addEventListener('load', measure);
-  addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; wake(); }, { passive: true });
-  new ResizeObserver(measure).observe(document.body); measure();
+  const step = (now) => {
+    const dt = Math.min(0.05, (now - before) / 1000); before = now; const moved = Math.abs(scrollY - last); last = scrollY;
+    at += (scrollY - at) * (1 - Math.exp(-dt * 7)); heat += (clamp(moved / 60) - heat) * (1 - Math.exp(-dt * (moved ? 6 : 1.8)));
+    if (!touch && heat > 0.12 && Math.random() < heat * dt * 34) { const cx = Math.floor(((Math.random() + Math.random()) / 2) * innerWidth / CELL), cy = Math.floor((scrollY + innerHeight - 8) / CELL); cells.set(`s${now}`, { cx, cy, h: 1, tone: Math.random(), up: 90 + Math.random() * 150 }); }
+    light(at, heat); if (!touch) paint(dt); busy = cells.size > 0 || heat > 0.004 || Math.abs(scrollY - at) > 0.5; if (busy) requestAnimationFrame(step);
+  };
+  const wake = () => { if (!busy) { busy = true; before = performance.now(); requestAnimationFrame(step); } };
+  addEventListener('scroll', wake, { passive: true }); addEventListener('resize', touch ? wake : fit);
+  if (touch) { canvas.remove(); wake(); return; }
+  addEventListener('pointermove', (e) => {
+    const x = e.clientX, y = e.clientY + scrollY; if (px < 0) { px = x; py = y; } const far = Math.hypot(x - px, y - py), n = Math.min(14, Math.ceil(far / CELL));
+    for (let i = 1; i <= n; i++) { const cx = Math.floor((px + (x - px) * i / n) / CELL), cy = Math.floor((py + (y - py) * i / n) / CELL); warm(cx, cy, 0.7); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (Math.random() < 0.45) warm(cx + dx, cy + dy, 0.35, 0.7); }
+    px = x; py = y; wake();
+  }, { passive: true });
+  fit();
 })();
