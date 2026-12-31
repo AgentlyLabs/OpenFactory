@@ -211,7 +211,7 @@ one that takes longer than 5 seconds.
 - **It catches mistakes, and no one who wants to get around it.** A script can do what the command may not, and a command can write a file without the edit being seen before. What must never happen needs a lock at the place where it happens: a protected
   branch, a database user without that right.
 - **Some AIs wait for your yes** before they run a project's hook, and `openfactory rules` says what to do. Codex passes a hook over until you allowed it, and always in a step that OpenFactory starts.
-- **On Windows, Codex and Antigravity CLI hold no rule before it happens,** as far as we know: nobody could try their hook there. The look at the files after a step is the same.
+- **On Windows, Codex, Antigravity CLI and Kiro CLI hold no rule before it happens,** as far as we know: nobody could try their hook there. The look at the files after a step is the same.
 - **A fault stops nobody.** A page the script can't read refuses nothing, and `openfactory check` finds it. After a step only files are compared that Git doesn't ignore, and none in a repo inside this one.
 - **A project in a folder of a bigger repo:** its rules hold for the files in that folder, and the rules at the top of the repo hold too. A step works at the top of the repo, where an AI doesn't see the hook settings of a folder below. So there `Command` and `Decides`
   aren't held, and `Edit` is found after a step that you started from that folder.

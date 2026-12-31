@@ -11,7 +11,7 @@ import { waitFor } from './wait.mjs';
 const top = fs.mkdtempSync(path.join(os.tmpdir(), 'of-more-'));
 process.env.OPENFACTORY_HOME = path.join(top, 'of');
 const { answerOf, canAlone, canChat, chatOf, newChatIn, send } = await import('../src/chats.mjs');
-const { askAccount, fromBilling, fromGroups, kinds } = await import('../src/accounts.mjs');
+const { askAccount, fromBilling, fromGroups, kinds, openWith } = await import('../src/accounts.mjs');
 const { AGENTS } = await import('../src/agents.mjs');
 const { mayWords } = await import('../src/who.mjs');
 const lines = (...l) => l.map((x) => JSON.stringify(x)).join('\n');
@@ -67,6 +67,13 @@ test('Kiro CLI: a new file, a command it was not allowed, and a skill', () => {
   assert.deepEqual(end.items, [{ kind: 'diff', file: 'b.txt', minus: [], plus: ['hi'], id: 't1', state: 'done' }, { kind: 'did', what: 'Create made.txt', id: 't2', state: 'failed' }, { kind: 'did', what: 'Load skill: codeword', id: 't3', state: 'done' }]);
 });
 
+test('Kiro CLI: a command that a hook refused is shown, and what a helper of its own says is not its answer', () => {
+  const helper = { _meta: { kiro: { agentSubtaskId: 'h1' } } };
+  const end = answerOf('kiro-cli', lines(kiroSays('Step 1'), kiro({ sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'failed', title: 'Run Command', rawInput: { command: 'touch no.txt', description: 'touch no.txt' } }), kiroSays('It was blocked.'),
+    kiro({ sessionUpdate: 'tool_call', toolCallId: 't2', title: 'Sub-agent: general-task-execution', rawInput: { name: 'general-task-execution', prompt: 'Read a.txt' }, ...helper }), kiro({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'The file says hi' }, ...helper }), kiro({ sessionUpdate: 'tool_call_update', toolCallId: 't2', status: 'completed', ...helper }), kiroSays('Done.'), kiroEnds), '/p');
+  assert.deepEqual(end.items, [{ kind: 'text', text: 'Step 1' }, { kind: 'did', what: 'touch no.txt', id: 't1', state: 'failed' }, { kind: 'text', text: 'It was blocked.' }, { kind: 'did', what: 'Sub-agent: general-task-execution', id: 't2', state: 'done' }, { kind: 'text', text: 'Done.' }]);
+});
+
 test('Kiro CLI: an end that failed keeps its words, and one without an end is not done', () => {
   const wrong = (message, sessionId = null) => ({ type: 'runError', data: { sessionId, stage: 'init', message } });
   const gone = answerOf('kiro-cli', lines(wrong("Session '0' not found")));
@@ -75,10 +82,14 @@ test('Kiro CLI: an end that failed keeps its words, and one without an end is no
   assert.deepEqual([cut.items, cut.error, cut.session, cut.done], [[{ kind: 'text', text: 'A mill' }], 'the run was ended by a signal', 'sess_1', false]);
   assert.equal(answerOf('kiro-cli', lines(kiroSays('A mill'))).done, false);
   assert.equal(answerOf('kiro-cli', lines({ ...kiroEnds, data: { ...kiroEnds.data, stopReason: 'refusal' } })).error, 'It declined to answer');
+  assert.equal(answerOf('kiro-cli', lines({ ...kiroEnds, data: { ...kiroEnds.data, stopReason: 'cancelled' } })).error, 'It was stopped');
+  assert.equal(answerOf('kiro-cli', lines(kiroSays('A'), wrong('gone'))).session, 'sess_1');
+  for (const stopReason of ['end_turn', 'constructor', '__proto__', 7, null]) assert.equal(answerOf('kiro-cli', lines({ ...kiroEnds, data: { ...kiroEnds.data, stopReason } })).error, null);
 });
 
 test('Kiro CLI: always its newer engine, and an ordinary chat allows no tool that changes something', () => {
-  const { ask } = AGENTS.find((a) => a.id === 'kiro-cli').chat;
+  const { ask, open: first } = AGENTS.find((a) => a.id === 'kiro-cli').chat;
+  assert.deepEqual([ask.last, first], [['--output-format', 'stream-json'], ['chat', '--v3']]);
   for (const way of [ask.first, ask.next, ask.alone.first, ask.alone.next]) assert.ok(way.includes('--v3'));
   for (const way of [ask.first, ask.next]) assert.deepEqual(way.filter((x) => /trust/.test(x)), ['--trust-tools=disclose_context']);
   assert.equal(mayWords('kiro-cli', false), "by its own rules, can't ask");
@@ -140,6 +151,8 @@ test('the programs are asked and answer in their own way', { skip: process.platf
     assert.deepEqual([one[0], two[0], one[1] === two[1]], ['--always-approve "hi"', 'and now?', true]);
     make('kiro-cli', `if(a[0]==='whoami')process.exit(1);const say2=(type,data)=>say({type,data:{sessionId:'sess_9',...data}});say2('sessionUpdate',{update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:fs.readFileSync(0,'utf8')+' '+(a[a.indexOf('--resume-id')+1]==='sess_9')}}});say2('runFinished',{stopReason:'end_turn'})`);
     assert.equal((await askAccount(row('kiro-cli', 'kiro-cli'))).state, 'out');
+    // Its own app takes a model only behind the word chat.
+    assert.deepEqual([openWith(row('kiro-cli', 'kiro-cli'), { model: 'auto' }).args, openWith(row('kiro-cli', 'kiro-cli'), { signIn: true }).args], [['chat', '--v3', '--model', 'auto'], ['login']]);
     assert.deepEqual(await talk('kiro-cli', 'kiro-cli', '--trust-all-tools "hi"'), [['--trust-all-tools "hi" false', 'sess_9'], ['and now? true', 'sess_9']]);
     assert.deepEqual(await talk('antigravity', 'agy', 'line one\n{"event":"x"}'), [['line one\n{"event":"x"} false', 'c9'], ['and now? true', 'c9']]);
   } finally { process.env.PATH = old; }

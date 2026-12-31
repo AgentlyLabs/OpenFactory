@@ -402,3 +402,28 @@ test('a file name made to keep the audit busy does not', () => {
   for (const c of [name, `node ${name}`]) audit(project({ 'package.json': pkg, '.github/workflows/w.yml': `on: push\njobs:\n  t:\n    steps:\n      - run: ${c}\n` }));
   assert.ok(Date.now() - before < 5000);
 });
+
+const hooked = (more = {}) => ({ '.kiro/hooks/a.json': { version: 'v1', hooks: [{ name: 'a', trigger: 'PreToolUse', action: { type: 'command', command: 'node scripts/a.js' }, ...more }] }, 'scripts/a.js': 'x' });
+test('Kiro CLI: a hook stops something only when it is on, runs a program, and the program is there', () => {
+  const safe = (files) => row(audit(project({ 'AGENTS.md': '# x', ...files })), 'safety').state;
+  assert.equal(safe(hooked()), 'pass');
+  assert.equal(safe(hooked({ enabled: false })), 'fail');
+  assert.equal(safe(hooked({ trigger: 'PostToolUse' })), 'fail');
+  assert.equal(safe(hooked({ action: { type: 'agent', prompt: 'Take care' } })), 'fail');
+  assert.equal(safe({ '.kiro/agents/reviewer.json': { permissions: { rules: [{ capability: 'shell', effect: 'deny' }] } } }), 'fail'); // that holds for this agent only
+  const dead = (files) => of(audit(project({ 'AGENTS.md': '# x', ...files })), 'dead-hook').length;
+  assert.deepEqual([dead({ '.kiro/hooks/a.json': hooked()['.kiro/hooks/a.json'] }), dead(hooked()), dead({ 'web/.kiro/hooks/a.json': hooked()['.kiro/hooks/a.json'], 'web/scripts/a.js': 'x' })], [1, 0, 0]);
+});
+
+test('Kiro CLI: its tools count, those of a package do not, and its reviewer is found in each form', () => {
+  const mcp = { mcpServers: { github: { command: 'x' } } };
+  const tools = (file) => audit(project({ 'AGENTS.md': '# x', [file]: mcp })).facts.tools;
+  assert.deepEqual([tools('.kiro/settings/mcp.json'), tools('.cursor/mcp.json'), tools('web/.kiro/settings/mcp.json')], [['github'], ['github'], []]);
+  for (const f of ['reviewer.md', 'reviewer.json', 'team/reviewer.md']) assert.equal(row(audit(project({ 'AGENTS.md': '# x', [`.kiro/agents/${f}`]: f.endsWith('.md') ? '---\nname: reviewer\n---\nReview.' : { name: 'reviewer' } })), 'second-review').state, 'pass', f);
+});
+
+test('Kiro CLI: plans in .kiro/specs alone say nothing about who works here', () => {
+  const alone = (files) => ids(audit(project({ 'CLAUDE.md': '# x', ...files }))).filter((id) => !ids(audit(project({ 'CLAUDE.md': '# x' }))).includes(id));
+  assert.deepEqual(alone({ '.kiro/specs/login/requirements.md': '# Login' }), []);
+  assert.notDeepEqual(alone({ '.kiro/steering/product.md': '# Product' }), []); // Kiro is in use here, and never sees CLAUDE.md
+});

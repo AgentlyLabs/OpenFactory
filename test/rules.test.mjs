@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { AGENTS } from '../src/agents.mjs';
 import { audit } from '../src/audit.mjs';
 import { commandsIn, readRule, refusedCommand, refusedFile, rulesFrom, VERSION } from '../src/hold.mjs';
-import { script, scriptIs, toRules } from '../src/rules.mjs';
+import { script, scriptIs, toRules, wired } from '../src/rules.mjs';
 import { CLI, ROOT, commit, complete, project } from './helpers.mjs';
 
 const posix = { skip: process.platform === 'win32' };
@@ -219,7 +219,8 @@ test('"rules --write" adds the script and one line for each AI in use, beside wh
   assert.deepEqual(JSON.parse(read(dir, '.cursor/hooks.json')), { version: 1, hooks: { stop: [{ command: 'x' }], preToolUse: [{ matcher: 'Shell|Write|Delete', command: 'node factory/hold.mjs', timeout: 15 }] } });
   // Without a matcher: Kiro CLI let a command through with each one that looked right.
   const kiro = JSON.parse(read(dir, '.kiro/hooks/openfactory.json'));
-  assert.deepEqual([kiro.version, kiro.hooks.length, kiro.hooks[0].trigger, 'matcher' in kiro.hooks[0]], ['v1', 1, 'PreToolUse', false]);
+  assert.deepEqual([kiro.version, kiro.hooks.length, kiro.hooks[0].trigger, 'matcher' in kiro.hooks[0], kiro.hooks[0].action.command, kiro.hooks[0].timeout], ['v1', 1, 'PreToolUse', false, 'node factory/hold.mjs', 15]);
+  for (const [change, is] of [[{}, 'yes'], [{ enabled: false }, 'off'], [{ trigger: 'PostToolUse' }, 'no']]) assert.equal(wired(AGENTS.find((a) => a.id === 'kiro-cli'), 'factory', JSON.stringify({ hooks: [{ ...kiro.hooks[0], ...change }] })), is);
   const all = files.map((f) => read(dir, f));
   const again = cli(dir, 'rules', '--write');
   assert.match(again.stdout, /^Nothing to add/);

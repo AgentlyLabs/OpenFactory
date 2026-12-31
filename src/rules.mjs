@@ -55,9 +55,8 @@ export const namesIt = (text, home) => (text ?? '').split(`${home}/${SCRIPT}`).s
 export function wired({ holds }, home, text) {
   let all = {};
   try { if (text.trim()) all = JSON.parse(text); } catch { return 'fault'; }
-  const its = at(all, holds.at);
-  const ours = Array.isArray(its) && its.some((e) => namesIt(JSON.stringify(e), home) && [undefined, '', '*', holds.entry.matcher].includes(e.matcher));
-  return holds.off && at(all, holds.off.at) === holds.off.is ? 'off' : ours ? 'yes' : 'no';
+  const ours = [at(all, holds.at)].flat().filter((e) => namesIt(JSON.stringify(e), home) && [undefined, '', '*', holds.entry.matcher].includes(e.matcher) && e.trigger === holds.entry.trigger);
+  return (holds.off && at(all, holds.off.at) === holds.off.is) || (ours.length && ours.every((e) => e.enabled === false)) ? 'off' : ours.length ? 'yes' : 'no';
 }
 
 // Where the value under these keys stands in a text of JSON, or the last of them that is there: { deep, from, to }.
