@@ -19,7 +19,7 @@ OpenFactory itself never pushes or merges, and an agent it starts here can't eit
 ## Follow a whole workflow
 
 ```bash
-openfactory run "Let people export their notes" --workflow feature --with claude --review-with codex
+openfactory run "Let people export their notes" --workflow feature --with claude-code --review-with codex
 ```
 
 It takes a page of `factory/workflows/` and goes from step to step. Each step gets a fresh agent, which reads its role and that page, does its one
@@ -104,7 +104,7 @@ The agent that did the newest step goes on in its own session, in the same folde
 
 ```bash
 openfactory task "Refuse an empty note" --workflow bug
-openfactory start builder --count 2 --with claude
+openfactory start builder --count 2 --with claude-code
 openfactory start reviewer --with codex
 openfactory tasks
 ```

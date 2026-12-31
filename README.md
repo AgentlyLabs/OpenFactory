@@ -188,7 +188,7 @@ A fresh agent does each step, and it stops before the merge: that is for you or 
 
 ```bash
 openfactory task "Refuse an empty note" --workflow bug
-openfactory start builder --with claude
+openfactory start builder --with claude-code
 openfactory start reviewer --with codex
 ```
 
