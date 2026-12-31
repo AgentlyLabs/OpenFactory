@@ -86,10 +86,11 @@
 
   // Agently Rooms: the app itself, to click around in. It loads when it is near, the picture stands there until it has drawn, and it keeps still while nobody sees it.
   const shots = all('.shots button'), app = $('.app'), fr = app && $('iframe', app); if (fr) {
-    const LEFT = { canvas: 0, rooms: 0, agents: 0, brain: 0, artifacts: 0, market: 0 }, tell = (m) => fr.contentWindow?.postMessage(m, location.origin === 'null' ? '*' : location.origin); let ready = false, want = null, seen = true;
+    const LEFT = { canvas: 0, rooms: 0, agents: 0, brain: 0, artifacts: 0, market: 0 }, tell = (m) => fr.contentWindow?.postMessage(m, location.origin === 'null' ? '*' : location.origin); let ready = false, want = 'rooms', seen = true;
     // On a phone the window keeps its size and is swiped sideways.
     const fit = () => { const w = app.clientWidth, small = w < 700, wide = small ? 1120 : 1440, by = small ? 0.76 : w / wide; fr.style.width = `${wide}px`; fr.style.height = `${small ? app.clientHeight / by : wide * 0.625}px`; fr.style.transform = `scale(${by})`; fr.parentNode.style.width = small ? `${wide * by}px` : ''; }, slide = (to) => { if (app.scrollWidth > app.clientWidth + 9) app.scrollTo({ left: app.scrollWidth * LEFT[to], behavior: 'smooth' }); }; fit(); new ResizeObserver(fit).observe(app);
-    addEventListener('message', (e) => { if (e.source !== fr.contentWindow) return; const m = e.data?.agently; if (m === 'ready') { ready = true; if (want) tell({ agently: 'go', to: want }); tell({ agently: 'still', on: !seen }); fr.classList.add('in'); if (!want) app.scrollLeft = 0; } });
+    addEventListener('message', (e) => { if (e.source !== fr.contentWindow) return; const m = e.data?.agently; if (m === 'ready') { ready = true; if (want) tell({ agently: 'go', to: want }); tell({ agently: 'still', on: !seen }); setTimeout(() => fr.classList.add('in'), 250); }
+      if (m === 'at') { const b = shots.find((s) => s.dataset.to === e.data.to); if (b) { want = b.dataset.to; pressed(shots, b); } } });
     new IntersectionObserver(([e], me) => { if (e.isIntersecting) { fr.src = fr.dataset.src; me.disconnect(); } }, { rootMargin: '900px' }).observe(app);
     new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (ready) tell({ agently: 'still', on: !seen }); }).observe(app);
     shots.forEach((b) => b.addEventListener('click', () => { pressed(shots, b); want = b.dataset.to; slide(want); if (ready) tell({ agently: 'go', to: want }); }));
