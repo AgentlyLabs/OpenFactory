@@ -71,7 +71,7 @@
         if (!yes) { set('Not yet'); work.querySelector('.ask p').outerHTML = '<p class="end">Nothing went live. The work is kept until you want it.</p>'; mode('ask', 'done'); said.textContent = 'Nothing went live.'; return; } mode('ask', 'done');
       }
       mode('live', 'on', 900); live.add(key); site.classList.add(`is-${key}`); await wait(900);
-      show('live', job.name, 'Live', `<div class="ask"><h4>${gone ? 'Live, but the damage is done.' : 'It’s live.'}</h4><p class="end">${gone ? `${job.lost} Turn on “Block what can’t be undone” and run it again.` : `One command was ${own.refuse ? 'blocked' : 'let through'} and one mistake was caught on the way. Click a step above to see its work.`}</p></div>`, gone ? 'bad' : 'good'); mode('live', 'done'); said.textContent = `${job.name} is live.`;
+      show('live', job.name, 'Live', `<div class="ask"><h4>${gone ? 'Live, but the damage is done.' : 'It’s live.'}</h4><p class="end">${gone ? `${job.lost} Turn on “Block what can’t be undone” and run it again.` : `One command was ${own.refuse ? 'blocked' : 'let through'} and one mistake was caught on the way. Click a step to see its work.`}</p></div>`, gone ? 'bad' : 'good'); mode('live', 'done'); said.textContent = `${job.name} is live.`;
     } catch (e) { if (e !== STOP) throw e; }
   };
   work.addEventListener('click', (e) => { const b = e.target.closest('.yes,.no'); if (b?.tagName === 'BUTTON') answer?.(b.classList.contains('yes')); });
