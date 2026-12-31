@@ -84,8 +84,16 @@
   hands.forEach((li, i) => { if (li.classList.contains('you')) { const p = $('p', li), q = p.textContent; tap(li, '', () => { const yes = p.textContent === q; p.textContent = yes ? 'Yes. Every agent after this one sees your answer.' : q; li.classList.toggle('yes', yes); }); return; }
     const more = document.createElement('div'), t = document.createElement('pre'); more.className = 'more-of'; t.textContent = LEFT[i]; more.append(t); li.append(more); li.setAttribute('aria-expanded', 'false'); tap(li, '', () => li.setAttribute('aria-expanded', li.classList.toggle('open'))); });
 
-  // Agently Rooms: one screen at a time, and only a click changes it.
-  const shots = all('.shots button'), screens = all('.app img'); shots.forEach((b, i) => b.addEventListener('click', () => { pressed(shots, b); screens.forEach((s, n) => s.classList.toggle('on', n === i)); }));
+  // Agently Rooms: the app itself, to click around in. It loads when it is near, the picture stands there until it has drawn, and it keeps still while nobody sees it.
+  const shots = all('.shots button'), app = $('.app'), fr = app && $('iframe', app); if (fr) {
+    const LEFT = { rooms: 0.2, agents: 0.2, canvas: 0, brain: 0.2, market: 0.04 }, tell = (m) => fr.contentWindow?.postMessage(m, location.origin === 'null' ? '*' : location.origin); let ready = false, want = null, seen = true;
+    // On a phone the window keeps its size and is swiped sideways.
+    const fit = () => { const w = app.clientWidth, small = w < 700, wide = small ? 1120 : 1360, by = small ? 0.76 : w / wide; fr.style.width = `${wide}px`; fr.style.height = `${small ? app.clientHeight / by : wide * 0.625}px`; fr.style.transform = `scale(${by})`; fr.parentNode.style.width = small ? `${wide * by}px` : ''; }, slide = (to) => { if (app.scrollWidth > app.clientWidth + 9) app.scrollTo({ left: app.scrollWidth * LEFT[to], behavior: 'smooth' }); }; fit(); new ResizeObserver(fit).observe(app);
+    addEventListener('message', (e) => { if (e.source !== fr.contentWindow) return; const m = e.data?.agently; if (m === 'ready') { ready = true; if (want) tell({ agently: 'go', to: want }); tell({ agently: 'still', on: !seen }); fr.classList.add('in'); if (!want) app.scrollLeft = app.scrollWidth * LEFT.rooms; } if (m === 'wheel') scrollBy({ top: e.data.by, behavior: 'instant' }); if (m === 'used') app.classList.add('used'); });
+    new IntersectionObserver(([e], me) => { if (e.isIntersecting) { fr.src = fr.dataset.src; me.disconnect(); } }, { rootMargin: '900px' }).observe(app);
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (ready) tell({ agently: 'still', on: !seen }); }).observe(app);
+    shots.forEach((b) => b.addEventListener('click', () => { pressed(shots, b); want = b.dataset.to; slide(want); if (ready) tell({ agently: 'go', to: want }); }));
+  }
 
   // Download: the line is copied at once, and the window says where it goes on this computer.
   const get = $('dialog.get'); if (get?.showModal) {
