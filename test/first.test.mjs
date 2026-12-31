@@ -661,3 +661,19 @@ test('a right given to one account never holds for another that answers next', (
   const by = (account, more) => talkingTo({ chats: [{ id: 'c', account, waits: [], turns: [{ n: 1, account, done: true, items: [] }] }], chat: 'c', accounts, alone: { a: true }, ...more }).alone;
   assert.deepEqual([by('a'), by('b'), by('a', { next: 'b' }), by('b', { next: 'a' })], [true, false, false, true]);
 }));
+
+test('taking the right back holds while a message goes to another account', posix, () => open({ claude: 'in', codex: 'in' }, { fresh: false }, async (s, { calls, over }) => {
+  await s.until(/✻ Claude/);
+  await s.type('ask me slow'); await s.key(ENTER);
+  await s.type('one'); await s.key(ENTER);
+  await s.key('\x1b[Z'); await s.until(/works by itself/); // for Claude, while a message waits
+  over('ask me slow');
+  await s.until(/Not sent, because it asked/);
+  await s.key('\x13');
+  await s.until(/one +⬡ ChatGPT/);
+  await s.key(ENTER);
+  await s.until(/❯ one +\n[^]*Done\.|❯ one +\n[^]*Red or blue/);
+  await s.type('/account'); await s.key(ENTER);
+  await s.until(/✻ Claude[^\n]*works by itself/);
+  assert.ok(!calls().at(-1).args.includes('--approve-for-me'));
+}));

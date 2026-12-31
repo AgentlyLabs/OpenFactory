@@ -330,11 +330,13 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       return t;
     };
     const works = (t) => t.running || t.lingers;
+    /** What was chosen with shift tab for the other accounts: a message uses up only the choice for its own. */
+    const without = (name) => Object.fromEntries(Object.entries(state.alone ?? {}).filter(([n]) => n !== name));
     const passOn = (to) => {
       standing(to);
       say(to.id, { ...to, handed: true });
       seen.add(to.id);
-      if (state.view === 'chat' && state.chat === to.id) state = { ...state, ...FRESH, draft: state.draft, caret: state.caret };
+      if (state.view === 'chat' && state.chat === to.id) state = { ...state, ...FRESH, alone: without(to.account), draft: state.draft, caret: state.caret };
     };
     // Called off: the person's own words are in the field again, before what they wrote since.
     const giveBack = ({ id, own, text }) => {
@@ -416,8 +418,6 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     };
     let spent = false; // what stood in the field was a command, so it is no draft
     let yes; // a y that waits a moment, in case a word follows
-    /** What was chosen with shift tab for the other accounts: a message uses up only the choice for its own. */
-    const without = (name) => Object.fromEntries(Object.entries(state.alone ?? {}).filter(([n]) => n !== name));
     const allow = (c, who, may) => { say(c.id, { account: who.name, text: `You may do this now:\n${may.map((x) => x.what).join('\n')}\nGo on.`, model: shown().model, alone: shown().alone, allow: may.map((x) => x.rule) }); state = { ...state, up: 0, alone: without(who.name), model: undefined }; };
     const able = () => answering(state.accounts, state.view === 'home' ? 'box' : 'chat');
     const after = (names, now) => names[(names.indexOf(now) + 1) % names.length];
@@ -584,7 +584,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
           if (quick || key?.shift) { wrote(put({ text: draft, caret }, '\n')); break; }
           if (!c || heldNow) break;
           if (state.stopping?.id === c.id) { state = { ...state, note: 'It is handed over in a moment. What you write stays here until then' }; break; }
-          if (!draft.trim()) { const w = shown().waits[0]; if (!c.running && w) { try { if (sendWait(c.id, w, (x) => sent(c.id, x))) state = { ...state, ...FRESH }; } finally { readChats(true); } } break; }
+          if (!draft.trim()) { const w = shown().waits[0]; if (!c.running && w) { try { if (sendWait(c.id, w, (x) => sent(c.id, x))) state = { ...state, ...FRESH, alone: without(w.account) }; } finally { readChats(true); } } break; }
           if (command(draft)) break;
           {
             const now0 = shown();
