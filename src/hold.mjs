@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = 1; // one more with each change of this file, so an older copy is found
+export const VERSION = 2; // one more with each change of this file, so an older copy is found
 const SECONDS = 5; // for a program that decides
 const MOST = 2000; // letters of a reason
 
@@ -220,9 +220,9 @@ export function about(input) {
   const command = Array.isArray(said) ? said.map((w) => (/^[\w./:=-]+$/.test(w) ? w : `'${String(w).replace(/'/g, "'\\''")}'`)).join(' ') : typeof said === 'string' ? said : undefined;
   const patch = [command, args.input, args.patch].find((t) => typeof t === 'string' && t.includes('*** Begin Patch'));
   if (patch && (/patch/i.test(tool) || commandsIn(patch).some((w) => nameOf(w[0].text) === 'apply_patch'))) return { files: [...patch.matchAll(/^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm)].map((m) => m[1]) };
-  if (command !== undefined) return { command };
-  const file = ['file_path', 'notebook_path', 'path', 'Path', 'filePath', 'target_file', 'TargetFile'].map((k) => args[k]).find((v) => typeof v === 'string');
-  return file && /edit|write|replace|delete|patch|create|move|rename/i.test(tool) ? { files: [file] } : {};
+  const files = ['file_path', 'notebook_path', 'path', 'Path', 'filePath', 'target_file', 'TargetFile', 'targetFile', 'sourcePath', 'destinationPath'].map((k) => args[k]).filter((v) => typeof v === 'string');
+  if (!files.length && typeof args.id === 'string' && /^create_?hook$/i.test(tool)) return { command, files: [`.kiro/hooks/${args.id}.json`] }; // it tells the name of a hook, not its file, and what that will run
+  return command !== undefined ? { command } : files.length && (/edit|write|append|replace|delete|patch|create|move|rename|relocate/i.test(tool) || /^(rename|format)/i.test(args.operation)) ? { files } : {};
 }
 
 // Asks a program of the team. Only 0 and 2 are an answer.
@@ -255,10 +255,10 @@ async function main() {
   const its = idOf(String(input.agent_type ?? ''));
   const role = process.env.OPENFACTORY_ROLE || (its && parts.some((p) => list(`${p}roles`).some((f) => f.endsWith('.md') && idOf(f.slice(0, -3)) === its)) ? its : undefined);
   const { command, files } = about(input);
-  const paths = files && [...new Set(files.flatMap((f) => fromTop(top, path.resolve(input.cwd ?? top, f))))];
-  let no = command !== undefined ? refusedCommand(rules, command, role) : paths ? refusedFile(rules, paths, role) : undefined;
+  const paths = files && [...new Set(files.flatMap((f) => [f, f.replace(/^~(?=$|[\\/])/, (home) => process.env.HOME || process.env.USERPROFILE || home)]).flatMap((f) => fromTop(top, path.resolve(input.cwd ?? top, f))))]; // some take ~ for the home folder, and some don't
+  let no = (command !== undefined && refusedCommand(rules, command, role)) || (paths && refusedFile(rules, paths, role)) || undefined;
   if (!no && (command !== undefined || paths?.length)) {
-    const what = { what: paths ? 'edit' : 'command', ...(paths ? { paths } : { command }), ...(role ? { role } : {}), folder: top };
+    const what = { what: command === undefined ? 'edit' : 'command', ...(command === undefined ? { paths } : { command }), ...(role ? { role } : {}), folder: top };
     const asked = rules.flatMap((rule) => rule.lines.filter((l) => l.kind === 'decides' && holdsFor(l, role)).map((line) => ({ rule, line })));
     const answers = await Promise.all(asked.map(async (a) => ({ ...a, ...await ask(a.line.patterns[0], what, top) })));
     for (const a of answers) if (a.wrong) fs.writeSync(2, `openfactory: "${a.line.patterns[0]}" of the rule "${a.rule.name}" ${a.wrong}, so it refused nothing.\n`);

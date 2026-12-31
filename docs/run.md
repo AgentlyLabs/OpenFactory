@@ -310,7 +310,7 @@ turn tokens into money. A missing or invalid file supplies no counts. Built-in a
 
 ## Before you use it
 
-- **Only in a project you trust.** The agent runs the project's checks, which is its code, and Claude Code also runs the hooks in its settings.
+- **Only in a project you trust.** The agent runs the project's checks, which is its code, and Claude Code, and Kiro CLI with `--v3`, also run the hooks in its settings.
 - **What the agent may do is up to its own permissions.** Claude Code starts in auto mode and Codex in its sandbox, both without the MCP tools you
   connected for yourself. Staying in its folder is told to it, and not enforced by us. Your own `run` line changes how it starts.
 - **Pushing is locked in Git,** for every agent that `run` or a place starts, only while it works: an address leads nowhere when something is pushed there.

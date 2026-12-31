@@ -452,7 +452,7 @@ test('one more account that was not signed in is not kept, and its name is free 
   await s.until(/Claude +✓ Ready[^]*a add another/);
   install('claude', 'cancel');
   await s.key('?'); await s.until(/Keys while you connect your AI[^]*One more account of the same AI/); await s.key(ESC);
-  for (let i = 0; i < 6; i += 1) await s.key(UP);
+  for (const _ of AGENTS) await s.key(UP); // from Continue to the first one
   await s.key('a');
   await s.until(/was not added/);
   assert.ok(!fs.existsSync(path.join(top, 'home/accounts/work/account.json')));
@@ -469,7 +469,7 @@ test('n on the page of the accounts opens the form for one more', posix, () => o
 test('two more accounts at once get two names, and one whose screen ended meanwhile is found at the next start', posix, async () => {
   await open({ claude: 'late', codex: 'in' }, {}, async (s, { top }) => {
     await s.until(/Claude +✓ Ready[^]*a add another/);
-    for (let i = 0; i < 6; i += 1) await s.key(UP);
+    for (const _ of AGENTS) await s.key(UP); // from Continue to the first one
     await s.key('a'); await s.until(/Looking whether/); await s.key('a');
     await s.until(/4 connected/); // three is there only for a moment, and may never be seen
     for (const n of ['work', 'claude-2']) assert.equal(JSON.parse(fs.readFileSync(path.join(top, 'home/accounts', n, 'account.json'), 'utf8')).name, n);

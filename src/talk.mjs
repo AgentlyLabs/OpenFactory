@@ -5,8 +5,8 @@ import { prose } from './prose.mjs';
 import { quietWords } from './pulse.mjs';
 import { mayWords } from './who.mjs';
 
-const [ORANGE, GREEN, BLUE, GREY] = [[226, 132, 98], [120, 214, 178], [92, 150, 255], [200, 200, 212]];
-const BRAND = { 'claude-code': ['Claude', '✻', ORANGE, [ORANGE, [255, 184, 140]]], codex: ['ChatGPT', '⬡', GREEN, [[70, 170, 136], GREEN]], antigravity: ['Antigravity', '✦', BLUE, [BLUE, [160, 196, 255]]], 'gemini-cli': ['Gemini', '✦', BLUE, [BLUE, [176, 130, 255]]], 'grok-build': ['Grok', '◆', GREY, [[146, 146, 160], GREY]], opencode: ['OpenCode', '◇', GREY, [[146, 146, 160], GREY]] };
+const [ORANGE, GREEN, BLUE, GREY, VIOLET] = [[226, 132, 98], [120, 214, 178], [92, 150, 255], [200, 200, 212], [160, 110, 255]];
+const BRAND = { 'claude-code': ['Claude', '✻', ORANGE, [ORANGE, [255, 184, 140]]], codex: ['ChatGPT', '⬡', GREEN, [[70, 170, 136], GREEN]], antigravity: ['Antigravity', '✦', BLUE, [BLUE, [160, 196, 255]]], 'gemini-cli': ['Gemini', '✦', BLUE, [BLUE, [176, 130, 255]]], 'grok-build': ['Grok', '◆', GREY, [[146, 146, 160], GREY]], opencode: ['OpenCode', '◇', GREY, [[146, 146, 160], GREY]], 'kiro-cli': ['Kiro', '◈', VIOLET, [VIOLET, [200, 170, 255]]] };
 const brand = (agent) => BRAND[agent] ?? [null, '•', 'dim', [GREY, GREY]];
 /** The sign of an agent, always the same one in the same colour. */
 export const mark = (agent) => ink(brand(agent)[1], brand(agent)[2]);

@@ -6,7 +6,7 @@ import { AGENTS } from './agents.mjs';
 import { beside, bold, cut, dim, ends, ink, pad, pick, pill, rest, size, spinner, whole } from './draw.mjs';
 import { called, mark, named } from './talk.mjs';
 
-const ORDER = ['claude-code', 'codex', 'grok-build', 'antigravity', 'gemini-cli', 'opencode'];
+const ORDER = ['claude-code', 'codex', 'grok-build', 'antigravity', 'gemini-cli', 'opencode', 'kiro-cli'];
 export const rank = (agent) => { const i = ORDER.indexOf(agent); return i < 0 ? ORDER.length : i; };
 export const brandName = (agent) => called({ agent, name: agent })[0];
 const full = (a) => called(a).filter(Boolean).join(' ');

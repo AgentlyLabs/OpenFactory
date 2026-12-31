@@ -120,7 +120,7 @@ the next one, `ctrl o` lists the models, and `/folder` and a path choose another
 | `Enter` while it answers | **Write ahead.** The message waits with the account, the model and the permission that stand beside it, and is sent when the answer ends well. After an error, a stop, a request for permission, or a question mark anywhere near the end of the answer it stays. `Enter` then sends the first one, exactly as its card says. With nothing else written, `ctrl s`, `ctrl o` and `shift tab` change that message. One that could not be sent stays first and says why. `↑` takes back the last |
 | `↑` in an empty box | **Your messages before.** `PgUp` and `PgDn`, or `ctrl r` and `ctrl f`, scroll |
 | `y` | **In a chat with Claude Code:** allow exactly what it asks for, in this chat only |
-| `shift tab` | **In a chat: let it work by itself,** and take that back with the same key. It switches on the agent's own auto mode: in Claude Code, Codex, Grok Build and Antigravity the agent's maker has each risky step checked first, and what isn't approved doesn't run. **OpenCode has no such check:** there it approves everything your own settings don't refuse, and the screen says so |
+| `shift tab` | **In a chat: let it work by itself,** and take that back with the same key. It switches on the agent's own auto mode: in Claude Code, Codex, Grok Build and Antigravity the agent's maker has each risky step checked first, and what isn't approved doesn't run. **OpenCode and Kiro CLI have no such check:** there it approves everything your own settings don't refuse, and the screen says so |
 | `ctrl k` | **Find.** A few letters of any chat, factory, task or account, or of what you want to do, like "new chat with" or "settings". What waits for you stands first |
 | `x` twice | **Take away.** Deletes the chosen chat for good (`ctrl d` twice inside one), or takes the chosen factory off the screen. The project stays |
 | `n` on the page of all factories (`f`) | **New factory.** In any folder. One that is not there yet is made |
@@ -149,8 +149,8 @@ In a project without a factory, the Setup page starts with "Set up a factory her
 - Each agent signs in by itself, in a folder of its own under `~/.openfactory/accounts/`. OpenFactory never reads a password or a key.
 - Claude Code and Codex are asked for their usage every five minutes while the screen is open, which costs nothing of your plan.
 - What each account used is on [the Usage page](#what-you-used).
-- Grok Build and Antigravity CLI say how much of a limit is used, but not the tokens of each day. OpenCode and Gemini CLI don't. Grok Build and Gemini CLI can hold several sign-ins, OpenCode and Antigravity one
-  on each computer. All four build and review only as [workers you describe](run.md#your-workers). We follow their docs. OpenCode was tried with a stand-in model, the others not yet.
+- Grok Build and Antigravity CLI say how much of a limit is used, but not the tokens of each day. OpenCode, Gemini CLI and Kiro CLI don't. Grok Build and Gemini CLI can hold several sign-ins, OpenCode, Antigravity and Kiro CLI one
+  on each computer. All five build and review only as [workers you describe](run.md#your-workers). We follow their docs. OpenCode was tried with a stand-in model, Kiro CLI with a real sign-in on Linux, the others not yet.
 - An account you add starts without the keys in your shell, because a key would win over its sign-in.
 - You choose who does the work. An account with 95% used is not suggested first, and nothing moves to another one by itself, except the steps of a place, to [accounts you allowed](run.md#when-a-plan-runs-out). From there on a chat asks before each message, and `1` or `2` moves it to one with more room.
 - Check what your plans allow before you use several accounts of one kind.

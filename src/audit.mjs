@@ -15,8 +15,9 @@ export const ANSWERS_FILE = '.openfactory.json';
 export const ANSWER_DAYS = 180;
 const PMS = ['npm', 'pnpm', 'yarn', 'bun'];
 const list = (x) => (Array.isArray(x) ? x : []);
-const table = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
-const uniq = (items) => [...new Set(items)];
+const table = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}); const uniq = (items) => [...new Set(items)];
+const eventsIn = (hooks) => (Array.isArray(hooks) ? hooks.filter((h) => typeof h?.trigger === 'string' && h.enabled !== false && h.action?.type === 'command').map((h) => [h.trigger, [h.action]]) : Object.entries(table(hooks))); // by event, or a list where each names its own, and can be off or no program
+const inForce = (text, needs = {}) => { try { const all = JSON.parse(text); return Object.entries(needs).some(([k, v]) => all[k] !== v) ? '' : Array.isArray(all.hooks) ? JSON.stringify({ ...all, hooks: eventsIn(all.hooks) }) : text; } catch { return text; } };
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const at = (obj, dotted) => dotted.split('.').reduce((o, k) => o?.[k], obj);
 // A heading that is about the words, not one that happens to hold them ("Code style", "Security of our GitHub Actions").
@@ -276,7 +277,7 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
       if (size > a.maxInstructionBytes) add('instructions', 'problem', 'cut-off', `${Math.round(size / 1024)} KiB, and ${a.name} stops reading at ${a.maxInstructionBytes / 1024} KiB without saying so.`, { file: 'AGENTS.md' });
     }
   } else if (topGuides.length) {
-    const unread = using.filter((a) => ![...a.instructions, ...(a.alsoReads ?? [])].some(has));
+    const unread = using.filter((a) => ![...a.instructions, ...(a.alsoReads ?? [])].some(has) && !(a.includes && find(a.rules).filter((f) => f.startsWith('.')).some((f) => topGuides.some((g) => new RegExp(a.includes.replace('{file}', () => escape(g)).replace('{text}', '\\0')).test(read(f).replace(read(g).trim(), '\0'))))));
     if (unread.length) add('instructions', 'problem', 'no-shared-file', `${unread.map((a) => a.name).join(' and ')} can't read ${topGuides[0]}. Put the shared part in AGENTS.md and import it.`, { file: topGuides[0] });
     else add('instructions', 'warn', 'one-agent-only', `Only some agents read ${topGuides[0]}. AGENTS.md is the name they share.`, { file: topGuides[0] });
   }
@@ -329,9 +330,9 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
 
   // --- Safety ----------------------------------------------------------------------------------------------------------
   const badJson = new Set();
-  const parse = (f, row, who) => {
+  const parse = (f, row, who, notes) => {
     try { return JSON.parse(read(f)); } catch (e) {
-      if (f.endsWith('.jsonc') || /opencode\.json$/.test(f)) { try { return JSON.parse(read(f).replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '$1').replace(/,(\s*[}\]])/g, '$1')); } catch { /* reported below */ } }
+      if (notes || f.endsWith('.jsonc') || /opencode\.json$/.test(f)) { try { return JSON.parse(read(f).replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '$1').replace(/,(\s*[}\]])/g, '$1')); } catch { /* reported below */ } }
       if (!badJson.has(f)) { badJson.add(f); add(row, 'problem', 'bad-json', `Not valid JSON, so ${who} can't use it.`, { file: f, line: read(f).slice(0, Number(/position (\d+)/.exec(e.message)?.[1] ?? 0)).split('\n').length }); }
       return null;
     }
@@ -348,18 +349,18 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
       if (allow.length > 40) add('safety', 'info', 'long-allow', `${allow.length} allow rules. A list that long is hard to keep safe.`, { file: f });
     }
     for (const f of a.hooks ? find(a.hooks) : []) {
-      for (const [event, groups] of Object.entries(table(parse(f, 'safety', a.name)?.hooks))) {
+      for (const [event, groups] of eventsIn(parse(f, 'safety', a.name)?.hooks)) {
         if (a.hookEvents && !a.hookEvents.includes(event)) { add('safety', 'problem', 'unknown-hook', `"${event}" isn't an event ${a.name} has, so this never runs.`, { file: f, line: lineOf(f, new RegExp(`"${escape(event)}"`)) }); continue; }
         for (const h of (Array.isArray(groups) ? groups : []).flatMap((g) => g?.hooks ?? [g])) {
-          for (const m of `${h?.command ?? ''} ${list(h?.args).join(' ')}`.matchAll(/(?:\$\{?CLAUDE_PROJECT_DIR\}?"?\/|\$\(git rev-parse --show-toplevel\)"?\/|(?<![\w/~$}])\.\/|(?<=^|[\s"']))((?:\.claude|\.codex|\.cursor|scripts|hooks|tools|bin)\/[\w./-]+\.\w+)/g)) {
-            const at = [m[1], path.posix.join(f.replace(/(^|\/)\.[^/]+\/[^/]+$/, '') || '.', m[1])].find(has); // a package can hold its own .claude folder
+          for (const m of `${h?.command ?? ''} ${list(h?.args).join(' ')}`.matchAll(/(?:\$\{?CLAUDE_PROJECT_DIR\}?"?\/|\$\(git rev-parse --show-toplevel\)"?\/|(?<![\w/~$}])\.\/|(?<=^|[\s"']))((?:\.claude|\.codex|\.cursor|\.kiro|scripts|hooks|tools|bin)\/[\w./-]+\.\w+)/g)) {
+            const at = [m[1], path.posix.join(f.slice(0, a.hooks.exec(f).index) || '.', m[1])].find(has); // a package can hold its own .claude folder
             if (!at) add('safety', 'problem', 'dead-hook', `The ${event} hook runs ${m[1]}, which doesn't exist.`, { file: f, line: lineOf(f, new RegExp(escape(m[1]))) });
             else if (/\.(sh|bash|zsh)$/.test(at) && inside(at) && fs.statSync(path.join(root, at)).size < 2000 && !read(at).split(/\r?\n/).some((l) => !/^\s*(#.*|exit(\s+0)?|true|:|set\s.*)?\s*$/.test(l))) add('safety', 'problem', 'empty-hook', `The ${event} hook runs ${m[1]}, which does nothing. Remove the hook, or write what it should do.`, { file: f, line: lineOf(f, new RegExp(escape(m[1]))) });
           }
         }
       }
     }
-    for (const s of a.stops) for (const f of find(s.file)) if (s.text.test(read(f)) && !evidence.safety.some((e) => e.file === f)) saw('safety', `${a.name}'s rules`, f, lineOf(f, s.text));
+    for (const s of a.stops) for (const f of find(s.file)) if (s.text.test(a.hooks?.test(f) ? inForce(read(f), a.holds?.needs) : read(f)) && !evidence.safety.some((e) => e.file === f)) saw('safety', `${a.name}'s rules`, f, lineOf(f, s.text));
   }
   const askFirst = heading('(?:always |when to |what to |stop and )?ask(?: me| us)? (?:first|before)|when to ask|stop and ask|(?:needs?|requires?) (?:(?:a|the|your|human) )?(?:yes|approval|permission)|(?:safety )?boundaries|off limits|(?:never|do not|don.t|approvals?)(?=\\W*$)', 60);
   const stopper = guideFiles.find((f) => sectionOf(f, askFirst));
@@ -421,10 +422,10 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
   for (const a of agentsKnown) for (const t of a.tools) for (const f of find(t.file)) {
     let servers = {};
     if (f.endsWith('.toml')) servers = tomlTables(read(f), t.key);
-    else { const found = table(at(parse(f, 'tools', a.name), t.key)); servers = table(found.servers ?? found); }
+    else { const found = table(at(parse(f, 'tools', a.name, t.comments), t.key)); servers = table(found.servers ?? found); }
     for (const [name, srv] of Object.entries(servers)) {
       if (!srv || typeof srv === 'boolean') continue;
-      if (!f.replace(/^\.[^/]+\//, '').includes('/')) facts.tools.push(name); // a nested file belongs to a package or an example
+      if (!t.file.exec(f).index || !f.replace(/^\.[^/]+\//, '').includes('/')) facts.tools.push(name); // a nested file belongs to a package or an example
       const line = lineOf(f, new RegExp(escape(name)));
       const key = keyIn(srv);
       if (key === 'yes') add('tools', 'problem', 'secret-in-file', `The "${name}" tool has a key written in the file. Change the key, and name a variable here instead.`, { file: f, line });
