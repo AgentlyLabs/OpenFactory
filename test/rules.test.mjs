@@ -194,13 +194,13 @@ const team = { permissions: { deny: ['Read(.env)'] }, hooks: { PreToolUse: [{ ma
 const read = (dir, f) => fs.readFileSync(path.join(dir, f), 'utf8');
 
 test('"rules --write" adds the script and one line for each AI in use, beside what the team has, and twice changes nothing', () => {
-  const dir = project({ ...factory(page('- Command: pkill *\n- Edit: a/** Roles: builder')), ...claude, '.claude/settings.json': `${JSON.stringify(team, null, 4)}\n`, '.codex/config.toml': '', 'GEMINI.md': '@AGENTS.md', '.agents/hooks.json': '{}', '.cursor/hooks.json': '{"version":1,"hooks":{"stop":[{"command":"x"}]}}', 'opencode.json': '{}' });
+  const dir = project({ ...factory(page('- Command: pkill *\n- Edit: a/** Roles: builder')), ...claude, '.claude/settings.json': `${JSON.stringify(team, null, 4)}\n`, '.codex/config.toml': '', 'GEMINI.md': '@AGENTS.md', '.agents/hooks.json': '{}', '.cursor/hooks.json': '{"version":1,"hooks":{"stop":[{"command":"x"}]}}', 'opencode.json': '{}', '.kiro/steering/product.md': '# Product' });
   const before = cli(dir, 'rules');
   assert.match(before.stdout, /Command: pkill \*\n {4}Edit: a\/\*\* {3}Roles: builder[\s\S]*Claude Code\n {4}Command {2}not held yet\n {4}Edit {5}found after a step[\s\S]*mine\n {4}Command {2}not held\n[\s\S]*would do this[\s\S]*\+ .*hold\.mjs/);
   assert.ok(!fs.existsSync(path.join(dir, 'factory/hold.mjs')));
   const did = cli(dir, 'rules', '--write');
   assert.equal(did.status, 0, did.stdout + did.stderr);
-  const files = ['factory/hold.mjs', '.claude/settings.json', '.codex/hooks.json', '.gemini/settings.json', '.agents/hooks.json', '.cursor/hooks.json'];
+  const files = ['factory/hold.mjs', '.claude/settings.json', '.codex/hooks.json', '.gemini/settings.json', '.agents/hooks.json', '.cursor/hooks.json', '.kiro/hooks/openfactory.json'];
   assert.match(did.stdout, /\.claude\/settings\.json changes:\n(?: {2}[-+] .*\n)+/);
   assert.match(did.stdout, /Claude Code\n {4}Command {2}held before it happens, but not in a step that OpenFactory starts until factory\/hold\.mjs is committed\n/);
   const later = cli(commit(dir), 'rules').stdout;
@@ -217,13 +217,16 @@ test('"rules --write" adds the script and one line for each AI in use, beside wh
   const lines = read(dir, '.claude/settings.json').split('\n');
   for (const l of JSON.stringify(team, null, 4).split('\n')) assert.ok(lines.some((x) => x === l || x === `${l},`), `lost: ${l}`);
   assert.deepEqual(JSON.parse(read(dir, '.cursor/hooks.json')), { version: 1, hooks: { stop: [{ command: 'x' }], preToolUse: [{ matcher: 'Shell|Write|Delete', command: 'node factory/hold.mjs', timeout: 15 }] } });
+  // Without a matcher: Kiro CLI let a command through with each one that looked right.
+  const kiro = JSON.parse(read(dir, '.kiro/hooks/openfactory.json'));
+  assert.deepEqual([kiro.version, kiro.hooks.length, kiro.hooks[0].trigger, 'matcher' in kiro.hooks[0]], ['v1', 1, 'PreToolUse', false]);
   const all = files.map((f) => read(dir, f));
   const again = cli(dir, 'rules', '--write');
   assert.match(again.stdout, /^Nothing to add/);
   assert.deepEqual(files.map((f) => read(dir, f)), all);
   assert.ok(!audit(dir).findings.some((f) => /^rule-|bad-factory|dead-hook|unknown-hook/.test(f.id)), JSON.stringify(audit(dir).findings));
   // What was written works: the command that stands there, in a shell, as the AI starts it.
-  if (process.platform !== 'win32') for (const [f, own, env] of [['.claude/settings.json', (h) => h.hooks.PreToolUse[1].hooks[0], { CLAUDE_PROJECT_DIR: dir }], ['.codex/hooks.json', (h) => h.hooks.PreToolUse[0].hooks[0], {}], ['.gemini/settings.json', (h) => h.hooks.BeforeTool[0].hooks[0], { GEMINI_PROJECT_DIR: dir }], ['.agents/hooks.json', (h) => h.openfactory.PreToolUse[0].hooks[0], {}], ['.cursor/hooks.json', (h) => h.hooks.preToolUse[0], {}]]) {
+  if (process.platform !== 'win32') for (const [f, own, env] of [['.claude/settings.json', (h) => h.hooks.PreToolUse[1].hooks[0], { CLAUDE_PROJECT_DIR: dir }], ['.codex/hooks.json', (h) => h.hooks.PreToolUse[0].hooks[0], {}], ['.gemini/settings.json', (h) => h.hooks.BeforeTool[0].hooks[0], { GEMINI_PROJECT_DIR: dir }], ['.agents/hooks.json', (h) => h.openfactory.PreToolUse[0].hooks[0], {}], ['.cursor/hooks.json', (h) => h.hooks.preToolUse[0], {}], ['.kiro/hooks/openfactory.json', (h) => h.hooks[0].action, {}]]) {
     const r = spawnSync('sh', ['-c', own(JSON.parse(read(dir, f))).command], { cwd: dir, encoding: 'utf8', input: JSON.stringify(shell('pkill node')), env: { ...process.env, ...env } });
     assert.equal(r.status, 2, `${f}: ${r.stderr}`);
   }

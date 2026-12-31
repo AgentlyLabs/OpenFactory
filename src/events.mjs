@@ -91,6 +91,13 @@ const PARSE = {
     // One that was interrupted reports an end as well, and that is no end of its own.
     if (d.event === 'result') { settle(a); a.done = d.result?.finished_reason !== 'interrupted'; if (d.result?.status !== 'SUCCESS') a.error = tidy(d.result?.error) || `It ended with ${clean(d.result?.status ?? 'an error')}`; }
   },
+  'kiro-cli'(d, a, folder) { // the events of the Agent Client Protocol, one on each line
+    const { sessionId, stopReason, message, update: u = {} } = d.data ?? {}; const i = u.rawInput ?? {}; a.session = sessionId ?? a.session;
+    if (u.sessionUpdate === 'agent_message_chunk') a.live += u.content?.text ?? '';
+    if (u.sessionUpdate === 'tool_call') { settle(a); a.items.push({ ...used(u.kind, { description: u.title, ...i, old_string: i.oldStr, new_string: i.newStr ?? i.text }, folder), id: u.toolCallId, state: 'running' }); }
+    if (u.sessionUpdate === 'tool_call_update') { const it = a.items.find((x) => x.id === u.toolCallId); if (it && ENDED[u.status]) it.state = ENDED[u.status]; }
+    if (/^run(Finished|Error)$/.test(d.type)) { settle(a); a.done = d.type === 'runFinished'; a.error = !a.done ? tidy(message) || 'It ended with an error' : { refusal: 'It declined to answer', cancelled: 'It was stopped' }[stopReason] ?? null; }
+  },
 };
 /** Whether we know the form in which an agent reports what it does. */
 export const canRead = (id) => !!PARSE[id];

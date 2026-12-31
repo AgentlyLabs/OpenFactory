@@ -18,7 +18,7 @@ const lines = (...l) => l.map((x) => JSON.stringify(x)).join('\n');
 const DIFF = { kind: 'diff', file: 'a.css', minus: ['white'], plus: ['black'] };
 
 test('every agent with a chat of its own can chat inside the screen', () => {
-  assert.deepEqual(AGENTS.filter((a) => canChat(a.id)).map((a) => a.id), ['antigravity', 'claude-code', 'codex', 'grok-build', 'opencode']);
+  assert.deepEqual(AGENTS.filter((a) => canChat(a.id)).map((a) => a.id), ['antigravity', 'claude-code', 'codex', 'grok-build', 'kiro-cli', 'opencode']);
 });
 
 test('Grok Build: words in pieces, a changed file and a failed command', () => {
@@ -39,6 +39,50 @@ test('OpenCode: it is done at the last step only, and an error keeps its words',
   const end = answerOf('opencode', lines(...said, { type: 'text', part: { text: 'Black now.' } }, { type: 'step_finish', part: { reason: 'stop' } }), '/p');
   assert.deepEqual([end.items, end.session, end.done], [[{ ...DIFF, id: 'c', state: 'done' }, { kind: 'text', text: 'Black now.' }], 'ses_1', true]);
   assert.equal(answerOf('opencode', lines({ type: 'error', error: { name: 'ProviderAuthError', data: { message: 'Sign in first' } } })).error, 'Sign in first');
+});
+
+// Cut down from what kiro-cli 3.14.0 wrote with --v3 on 2026-12-31, in projects made for it.
+const kiro = (update) => ({ type: 'sessionUpdate', data: { sessionId: 'sess_1', update } });
+const kiroSays = (text) => kiro({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } });
+const kiroEnds = { type: 'runFinished', data: { sessionId: 'sess_1', status: 'success', stopReason: 'end_turn', finalText: 'Done.', finalTextTruncated: false } };
+
+test('Kiro CLI: words in pieces, a file it read and changed, and one step for each call', () => {
+  const css = '/p/a.css';
+  const said = [{ type: 'runStarted', data: { payloadSchema: 'acp', acpProtocolVersion: 1, engine: 'v3' } }, { type: 'sandboxStatus', data: { sessionId: 'sess_1', status: 'disabled' } }, kiroSays('I look '), kiroSays('first.'),
+    kiro({ sessionUpdate: 'tool_call', toolCallId: 't1', title: 'Read File', kind: 'read', rawInput: { path: css, offset: null, limit: null } }), kiro({ sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'in_progress', rawInput: { path: css } }),
+    kiro({ sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'completed', title: 'Read File', rawInput: { path: css }, rawOutput: { message: 'body { color: white }' } }),
+    kiro({ sessionUpdate: 'tool_call', toolCallId: 't2', title: 'Replace in File', kind: 'edit', status: 'in_progress', rawInput: { path: css, oldStr: 'white', newStr: 'black' } }), kiro({ sessionUpdate: 'tool_call_update', toolCallId: 't2', status: 'pending', content: [{ type: 'diff', path: '', oldText: '', newText: '' }] }),
+    kiro({ sessionUpdate: 'session_info_update', _meta: { kiro: { pendingInteraction: { toolCallId: 't2', question: 'Replace in File' } } } }), kiro({ sessionUpdate: 'tool_call_update', toolCallId: 't2', status: 'completed', title: 'Replace in File', rawInput: { path: css, oldStr: 'white', newStr: 'black', replace_all: false } }), kiroSays('Do'), kiroSays('ne.')];
+  const now = answerOf('kiro-cli', lines(...said), '/p');
+  assert.deepEqual([now.done, now.live, now.session], [false, 'Done.', 'sess_1']);
+  const end = answerOf('kiro-cli', lines(...said, kiroEnds), '/p');
+  assert.deepEqual(end.items, [{ kind: 'text', text: 'I look first.' }, { kind: 'did', what: 'Read a.css', id: 't1', state: 'done' }, { ...DIFF, id: 't2', state: 'done' }, { kind: 'text', text: 'Done.' }]);
+  assert.deepEqual([end.done, end.live, end.error], [true, '', null]);
+});
+
+test('Kiro CLI: a new file, a command it was not allowed, and a skill', () => {
+  const end = answerOf('kiro-cli', lines(kiro({ sessionUpdate: 'tool_call', toolCallId: 't1', title: 'Write File', kind: 'edit', rawInput: { path: '/p/b.txt', text: 'hi' } }), kiro({ sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'completed' }),
+    kiro({ sessionUpdate: 'tool_call', toolCallId: 't2', title: 'Create made.txt', kind: 'execute', rawInput: { command: 'touch made.txt', description: 'Create made.txt' } }), kiro({ sessionUpdate: 'tool_call_update', toolCallId: 't2', status: 'failed', rawOutput: { message: 'The user rejected this tool call' } }),
+    kiro({ sessionUpdate: 'tool_call', toolCallId: 't3', title: 'Load skill: codeword', rawInput: { id: 'skill::codeword' } }), kiro({ sessionUpdate: 'tool_call_update', toolCallId: 't3', status: 'completed' }), kiroEnds), '/p');
+  assert.deepEqual(end.items, [{ kind: 'diff', file: 'b.txt', minus: [], plus: ['hi'], id: 't1', state: 'done' }, { kind: 'did', what: 'Create made.txt', id: 't2', state: 'failed' }, { kind: 'did', what: 'Load skill: codeword', id: 't3', state: 'done' }]);
+});
+
+test('Kiro CLI: an end that failed keeps its words, and one without an end is not done', () => {
+  const wrong = (message, sessionId = null) => ({ type: 'runError', data: { sessionId, stage: 'init', message } });
+  const gone = answerOf('kiro-cli', lines(wrong("Session '0' not found")));
+  assert.deepEqual([gone.error, gone.session, gone.done], ["Session '0' not found", null, false]);
+  const cut = answerOf('kiro-cli', lines(kiroSays('A mill'), wrong('the run was ended by a signal', 'sess_1')));
+  assert.deepEqual([cut.items, cut.error, cut.session, cut.done], [[{ kind: 'text', text: 'A mill' }], 'the run was ended by a signal', 'sess_1', false]);
+  assert.equal(answerOf('kiro-cli', lines(kiroSays('A mill'))).done, false);
+  assert.equal(answerOf('kiro-cli', lines({ ...kiroEnds, data: { ...kiroEnds.data, stopReason: 'refusal' } })).error, 'It declined to answer');
+});
+
+test('Kiro CLI: always its newer engine, and an ordinary chat allows no tool that changes something', () => {
+  const { ask } = AGENTS.find((a) => a.id === 'kiro-cli').chat;
+  for (const way of [ask.first, ask.next, ask.alone.first, ask.alone.next]) assert.ok(way.includes('--v3'));
+  for (const way of [ask.first, ask.next]) assert.deepEqual(way.filter((x) => /trust/.test(x)), ['--trust-tools=disclose_context']);
+  assert.equal(mayWords('kiro-cli', false), "by its own rules, can't ask");
+  assert.equal(mayWords('kiro-cli', true), 'approves everything');
 });
 
 test('Antigravity: pieces of an answer, a command, and an end that failed', () => {
@@ -94,6 +138,9 @@ test('the programs are asked and answer in their own way', { skip: process.platf
     };
     const [one, two] = await talk('grok-build', 'grok', '--always-approve "hi"');
     assert.deepEqual([one[0], two[0], one[1] === two[1]], ['--always-approve "hi"', 'and now?', true]);
+    make('kiro-cli', `if(a[0]==='whoami')process.exit(1);const say2=(type,data)=>say({type,data:{sessionId:'sess_9',...data}});say2('sessionUpdate',{update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:fs.readFileSync(0,'utf8')+' '+(a[a.indexOf('--resume-id')+1]==='sess_9')}}});say2('runFinished',{stopReason:'end_turn'})`);
+    assert.equal((await askAccount(row('kiro-cli', 'kiro-cli'))).state, 'out');
+    assert.deepEqual(await talk('kiro-cli', 'kiro-cli', '--trust-all-tools "hi"'), [['--trust-all-tools "hi" false', 'sess_9'], ['and now? true', 'sess_9']]);
     assert.deepEqual(await talk('antigravity', 'agy', 'line one\n{"event":"x"}'), [['line one\n{"event":"x"} false', 'c9'], ['and now? true', 'c9']]);
   } finally { process.env.PATH = old; }
 });
@@ -101,7 +148,7 @@ test('the programs are asked and answer in their own way', { skip: process.platf
 test('every agent that chats here can work by itself, with its own options in place of the usual ones', () => {
   const chatting = AGENTS.filter((a) => canChat(a.id));
   assert.deepEqual(chatting.filter((a) => !canAlone(a.id)).map((a) => a.id), []);
-  const flags = { 'claude-code': ['--permission-mode', 'auto'], codex: ['--approve-for-me'], 'grok-build': ['--permission-mode', 'auto'], antigravity: ['--mode', 'auto'], opencode: ['--auto'] };
+  const flags = { 'claude-code': ['--permission-mode', 'auto'], codex: ['--approve-for-me'], 'grok-build': ['--permission-mode', 'auto'], antigravity: ['--mode', 'auto'], opencode: ['--auto'], 'kiro-cli': ['--trust-all-tools'] };
   for (const { id, chat: { ask } } of chatting) for (const way of ['first', 'next']) {
     const usual = [...ask[way], ...(ask.last ?? [])]; const free = [...({ ...ask, ...ask.alone })[way], ...(({ ...ask, ...ask.alone }).last ?? [])];
     assert.ok(free.join(' ').includes(flags[id].join(' ')) && !usual.join(' ').includes(flags[id].join(' ')), `${id} ${way}: ${free}`);
