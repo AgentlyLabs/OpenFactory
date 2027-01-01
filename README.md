@@ -99,7 +99,7 @@ Set up OpenFactory in this project: https://github.com/AgentlyLabs/openfactory
 2. **Your agent makes them fit.** No questions, no changes to your app's code, nothing committed.
 3. **You say what to build.** It is built, checked and reviewed by a second agent, and merged once both are clean.
 
-No web access for your agent? Say: *Run `npx --yes github:AgentlyLabs/openfactory setup` and follow it to the end.*
+No web access for your agent? Say: *Run `npx --yes --allow-git=root github:AgentlyLabs/openfactory setup` and follow it to the end.*
 
 ## What an AI factory is
 
@@ -179,7 +179,7 @@ Tell your agent what you want. It changes a page, not code.
 **One task, start to end:**
 
 ```bash
-npx github:AgentlyLabs/openfactory run "Let people export their notes" --workflow feature
+npx --allow-git=root github:AgentlyLabs/openfactory run "Let people export their notes" --workflow feature
 ```
 
 A fresh agent does each step, and it stops before the merge: that is for you or your lead. [How](docs/run.md#follow-a-whole-workflow)
@@ -246,7 +246,7 @@ We run our own test setups with Claude Code and Codex. Tried another one? [Tell 
 
 ## Commands
 
-Each one starts with `openfactory` once it is installed, or with `npx github:AgentlyLabs/openfactory`:
+Each one starts with `openfactory` once it is installed, or with `npx --allow-git=root github:AgentlyLabs/openfactory`:
 
 | Add | To |
 |---|---|
@@ -296,7 +296,7 @@ almost four times as long and wasn't right more often. Codex skipped the review.
 **OpenFactory is the open standard for AI factories. Its tool sets up the first one, a software factory, and tests a project against it.**
 If a person gave you this link to set up their project, this is all it takes:
 
-1. **Set it up.** In the project's top folder: `npx --yes github:AgentlyLabs/openfactory#v1.33.0 setup`. It adds the building blocks that are
+1. **Set it up.** In the project's top folder: `npx --yes --allow-git=root github:AgentlyLabs/openfactory#v1.33.0 setup`. It adds the building blocks that are
    missing, as new files: how agents work here, what they must ask first, a page for each
    workflow, and a CI job that runs the tests. It never changes, replaces or
    deletes a file, runs none of the project's code and sends nothing. The package has no dependencies and no install scripts. npm itself follows

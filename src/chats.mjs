@@ -17,7 +17,7 @@ const ID = /^\d{12}-[a-z0-9-]{1,40}$/;
 const json = (t) => { try { return JSON.parse(t); } catch { return null; } };
 const read = (file) => { try { return head(file, 8_000_000); } catch { return ''; } };
 /** Our own command, which a chat about the setup of a project needs again and again. */
-export const OURS = (version) => ['', `#v${version}`].map((v) => `Bash(npx --yes github:AgentlyLabs/openfactory${v}:*)`);
+export const OURS = (version) => ['', `#v${version}`].map((v) => `Bash(npx --yes --allow-git=root github:AgentlyLabs/openfactory${v}:*)`);
 
 /** Whether an agent can work by itself: each agent's own way of deciding what needs nobody's yes. */
 export const canAlone = (id) => !!AGENTS.find((a) => a.id === id)?.chat?.ask?.alone;

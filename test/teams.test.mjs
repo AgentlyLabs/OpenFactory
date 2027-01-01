@@ -114,4 +114,7 @@ test('a key behind a mark is found, and the model of a team goes along', () => {
 test('the pages name the folder they stand in now, and the version that put them there', () => {
   const t = { home: 'factory', files: [{ file: 'roles/a.md', text: 'See `factory/roles/`, ./factory/x, ../factory/x and my-factory/x. Run `npx --yes github:AgentlyLabs/openfactory#v1.0.0 guide`' }] };
   assert.equal(pagesFor(t, '.factory', 'npx --yes github:AgentlyLabs/openfactory#v2.0.0')[0].text, 'See `.factory/roles/`, ./.factory/x, ../factory/x and my-factory/x. Run `npx --yes github:AgentlyLabs/openfactory#v2.0.0 guide`');
+  // npm 12 needs the flag for a repo on GitHub: pages from before get it, and one that has it keeps one.
+  const now = 'npx --yes --allow-git=root github:AgentlyLabs/openfactory#v2.0.0';
+  for (const was of ['npx --yes github:AgentlyLabs/openfactory#v1.0.0', 'npx --yes --allow-git=root github:AgentlyLabs/openfactory#v1.0.0', 'npx --yes @agentlylabs/openfactory@1.0.0']) assert.equal(pagesFor({ home: 'factory', files: [{ file: 'roles/a.md', text: was }] }, 'factory', now)[0].text, now);
 });

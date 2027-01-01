@@ -39,7 +39,8 @@ export async function byNpm(root, { ms = 8000, tell = say } = {}) {
 }
 const versionAt = (root) => { try { return JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version; } catch { return null; } };
 
-const put = (from) => spawnSync(cmd ? `npm install -g ${from}` : program('npm', apartFrom()) ?? 'npm', cmd ? [] : ['install', '-g', from], { cwd: own('.'), env: cleanEnv(apartFrom()), stdio: 'inherit', shell: cmd }).status;
+export const installOf = (from) => ['install', '-g', ...(from.startsWith('github:') ? ['--allow-git=root'] : []), from];
+const put = (from) => spawnSync(cmd ? `npm ${installOf(from).join(' ')}` : program('npm', apartFrom()) ?? 'npm', cmd ? [] : installOf(from), { cwd: own('.'), env: cleanEnv(apartFrom()), stdio: 'inherit', shell: cmd }).status;
 /** Installs the newest version over this one. Answers with what to tell the person, and whether this copy is the new one now. */
 export async function update(root, { find = latest, ours = byNpm, install = put, log = console.log } = {}) {
   const now = versionAt(root);
@@ -50,7 +51,7 @@ export async function update(root, { find = latest, ours = byNpm, install = put,
   if (!next) return { ok: false, text: 'Could not read the list of versions. Is this computer online?' };
   if (!newer(next.version, now)) return { ok: true, text: `You have the newest version, ${now}.` };
   const kind = kindOf(root);
-  const by = `npm install -g ${next.from}`;
+  const by = `npm ${installOf(next.from).join(' ')}`;
   if (kind === 'clone') return { ok: false, text: `${next.version} is out, you have ${now}. This is a clone of the repo: git pull there brings it.` };
   if (kind === 'npx') return { ok: false, text: `${next.version} is out, and this one ran through npx without being installed. To have it as a command:\n  ${by}` };
   const other = `Update it with the program that installed it, such as pnpm, yarn or bun, or in the project it belongs to. It stands in ${root}.`;
