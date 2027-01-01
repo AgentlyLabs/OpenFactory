@@ -55,7 +55,7 @@ test('two projects, a question, a yes, a stuck step and a running task: each is 
   for (const part of ['What waits for your yes', 'The last handover, from editor, w\n  │ Fine', `Branch: openfactory-${yes}`, `diff ${whole(one, yes).see[0].split(' ').at(-1)}`]) assert.ok(seen.includes(part), `${part} in ${seen}`);
   assert.equal(spawnSync('/bin/sh', ['-c', whole(one, yes).see[0]], { encoding: 'utf8' }).status, 0);
   const copied = (id, n) => { const [me, ...args] = whole(one, id).ways[n].command.split(' '); assert.equal(me, 'openfactory'); return args; };
-  // The person's words for the one that runs reach the step after it, and only that one.
+  // The person's words for the one that runs reach the step after it, and not that one.
   assert.match(one.good('note', shortOf(long), 'mind the spoon'), /"Write" is at work and is not interrupted\. The step after it reads this: "Read"\./);
   assert.match(one.good('needs', shortOf(long)), /does not wait for you[^]*│ mind the spoon\n +nobody has read this yet/);
   assert.equal(one.task(long).state, 'working');
@@ -118,8 +118,9 @@ test('a yes needs a step, and the words with it reach whoever does that step', u
   assert.match(fs.readFileSync(path.join(r.home, 'told'), 'utf8'), /sent the work on to "write", saying: --shorter/);
 });
 
-test('words for a step that breaks off reach the one that does it again, and nobody after that', unix, async (t) => {
-  const r = rig(t, { writer: `fs.appendFileSync(process.env.OPENFACTORY_HOME+'/told',(told.includes('mind the spoon')?'yes':'no')+'\\n');if(!fs.existsSync(process.env.OPENFACTORY_HOME+'/up'))process.exit(3);${WRITE}`, editor: `fs.appendFileSync(process.env.OPENFACTORY_HOME+'/told',(told.includes('mind the spoon')?'yes':'no')+'\\n');console.log('Fine\\nNext: publish')` });
+test('words for a step that breaks off reach the one that does it again, and whoever comes after hears that they were said earlier', unix, async (t) => {
+  const keep = `fs.appendFileSync(process.env.OPENFACTORY_HOME+'/told',(/the person left these words[^]*mind the spoon/.test(told)?'now':/for an earlier step: mind the spoon/.test(told)?'earlier':'no')+'\\n');`;
+  const r = rig(t, { writer: `${keep}if(!fs.existsSync(process.env.OPENFACTORY_HOME+'/up'))process.exit(3);${WRITE}`, editor: `${keep}console.log('Fine\\nNext: publish')` });
   const id = r.add('a page');
   assert.match(r.good('note', shortOf(id), 'mind the spoon'), /The step "Write" comes next and reads this\./);
   const told = () => { try { return fs.readFileSync(path.join(r.home, 'told'), 'utf8').trim().split('\n'); } catch { return []; } };
@@ -127,7 +128,18 @@ test('words for a step that breaks off reach the one that does it again, and nob
   await until(() => told().length === 1);
   fs.writeFileSync(path.join(r.home, 'up'), '');
   await until(() => listed(r).length === 1);
-  assert.deepEqual(told(), [...told().slice(0, -1).map(() => 'yes'), 'no']);
+  assert.deepEqual(told(), [...told().slice(0, -1).map(() => 'now'), 'earlier']);
+});
+
+test('a later step hears everything the person said, the newest last, so an old note never counts more than a newer word', unix, async (t) => {
+  const r = rig(t, { writer: WRITE, editor: `fs.writeFileSync(process.env.OPENFACTORY_HOME+'/told',told);console.log('Fine\\nNext: publish')` });
+  const id = r.add('a page');
+  r.good('note', shortOf(id), 'make it red');
+  r.good('start', 'writer'); r.good('start', 'editor');
+  await until(() => listed(r).length === 1);
+  r.good('answer', shortOf(id), '--next', 'write', 'make it blue instead');
+  await until(() => r.steps(id).length === 5 && listed(r).length === 1);
+  assert.match(fs.readFileSync(path.join(r.home, 'told'), 'utf8'), /for an earlier step: make it red\n\n[^\n]*for an earlier step: make it blue instead/);
 });
 
 test('words left for a step that then asks something are told again to whoever goes on with the answer', unix, async (t) => {
