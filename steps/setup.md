@@ -4,7 +4,7 @@ For the coding agent doing the setup. The goal: this project meets [the standard
 work in it, **build** it, **check** it and **ship** it. If the person asked only for an audit, do steps 1 and 2,
 report the verdicts, and change nothing.
 
-`openfactory` below means `npx --yes --allow-git=root github:AgentlyLabs/openfactory#v1.30.0`. `openfactory guide <name>` prints any other file named here.
+`openfactory` below means `npx --yes --allow-git=root github:AgentlyLabs/openfactory#v1.33.0`. `openfactory guide <name>` prints any other file named here.
 
 **The building blocks come first, and the command puts them in place:** `openfactory setup` makes `AGENTS.md`, the file that points Claude Code to
 it, `factory/` with a page for each role and each workflow (`openfactory guide factory` explains them), a file for each role in `.claude/agents/`,
@@ -95,6 +95,11 @@ Read `openfactory guide build`, only for the rows you are changing, and the guid
 `codex`, `grok-build`, `gemini-cli` or `opencode`. Add an agent's own files only for agents this project uses. If the
 project's agent has no guide, use its current docs, and say so.
 
+**The message asks for roles, steps or rules of their own?** Then build those too: `openfactory guide factory` says how each is written. An
+AI is chosen when a role is started, so write who runs what in the guide file, and put the start commands in your report. For commands to
+refuse, write the rule's page and run `openfactory rules --write`. Its own output says where a rule holds and what the person has to allow:
+pass that on.
+
 ## 4. Prove it
 
 1. Run the project's check command from start to finish. Then break its rules in a temporary copy of the project:
@@ -131,6 +136,7 @@ project back most, and what is different now. Then this, every line filled in. W
    Bugs I found and left alone: <at most three, with file and line>
    Who merges: the agent, once the check is green and a second agent finds nothing open. You decide the risky ones. One line in AGENTS.md changes that
    Waiting on you: <each open thing, with the exact text or command. None of it stops the work>
+   Start each role with: <only if they asked who runs what: `openfactory start <role> --with <worker>`, one for each. It works once the new files are committed>
    Not checked: <what you did not try>
    A first job, if you want one: <one sentence>
    ```
@@ -138,5 +144,6 @@ project back most, and what is different now. Then this, every line filled in. W
    That first job gives the result wanted, not the steps, with a number in it where one fits, and is bigger than they would
    normally ask for. If you found a bug worth fixing, make it that.
 
-End with: **"Tell me what you want to build or fix next."** Don't start on the first job yourself: it changes their program, and that is
+End with: **"Tell me what you want to build or fix next. From then on, `openfactory lead` opens a chat with the one who leads."** Say too that the new files have to be committed before that, and write
+the command out, as above, where `openfactory` isn't installed. Don't start on the first job yourself: it changes their program, and that is
 theirs to begin.

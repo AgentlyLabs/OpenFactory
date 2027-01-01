@@ -164,7 +164,7 @@ test('one more account gets a folder of its own, joins the workers, and shows on
     assert.deepEqual(Object.values(roomIn(all)).map((r) => r.free), all.map(() => false));
     const state = { factories: [], at: 0, view: 'accounts', accounts: all, work: {}, now, line: 0, status: {} };
     for (const width of [60, 100, 140]) for (const l of frame(state, { width, height: 34 })) assert.ok(size(l) <= width);
-    assert.match(frame(state, { width: 130, height: 40 }).map(plain).join('\n'), /Claude[^]*main[^]*96%[^]*work-account[^]*not signed in/);
+    assert.match(frame(state, { width: 130, height: 40 }).map(plain).join('\n'), /Claude work-account +not signed in[^]*96% of the week/);
     assert.match(choices(state).flatMap((l) => l.parts.flat(2)).join('\n'), /This week: 4% left, 96% used/);
     assert.ok(choices(state).slice(0, -1).every((l) => l.acts.some((x) => x.signIn)));
     assert.equal(choices(state).at(-1).act.form.kind, 'account');

@@ -18,6 +18,9 @@ How OpenCode does what [the standard](../STANDARD.md) asks. Checked against http
 - Read on 2026-12-30, https://opencode.ai/docs/plugins and https://opencode.ai/docs/permissions: its settings name no program to ask before a tool runs. That takes a plugin, so a `Command` isn't held here, and an `Edit` is found after a step that
   OpenFactory starts. The same refusals can stand by hand in its `permissions`.
 
+**Work by itself**
+- By itself in a chat (`shift tab`): `opencode run --auto`. Read on 2026-12-31, https://opencode.ai/docs/permissions: it approves everything the settings don't refuse, and nothing checks a step first. So the screen says "approves everything".
+
 ## What the audit reads
 
 ```json
@@ -25,7 +28,8 @@ How OpenCode does what [the standard](../STANDARD.md) asks. Checked against http
   "id": "opencode",
   "name": "OpenCode",
   "command": "opencode",
-  "chat": { "model": "--model", "models": [], "list": ["models"], "ask": { "first": ["run", "--format", "json"], "next": ["run", "--format", "json", "--session", "{session}"] } },
+  "chat": { "model": "--model", "models": [], "list": ["models"], "ask": { "first": ["run", "--format", "json"], "next": ["run", "--format", "json", "--session", "{session}"],
+      "alone": { "says": "approves everything", "first": ["run", "--auto", "--format", "json"], "next": ["run", "--auto", "--format", "json", "--session", "{session}"] } } },
   "install": { "unix": "npm install -g @opencode/cli", "windows": "npm install -g @opencode/cli" },
   "docs": "https://opencode.ai/docs/",
   "uses": ["(^|/)opencode\\.jsonc?$", "(^|/)\\.opencode/"],

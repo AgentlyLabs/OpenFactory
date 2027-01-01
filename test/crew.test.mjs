@@ -70,8 +70,9 @@ test('a place that is cut off loses its step only, and another place does it aga
   const id = r.add('a page');
   r.good('start', 'writer');
   await until(() => r.marks('wrote').length === 1 && fs.existsSync(r.at(id, 'work/half.txt')));
-  // Its agent lives on: as long as it does, nobody else gets the step.
+  // Its agent lives on: as long as it does, nobody else gets the step. The place knows its agent only once the number is written down.
   const [agent] = r.marks('wrote');
+  await until(() => fs.existsSync(r.at(id, '1.pid')) && fs.readFileSync(r.at(id, '1.pid'), 'utf8').trim() === String(agent));
   process.kill(r.pid('writer-1'), 'SIGKILL');
   r.good('start', 'writer');
   await wait(6500);

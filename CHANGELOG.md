@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.33.0
+
+- **A chat with any agent can work by itself.** `shift tab` switches on the agent's own auto mode, and takes it back. Until now only Claude Code had it here. Now Codex, Grok Build and Antigravity do too, where the agent's maker has risky steps checked first.
+- **OpenCode has it as well, without such a check.** It approves everything your own settings don't refuse, so the screen says "approves everything" beside it.
+- **The choice stays with the agent you made it for.** Another account in the same chat starts without it.
+- **Fixed: a waiting message could stay behind.** When an answer came very fast, the message waiting after it was not sent, and the screen said that OpenFactory had been closed.
+
+## 1.32.0
+
+- **Every AI plan as a card.** The accounts stand beside each other, each with a curve of its last seven days, how full its week and its 5 hours are, and when each starts again. An account that is signed in on this computer already gets a card too, and Enter adds it.
+- **An AI that isn't on this computer is installed with Enter.** It shows the line from that company's own docs, runs it in your terminal when you press `Enter` once more, and goes on to the sign-in. Nothing is installed without that. One that needs npm on a computer without it says so first. On Windows, one that comes through npm still shows its line for you to run.
+- **Usage shows more, and first what matters.** One curve of the week by account, and `At this pace`: a line for each plan to the moment it runs out or starts again, as an estimate.
+- **Claude, hour by hour.** When you used it in the last seven days. Only Claude Code writes the time of each answer into its records, so only Claude is in it. The records are counted once more after this update, which can take a minute or two.
+- **The six building blocks have their pictures** on the Setup page, in grey while a block isn't there yet. The opening throws sparks.
+- **Nothing is drawn that an AI doesn't say.** Without a count of each day a card says so. In a narrow window the accounts stay a list.
+
+## 1.31.0
+
+- **One chat that knows the whole factory.** `openfactory lead` opens your own AI in this terminal as the role that leads. It begins with what needs you, puts your wishes on the list as tasks, starts the places and follows the work. Everything it knows comes from the files, so close it whenever you like. [How it works](docs/run.md#talk-with-the-one-who-leads).
+- **What is yours stays yours.** Answers, a yes, `allow`, `board on`, `schedule on` and `rules --write` are refused when the agent of a step runs them. From the Lead's chat they go through only where your AI asks you before that very command, which is Claude Code today. Otherwise you type them.
+- **A stuck step no longer waits for the morning.** `openfactory start lead` keeps a place that looks at it, and has it done again with one sentence of advice, at most twice, or leaves it to you with what it found out. `needs`, `tasks` and the page of the task show it. Questions, a yes and refused files wait for you as before.
+- **The page of the Lead** in the software factory says how to work this way. A project set up earlier keeps its page, and all of this works there.
+- **`lead` is a command now.** For a folder called like that, write `openfactory ./lead`.
+
 ## 1.30.0
 
 - **A workflow can start at its time by itself.** A line like `every: Monday 08:00` at the top of its page says when. `until`, `at most` and `leaves` are its limits: how late it may begin, how long agents may work on it, and how much of the plan has to be left. [How it works](docs/run.md#work-that-starts-at-its-time).

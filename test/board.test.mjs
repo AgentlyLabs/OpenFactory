@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { agree, ask, cardsIn, unheard } from '../src/board.mjs';
+import { agree, ask, cardsIn, owed, unheard } from '../src/board.mjs';
 import { factoryOf } from '../src/flow.mjs';
 import { audit } from '../src/audit.mjs';
 import { taskLine, taskOf } from '../src/tasks.mjs';
@@ -87,6 +87,15 @@ test('why a card was not reached is what the newest failed try says, also when a
     const task = { id: 'x', at, project: dir, base: 'x', card: { id: '1' }, steps: [{ n: 1, step: 'write', role: 'writer', worker: 'w', ok: false, why: 'broke off', began: new Date().toISOString() }] };
     assert.deepEqual(unheard(task, []), { owed: 1, unheard: `failed at try ${failed.at(-1)}` }, `failed: ${failed}`);
   }
+}));
+
+test('a card that is closed after a look of the Lead hears the last handover of who did the work', () => withHome({ home: fs.mkdtempSync(path.join(os.tmpdir(), 'of-home-')) }, () => {
+  const dir = commit(project({ 'a.txt': 'x' }));
+  agree(dir, { close: 'b close {id} {text}' });
+  const step = (n, more) => ({ n, step: 'write', role: 'writer', worker: 'w', ok: true, why: '', began: new Date().toISOString(), handover: '', ...more });
+  const steps = [step(1, { ok: false, why: 'did not say which step comes next', handover: 'Half of it is written' }), step(2, { role: 'lead', leads: true, leaves: 'a key is missing', handover: 'The shop is shut.\nLeave: a key is missing' }), step(3, { role: 'person', next: 'end' })];
+  const task = { id: 'x', at: fs.mkdtempSync(path.join(os.tmpdir(), 'of-task-')), project: dir, base: 'x', branch: 'b', card: { id: '1' }, steps };
+  assert.deepEqual(owed(task, []).map((e) => e.text()), ['Done, on the branch b. The last handover:\n\nHalf of it is written']);
 }));
 
 test('cards are cut to size and cleaned, and one we cannot take says why', () => {

@@ -237,13 +237,14 @@ test('a worker that lives on without us keeps others out, and an old process num
   const p = spawn(process.execPath, [CLI, 'run', 'x', '--with', 'one'], { cwd: r.dir, env: { ...process.env, OPENFACTORY_HOME: r.home }, stdio: 'ignore' });
   const at = (f) => path.join(r.home, 'runs', r.id(), f);
   const half = () => { try { return fs.existsSync(at('work/half.txt')); } catch { return false; } };
-  await waitFor(half, 'half.txt');
+  // Its number is written down a moment after it began, which on a busy computer can come after its first file.
+  await waitFor(() => half() && fs.existsSync(at('1.pid')), 'half.txt and the number of the worker');
   p.kill('SIGKILL');
   await new Promise((ok) => p.on('exit', ok));
   const pid = Number(r.kept('1.pid'));
   try { assert.match(r.run('--on', r.id(), '--with', 'two').stderr, new RegExp(`still at work on this task, as process ${pid}`)); } finally { process.kill(-pid, 'SIGKILL'); }
   // The computer restarted since, and the number belongs to someone else.
-  fs.writeFileSync(at('1.start'), JSON.stringify({ ...JSON.parse(r.kept('1.start')), pid: process.pid, own: 1 }));
+  fs.writeFileSync(at('1.start'), JSON.stringify({ ...JSON.parse(r.kept('1.start')), pid: process.pid, own: 1, was: Date.now() - 86_400_000 }));
   assert.equal(r.run('--on', r.id(), '--with', 'two').status, 0);
 });
 

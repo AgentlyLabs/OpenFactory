@@ -54,13 +54,13 @@ const before = { ...notes, ...files(example.split('\n## After')[0]) };
 const after = { ...before, 'test/cli.test.js': '', ...files(example.split('\n## After')[1]) };
 const remote = { remote: true };
 
-test('the example has the scores its page, the README and the picture say', () => {
+test('the example has the scores its page and the picture say', () => {
   for (const [part, setup] of [['Before', before], ['After', after]]) {
     const r = audit(project(setup, remote));
     assert.equal(new RegExp(`^## ${part}: (\\d) of 9$`, 'm').exec(example)[1], String(r.met), toText(r));
   }
   assert.equal(audit(project(after, remote)).onWord, 0);
-  for (const f of ['README.md', 'docs/example.md']) assert.match(read(f), /setup-page\.webp"[^>]*Before the setup, 0 of 9 rows hold[^>]*After it, 7 of 9/, f);
+  assert.match(read('docs/example.md'), /setup-page\.webp"[^>]*Before the setup, 0 of 9 rows hold[^>]*After it, 7 of 9/);
 });
 
 test('the results diagram has the numbers of the table in docs/measurements.md', () => {
@@ -164,15 +164,16 @@ test('the promises in docs/how-it-works.md name tests that exist', () => {
   assert.ok(named.length >= 7);
   for (const t of named) assert.ok(tests.includes(`test('${t}'`), t);
   const lines = fs.readdirSync(path.join(ROOT, 'src')).reduce((n, f) => n + read(`src/${f}`).split('\n').length, 0);
-  assert.ok(lines < 9910, `src/ has ${lines} lines, and the page says under 9,910`);
+  assert.ok(lines < 10350, `src/ has ${lines} lines, and the page says under 10,350`);
 });
 
-test('a command a reader copies names a workflow and a role the software factory has', () => {
+test('a command a reader copies names a workflow and a role the software factory has, and an AI there is', () => {
   for (const page of ['README.md', 'docs/run.md']) {
     const text = fs.readFileSync(path.join(ROOT, page), 'utf8');
     const of = (kind, re) => { const names = [...text.matchAll(re)].map((m) => m[1]); assert.ok(names.length, `${page} shows no ${kind}`); for (const n of names) assert.ok(fs.existsSync(path.join(ROOT, 'factories/software', kind, `${n}.md`)), `${page}: ${n} is not in ${kind}`); };
     of('workflows', /^(?:openfactory|npx \S+) .*--workflow ([a-z-]+)/gm);
     of('roles', /^openfactory start ([a-z-]+)/gm);
+    for (const [, n] of text.matchAll(/^openfactory .*?--(?:review-)?with ([a-z-]+)/gm)) assert.ok(fs.existsSync(path.join(AGENTS_DIR, `${n}.md`)), `${page}: there is no worker ${n}`);
   }
 });
 

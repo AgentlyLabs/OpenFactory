@@ -290,6 +290,14 @@ test('a step keeps its handover from what the agent reported, and an answer or a
   assert.equal(more.status, 0, more.stderr);
   assert.deepEqual(r.steps().slice(3).map((s) => [s.step, s.asked ?? null, s.next]), [['write', 'make it longer', 'read'], ['read', null, 'publish']]);
   assert.match(r.steps()[4].handover, /As asked/);
+  // Confirmed in the chat with whoever leads: what is kept says so. Typed by the person, nothing of the kind.
+  assert.ok(r.steps().every((s) => !s.through));
+  const chat = { OPENFACTORY_ROLE: 'lead', OPENFACTORY_LEAD: JSON.stringify({ asks: true, cli: fs.realpathSync.native(CLI), was: {} }) };
+  const led = rig();
+  led.go('a page', '--workflow', 'page');
+  Object.assign(led.env, chat);
+  assert.equal(led.go('--on', led.id(), '--say', 'Why?', '--to', '1').status, 0);
+  assert.equal(led.steps().at(-1).through, 'lead');
   // One that changed files did more than answer, whatever it says.
   assert.equal(r.go('--on', r.id(), '--say', 'LIE', '--to', '4').status, 0);
   assert.deepEqual(r.steps().slice(5).map((s) => [s.step, !!s.only, s.next]), [['write', false, 'read'], ['read', false, 'publish']]);

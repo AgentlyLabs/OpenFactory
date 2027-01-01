@@ -97,7 +97,7 @@ off. [How](goals.md)
 ## Everything from one screen
 
 Type `openfactory`. The first time, it shows the AI agents on this computer and whether each is signed in. What is signed in needs nothing from you. `Enter` signs in
-one that is not, in its own way, or says how to install one that is missing. `a` adds one more account of the same AI, if your plan allows it. OpenFactory installs nothing by itself. `Continue` is always there.
+one that is not, in its own way, or installs one that is missing: it shows the line from that company's own docs, and runs it in your terminal when you press `Enter` once more. `a` adds one more account of the same AI, if your plan allows it. OpenFactory installs nothing without that `Enter`. `Continue` is always there.
 
 Then you are in the box: **say what you want, press `Enter`, and one of your accounts does it** in the folder you are in. The account and the model stand in the box. `tab` takes
 the next one, `ctrl o` lists the models, and `/folder` and a path choose another folder. In your whole home folder a chat starts only after a second `Enter`.
@@ -119,7 +119,8 @@ the next one, `ctrl o` lists the models, and `/folder` and a path choose another
 | `ctrl g` in a chat | **Hand over.** Another account goes on, the one with the most room first. [More](#when-an-agent-goes-quiet) |
 | `Enter` while it answers | **Write ahead.** The message waits with the account, the model and the permission that stand beside it, and is sent when the answer ends well. After an error, a stop, a request for permission, or a question mark anywhere near the end of the answer it stays. `Enter` then sends the first one, exactly as its card says. With nothing else written, `ctrl s`, `ctrl o` and `shift tab` change that message. One that could not be sent stays first and says why. `↑` takes back the last |
 | `↑` in an empty box | **Your messages before.** `PgUp` and `PgDn`, or `ctrl r` and `ctrl f`, scroll |
-| `y`, `shift tab` | **In a chat with Claude Code:** allow exactly what it asks for, in this chat only. Or let it work by itself, and take that back with the same key |
+| `y` | **In a chat with Claude Code:** allow exactly what it asks for, in this chat only |
+| `shift tab` | **In a chat: let it work by itself,** and take that back with the same key. It switches on the agent's own auto mode: in Claude Code, Codex, Grok Build and Antigravity the agent's maker has each risky step checked first, and what isn't approved doesn't run. **OpenCode has no such check:** there it approves everything your own settings don't refuse, and the screen says so |
 | `ctrl k` | **Find.** A few letters of any chat, factory, task or account, or of what you want to do, like "new chat with" or "settings". What waits for you stands first |
 | `x` twice | **Take away.** Deletes the chosen chat for good (`ctrl d` twice inside one), or takes the chosen factory off the screen. The project stays |
 | `n` on the page of all factories (`f`) | **New factory.** In any folder. One that is not there yet is made |

@@ -63,7 +63,7 @@ You run this because of a link, on a project you care about. What holds each pro
 
 | Promise | How | Test |
 |---|---|---|
-| Runs none of your code | Apart from `run`, `start`, `restart`, an agent, a chat or a sign-in you start from the screen, the agents that say how much of your plan is used, and a status command you wrote down in your home folder for `open`, and the commands of [a board](run.md#work-from-your-board) once you agreed to exactly them, it starts one program, `git` (and for `open` and the places you started also `ps`, to see which are alive and what they started, on a Mac `sysctl` once, to know when it last woke up, on Windows PowerShell when you stop an agent, to be sure that it is that one, and `git` and `npm` to look for a newer version, from outside every project), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
+| Runs none of your code | Apart from `lead`, `run`, `start`, `restart`, an agent, a chat or a sign-in you start from the screen, the agents that say how much of your plan is used, and a status command you wrote down in your home folder for `open`, and the commands of [a board](run.md#work-from-your-board) once you agreed to exactly them, it starts one program, `git` (and for `open` and the places you started also `ps`, to see which are alive and what they started, on a Mac `sysctl` once, to know when it last woke up, on Windows PowerShell when you stop an agent, to be sure that it is that one, and `git` and `npm` to look for a newer version, from outside every project), found outside your project, with the hooks, helper programs and remotes from your git settings switched off | `nothing is fetched, and no program of the project is started` |
 | Sends nothing | There is no network code in the source. The screen asks `git` and `npm` for the public list of versions, and says nothing about you; `OPENFACTORY_NO_UPDATE_CHECK=1` turns that off | `the package runs nothing on install and depends on nothing` |
 | The audit writes nothing | Only `new`, `setup` and `rules --write` make files in a project. `run`, `task`, `answer`, `note`, `board`, `start` and `open` keep their notes in your home folder, and the work of a task is in a worktree there. No code renames anything. Deleted are only a chat or the note of a hidden project, when a person asks, old counts, what a board said before, a task that never began because somebody else has its card, with its empty branch and worktree, and the first name of a note that has its real one | `the package runs nothing on install and depends on nothing` |
 | A setup changes no file of yours | It opens each file as a new one, which fails when one is there, and follows no link out of the project | `the building blocks never replace a file or leave the project` |
@@ -71,17 +71,18 @@ You run this because of a link, on a project you care about. What holds each pro
 | Stays in the folder | Every path is resolved before it is read | `nothing outside the project is read, and nothing endless` |
 | Shows no keys it recognises | Values are hidden in every output, JSON too | `a key is never printed, wherever it stands` |
 | Can't trick your terminal | Control codes are taken out | `no terminal codes reach the screen` |
+| Installs an AI only on your `Enter` | It shows the line from that company's own docs first, and runs exactly that line in your terminal. The installer is theirs, not ours | `an AI that is missing is installed with the line of its maker, only on Enter, and one that fails says so` |
 | Brings nothing along | No dependencies, no install scripts | `the package runs nothing on install and depends on nothing` |
 
 In a terminal, an audit that fails offers to open your coding agent, and so do `new`, `setup` and `fix`. That happens only when you pick one.
-[`run`](run.md) starts the agent you name, and says what it may do. [`start`](run.md#a-list-of-tasks-and-places-that-work-on-it) keeps a place running, which starts your agent for one step after another of the tasks you put on the list, and of [the workflows whose time you agreed to](run.md#work-that-starts-at-its-time). [`answer` and `note`](run.md#what-needs-you) only write down what you say, and start no agent. The screen starts one only when you open a line and press its number: your
+[`run`](run.md) starts the agent you name, and says what it may do. [`lead`](run.md#talk-with-the-one-who-leads) opens it for a chat, which can start places. [`start`](run.md#a-list-of-tasks-and-places-that-work-on-it) keeps a place running, which starts your agent for one step after another of the tasks you put on the list, and of [the workflows whose time you agreed to](run.md#work-that-starts-at-its-time). [`answer` and `note`](run.md#what-needs-you) only write down what you say, and start no agent. The screen starts one only when you open a line and press its number: your
 own agent, in this terminal, with the words you see there and by its usual rules.
 
 One thing is outside its reach: `npx` itself follows a project's `.npmrc`. In a project you don't trust, run it from another folder and add the path.
 
 ## The source
 
-Under 9,910 lines of plain JavaScript, with no build step.
+Under 10,350 lines of plain JavaScript, with no build step.
 
 | File | Holds |
 |---|---|
@@ -96,6 +97,7 @@ Under 9,910 lines of plain JavaScript, with no build step.
 | [`src/page.mjs`](../src/page.mjs) | The report as one HTML page |
 | [`src/factories.mjs`](../src/factories.mjs) | The list of your factories, and how each one is doing |
 | [`src/crew.mjs`](../src/crew.mjs) | Places, which keep running and have the steps of one role done: start, list, look, stop and restart |
+| [`src/lead.mjs`](../src/lead.mjs) | The chat with whoever leads: what it begins with, how your AI is opened with it, and which commands stay yours |
 | [`src/board.mjs`](../src/board.mjs) | The board of your team: your yes to its commands, how they are run, and what a card still has to hear |
 | [`src/schedule.mjs`](../src/schedule.mjs) | Workflows that start at their time: when that is, your yes to it, and how both read |
 | [`src/standin.mjs`](../src/standin.mjs) | Which accounts you allowed to stand in, how much room each has, and who does the next step |
@@ -127,6 +129,7 @@ Under 9,910 lines of plain JavaScript, with no build step.
 | [`src/usage.mjs`](../src/usage.mjs) | What each account used, by day, by model and by project |
 | [`src/analytics.mjs`](../src/analytics.mjs) | When a limit is used up at this pace, and how the work of each account ended |
 | [`src/usage-page.mjs`](../src/usage-page.mjs) | The Usage page |
+| [`src/account-cards.mjs`](../src/account-cards.mjs) | The accounts as cards |
 | [`src/teams.mjs`](../src/teams.mjs) | Keeps a team under a name, and gives it to another project |
 | [`src/update.mjs`](../src/update.mjs) | Says when a newer version is out, and installs it when you ask |
 | [`src/lines.mjs`](../src/lines.mjs) | The lines of a page that open: why each matters, and the words an agent gets |

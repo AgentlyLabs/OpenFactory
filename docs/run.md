@@ -19,7 +19,7 @@ OpenFactory itself never pushes or merges, and an agent it starts here can't eit
 ## Follow a whole workflow
 
 ```bash
-openfactory run "Let people export their notes" --workflow feature --with claude --review-with codex
+openfactory run "Let people export their notes" --workflow feature --with claude-code --review-with codex
 ```
 
 It takes a page of `factory/workflows/` and goes from step to step. Each step gets a fresh agent, which reads its role and that page, does its one
@@ -51,6 +51,40 @@ not, whichever AI worked. One that the role may not change makes the step fail, 
 
 The rules count as they were when the step began. When somebody merges into the branch during a step, the files that came with it count as changed by the step. In a step, Claude Code runs the project's hooks, so there a command is refused before it runs. Codex doesn't (seen on 2026-12-30).
 
+## Talk with the one who leads
+
+```bash
+openfactory lead
+```
+
+That opens your own AI in this terminal, in the project, as the role that leads. It is that AI's normal chat, with its own look and its own questions. It begins with what needs you. Then tell it what you want: it agrees with you on what "done" means,
+cuts the wish into tasks, puts them on the list, starts the places and follows the work. Close it whenever you like: the next one begins from the same files, also with another AI.
+
+- **Who leads** is the role that neither edits nor reviews, and hands on to others (`hands-to` in [its page](factory.md#a-role)). Several? `openfactory lead <role>`.
+- **`--with <worker>` picks the AI.** Without it, it is the one you chose for that role, then the one you opened it with last.
+- **It does by itself:** put tasks on the list and in order, take back one that was not begun, write a note to a task, start, stop and restart places, and read everything.
+- **It stays yours:** the answer to a question, a yes to a step, sending a task on, `allow`, `board on`, `schedule on` and `rules --write`. The Lead can bring you such a command. Whether it can run it depends on the AI:
+
+| AI | How it is opened | A command that is yours |
+|---|---|---|
+| Claude Code | With the role and all it has to know | It asks you before that very command, in every mode. Say yes, and it runs. On Windows it is refused, since nobody tried it there |
+| Codex | The same way. For this chat, that takes the place of a `developer_instructions` line of your own | Refused in the chat. It gives you the line, and you type it in another terminal |
+| Gemini CLI | Can't be opened with a role, so it gets the same words as your first message | Refused, the same way |
+| Any other | We know no way. Open it yourself, and say: Run "openfactory lead" and follow what it prints | It is told to leave them to you. Nothing holds it |
+
+We tried the whole way with Claude Code, and with Codex that it takes the role. Gemini CLI follows its docs, and we have not tried it.
+
+- **The agent of a step can't run them either.** They refuse, and say whose they are. What is kept of a command from the Lead's chat says that it came through there.
+- **What this can't hold:** an agent with a shell that sets out to get around it. It can take the mark out of its environment, or write the files itself. Claude Code also knows such a command only by how it is written: one hidden in a script or behind a shell variable may run without the question. This stops one that forgets or is too eager, and no more.
+- **A step of the Lead's, like "Merge",** waits for your yes. Then the Lead does it in the chat, the way your project merges, and sends the task on. OpenFactory itself never merges.
+
+**Nobody at the chat?** `openfactory start lead` keeps a place for it. It does one thing: when a step is stuck, a fresh agent with the Lead's page reads the task, the handovers and the reason. It changes no file. Either the step is done again with its advice, or it is left to you with what it found out.
+
+- At most twice a task, until you say something to it. `needs`, `tasks` and the page of the task show each time: "Done again by the Lead, once: use the small cup".
+- Never for a question, a yes, a file a rule refused, or a step or a look you stopped. Those wait for you.
+- When its agent changed a file, its advice doesn't count, and the task waits for you. The file stays in the folder of the task, so look at it before you go on.
+- It works on tasks of the list, of its own project. macOS and Linux, like every place.
+
 ## Talk to the agent of a step
 
 ```bash
@@ -70,7 +104,7 @@ The agent that did the newest step goes on in its own session, in the same folde
 
 ```bash
 openfactory task "Refuse an empty note" --workflow bug
-openfactory start builder --count 2 --with claude
+openfactory start builder --count 2 --with claude-code
 openfactory start reviewer --with codex
 openfactory tasks
 ```

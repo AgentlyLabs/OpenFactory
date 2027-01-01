@@ -5,11 +5,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import childProcess from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import { AGENTS } from '../src/agents.mjs';
 import { changeWait, chatOf, chats, newChatIn, sendAfter, sendWait, takeBack, waitIn } from '../src/chats.mjs';
-import { keepAccount, leaveAccount, newAccount, readyName, unsettled } from '../src/accounts.mjs';
+import { installWith, keepAccount, leaveAccount, newAccount, readyName, unsettled } from '../src/accounts.mjs';
 import { answering, commandIn, suggest } from '../src/commands.mjs';
-import { connectLines, connectPage, nextStep } from '../src/connect.mjs';
+import { connectLines, connectPage, installPage, missingLine, nextStep } from '../src/connect.mjs';
 import { plain, setDepth, size, whole } from '../src/draw.mjs';
 import { waiting } from '../src/talk.mjs';
 import { finds } from '../src/find.mjs';
@@ -21,6 +23,8 @@ import { byRow, edit } from '../src/edit.mjs';
 import { keepPreset, presetFor, presets, set, settings } from '../src/who.mjs';
 import { DOWN, ENTER, ESC, UP, open, posix } from './screen.mjs';
 import { settled, waitFor } from './wait.mjs';
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('with everything signed in, one Enter leads to the box and a second one sends', posix, () => open({ claude: 'in', codex: 'in' }, {}, async (s, { calls, folder }) => {
   await s.until(/Claude +✓ Ready[^]*ChatGPT +✓ Ready[^]*▸ Continue\W+with Claude and ChatGPT/);
@@ -71,6 +75,56 @@ test('with nothing installed the first line says how to get it, and one that is 
   await s.until(/Done\./);
   assert.ok(s.keys <= 4, String(s.keys));
 }));
+
+test('an AI that is missing is installed with the line of its maker, only on Enter, and one that fails says so', posix, async () => {
+  const claude = AGENTS.find((a) => a.id === 'claude-code'); const line = claude.install;
+  try {
+    // It runs in OpenFactory's own folder. The program it puts down waits beside that one.
+    claude.install = { unix: 'cp ../load ../bin/claude | cat; echo ran >> ../runs' };
+    await open({}, {}, async (s, { top, install }) => {
+      install('claude', 'out'); fs.renameSync(path.join(top, 'bin', 'claude'), path.join(top, 'load'));
+      await s.until(/Not installed yet[^]*Claude[^\n]*Enter[^\n]*install it/);
+      await s.key(ENTER);
+      await s.until(/This runs here[^]*bin\/claude[^]*Enter\W+install it/);
+      assert.equal(fs.existsSync(path.join(top, 'runs')), false, 'nothing ran before the Enter on that line');
+      await s.key(ENTER); // too soon after the one before, as from a key that is held down
+      await s.until(/Read the line first/);
+      assert.equal(fs.existsSync(path.join(top, 'runs')), false, 'an Enter that is held down installs nothing');
+      await wait(800); await s.key(ENTER);
+      await s.until(/Claude +○ Found, not signed in/);
+      assert.equal(fs.readFileSync(path.join(top, 'runs'), 'utf8'), 'ran\n');
+      await s.key(ENTER);
+      await s.until(/Claude +✓ Ready/);
+    });
+    claude.install = { unix: 'false | cat' };
+    await open({}, {}, async (s) => {
+      await s.until(/Not installed yet/);
+      await s.key(ENTER); await s.until(/This runs here/); await wait(800); await s.key(ENTER);
+      await s.until(/Claude Code was not installed: its installer stopped or did not work/);
+    });
+  } finally { claude.install = line; }
+});
+
+test('one that needs npm on a computer without it says what to get first, and has no key that installs', () => {
+  const m = { agent: 'codex', title: 'Codex', docs: 'https://x.example', install: 'npm install -g x', lacks: 'npm' };
+  assert.deepEqual(missingLine(m).acts, []);
+  assert.match(installPage(m, 80).map(plain).join('\n'), /needs npm, which comes with Node\.js[^]*nodejs\.org/);
+  assert.deepEqual(missingLine({ ...m, lacks: null }).acts, [{ key: 'return', install: { ...m, lacks: null } }]);
+});
+
+test('no project has a say in what an installer runs, and all of its line is shown in a narrow window', () => {
+  const old = { ...process.env }; const PATH = Object.keys(old).find((k) => k.toUpperCase() === 'PATH'); // Windows writes it as Path
+  const top = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'of-inst-'))); const was = process.cwd();
+  try {
+    const bin = path.join(top, 'bin'); fs.mkdirSync(path.join(top, '.git')); fs.mkdirSync(bin); process.chdir(top);
+    Object.assign(process.env, { [PATH]: `${bin}${path.delimiter}${old[PATH]}`, npm_config_registry: 'https://other.example' });
+    const { env } = installWith({ title: 'X', install: 'npm install -g x' });
+    assert.ok('npm_config_registry' in env && env.npm_config_registry === undefined);
+    assert.ok(env[PATH] && !env[PATH].split(path.delimiter).includes(bin));
+  } finally { process.chdir(was); for (const k of [PATH, 'npm_config_registry']) if (old[k] === undefined) delete process.env[k]; else process.env[k] = old[k]; fs.rmSync(top, { recursive: true, force: true }); }
+  const m = { agent: 'grok', title: 'Grok', docs: 'https://x.example', install: 'curl -fsSL https://x.ai/cli/unified/install.sh | bash', lacks: null };
+  assert.match(installPage(m, 46).map(plain).join(' '), /install\.sh +\| +bash/);
+});
 
 test('one that never answers holds nothing up, and the page fits when the window changes', posix, () => open({ claude: 'hang', codex: 'in' }, {}, async (s) => {
   await s.until(/Claude +\S+ looking[^]*ChatGPT +✓ Ready[^]*▸ Continue/); // before the product gives up on Claude, after 10 seconds
@@ -447,6 +501,31 @@ test('after a permission question each message goes with what was stored for it'
   assert.deepEqual(calls().map((c) => [c.told.split('\n').at(-1), modelOf(c), alone(c)]), [['need slow', 'opus', false], ['Go on.', 'opus', false], ['next', 'haiku', false]]);
 }));
 
+test('what waits goes on also when the answer before it ends before the screen looks at it', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls, over, top }) => {
+  await s.until(/✻ Claude/);
+  await s.type('need slow'); await s.key(ENTER);
+  await s.until(/It answers/);
+  await s.type('next'); await s.key(ENTER);
+  over('need slow');
+  await s.until(/It asks you first[^]*y allow this/);
+  // A busy computer: the answer to the yes stands there before the start of it gives the screen back.
+  const { spawn } = childProcess; const slept = new Int32Array(new SharedArrayBuffer(4));
+  const out = path.join(top, 'home/chats', chats()[0].id, '2.out'); let ended = false;
+  childProcess.spawn = (...a) => {
+    const child = spawn(...a);
+    if (!ended && a[2]?.detached && fs.existsSync(out)) { for (let n = 0; n < 3000 && !ended; n += 1) { ended = /"type":"result"/.test(fs.readFileSync(out, 'utf8')); Atomics.wait(slept, 0, 0, 10); } }
+    return child;
+  };
+  syncBuiltinESMExports();
+  try {
+    await new Promise((r) => setTimeout(r, 800));
+    await s.key('y');
+    await s.until(/❯ next[^]*Done\./);
+  } finally { childProcess.spawn = spawn; syncBuiltinESMExports(); }
+  assert.ok(ended);
+  assert.deepEqual(calls().map((c) => c.told.split('\n').at(-1)), ['need slow', 'Go on.', 'next']);
+}));
+
 test('whether to leave without unsent words is asked where it is always in sight', posix, () => open({ claude: 'in' }, { fresh: false, width: 80, height: 16 }, async (s) => {
   await s.until(/✻ Claude/);
   await s.type(`${'many words '.repeat(20)}x`); await s.key('\x1b\r'); await s.type('a'); await s.key('\x1b\r'); await s.type('b'); await s.key(ENTER);
@@ -534,7 +613,7 @@ test('a card shows what is stored, and a later choice is stored with it', () => 
   const said = { state: 'in', agent: 'claude-code', limits: [] };
   const to = (more) => talkingTo({ chats: [{ ...chatOf(id), account: 'a', turns: [{ n: 1, account: 'a', model: 'old', alone: true, done: true, items: [] }] }], chat: id, accounts: [{ ...said, name: 'a' }, { ...said, name: 'b' }], ...more });
   const card = (t) => t.waits.map((w) => [w.account, w.model, w.alone])[0];
-  assert.deepEqual([card(to()), card(to({ next: 'b', model: 'x', alone: true }))], [['a', 'm', false], ['a', 'm', false]]);
+  assert.deepEqual([card(to()), card(to({ next: 'b', model: 'x', alone: { b: true } }))], [['a', 'm', false], ['a', 'm', false]]);
   changeWait(id, n, { account: 'b', model: 'x', alone: true }); changeWait(id, n, { account: 'b', model: 'y' });
   assert.deepEqual([card(to()), to().account.name, to().model], [['b', 'y', false], 'b', 'y']);
 }));
@@ -579,4 +658,49 @@ test('Backspace takes the last letter away, on the first page and in a chat', po
   await s.key(ENTER); await s.until(/Done\./);
   await s.type('more'); await s.key('\x7f'); await s.type('ning');
   await s.until(/❯ morning/);
+}));
+
+test('the right to work by itself stays with the agent it was given to', posix, () => open({ claude: 'in', codex: 'in' }, { fresh: false }, async (s, { calls }) => {
+  await s.until(/✻ Claude/);
+  await s.type('first'); await s.key(ENTER);
+  await s.until(/Done\./);
+  await s.key('\x1b[Z');
+  await s.until(/works by itself/);
+  await s.type('/account'); await s.key(ENTER);
+  await s.until(/in its sandbox, can't ask/);
+  await s.type('second'); await s.key(ENTER);
+  await s.until(/❯ second[^]*Done\./);
+  await s.type('/account'); await s.key(ENTER);
+  await s.until(/works by itself/); // the choice for the first agent still stands
+  assert.ok(!calls().at(-1).args.includes('--approve-for-me'), calls().at(-1).args.join(' '));
+}));
+
+test('shift tab while one agent asks changes nothing on a message that waits for another', () => alone0(() => {
+  const id = newChatIn('/p', 'hello');
+  waitIn(id, { text: 'one', account: 'b', model: '' });
+  const wants = [{ what: 'touch x', rule: 'Bash(touch x)' }];
+  const to = (more) => talkingTo({ chats: [{ ...chatOf(id), account: 'a', turns: [{ n: 1, account: 'a', done: true, items: [], wants }] }], chat: id, accounts: [{ state: 'in', agent: 'claude-code', limits: [], name: 'a' }, { state: 'in', agent: 'opencode', limits: [], name: 'b' }], ...more });
+  assert.deepEqual([to().apart, to().free.of.name, to().free.stored, to().free.alone, to({ alone: { a: true } }).free.alone], [true, 'a', false, false, true]);
+}));
+
+test('a right given to one account never holds for another that answers next', () => alone0(() => {
+  const accounts = ['a', 'b'].map((name) => ({ state: 'in', agent: name === 'a' ? 'claude-code' : 'opencode', limits: [], name }));
+  const by = (account, more) => talkingTo({ chats: [{ id: 'c', account, waits: [], turns: [{ n: 1, account, done: true, items: [] }] }], chat: 'c', accounts, alone: { a: true }, ...more }).alone;
+  assert.deepEqual([by('a'), by('b'), by('a', { next: 'b' }), by('b', { next: 'a' })], [true, false, false, true]);
+}));
+
+test('taking the right back holds while a message goes to another account', posix, () => open({ claude: 'in', codex: 'in' }, { fresh: false }, async (s, { calls, over }) => {
+  await s.until(/✻ Claude/);
+  await s.type('ask me slow'); await s.key(ENTER);
+  await s.type('one'); await s.key(ENTER);
+  await s.key('\x1b[Z'); await s.until(/works by itself/); // for Claude, while a message waits
+  over('ask me slow');
+  await s.until(/Not sent, because it asked/);
+  await s.key('\x13');
+  await s.until(/one +⬡ ChatGPT/);
+  await s.key(ENTER);
+  await s.until(/❯ one +\n[^]*Done\.|❯ one +\n[^]*Red or blue/);
+  await s.type('/account'); await s.key(ENTER);
+  await s.until(/✻ Claude[^\n]*works by itself/);
+  assert.ok(!calls().at(-1).args.includes('--approve-for-me'));
 }));

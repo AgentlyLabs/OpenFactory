@@ -425,7 +425,9 @@ test('the page of the accounts: by AI, each limit, and what is here already', ()
   for (const width of [60, 80, 100, 120, 200]) {
     const out = frame(state, { width, height: 50 }); const text = out.map(plain).join('\n');
     for (const o of out) assert.ok(size(plain(o)) <= width, `${width}`);
-    assert.match(text, /Claude[^]*main[^]*34%[^]*46%[^]*work[^]*not signed in[^]*ChatGPT[^]*100%[^]*Already signed in on this computer[^]*Add all 2[^]*studio[^]*Add an account/);
+    // Cards where two have room beside each other, rows where not.
+    if (width >= 120) assert.match(text, /Claude[^]*work[^]*not signed in[^]*46% of the week[^]*34% of 5 hours[^]*ChatGPT[^]*100% of the month[^]*back in 2 h[^]*Already signed in on this computer[^]*Add all 2[^]*studio[^]*Add an account/);
+    else assert.match(text, /Claude[^]*main[^]*34%[^]*46%[^]*work[^]*not signed in[^]*ChatGPT[^]*100%[^]*Already signed in on this computer[^]*Add all 2[^]*studio[^]*Add an account/);
   }
   const lines = choices(state);
   assert.deepEqual(lines.map((x) => x.id), ['account:claude-code', 'account:work', 'account:codex', 'held:all', 'held:/h/.claude-studio', 'held:/h/.claude-twin', 'account:new']);
@@ -453,8 +455,11 @@ test('an account that is busy keeps its numbers whole at every width', () => {
   const lim = (used, title) => ({ title, used, resets: null, main: true });
   const accounts = [{ name: 'claude-code', agent: 'claude-code', title: 'Claude Code', plan: 'Max 20x', who: 'ada@example.com', state: 'in', limits: [lim(91, 'Now, 5 hours'), lim(58, 'This week')], past: [] }];
   for (let width = 60; width <= 200; width += 1) {
-    const row = frame({ factories: [], view: 'accounts', at: 0, line: 0, now: Date.now(), accounts, missing: [], chats: [], work: { 'claude-code': { busy: 1 } } }, { width, height: 36 }).map(plain).find((l) => /\bmain\b/.test(l));
-    assert.match(row, /91%.*58%/, `${width}`);
+    const lines = frame({ factories: [], view: 'accounts', at: 0, line: 0, now: Date.now(), accounts, missing: [], chats: [], work: { 'claude-code': { busy: 1 } } }, { width, height: 36 }).map(plain);
+    const row = lines.find((l) => /\bmain\b/.test(l));
+    if (row) assert.match(row, /91%.*58%/, `${width}`);
+    else assert.match(lines.join('\n'), /1 busy[^]*58% of the week[^]*91% of 5 hours/, `${width}`); // a card
+    if ([60, 160].includes(width)) assert.equal(!!row, width === 60, 'cards only where two have room');
   }
 });
 

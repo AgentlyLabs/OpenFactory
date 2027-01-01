@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
-import { addHeld, askHeld, callIt, modelIn, modelsOf, takeOff, accounts, askAccount, chatsOf, endAsking, startAsking, keepAccount, kinds, leaveAccount, missing, newAccount, openWith, readyName, unsettled, workOf } from './accounts.mjs';
+import { addHeld, askHeld, callIt, installWith, modelIn, modelsOf, takeOff, accounts, askAccount, chatsOf, endAsking, startAsking, keepAccount, kinds, leaveAccount, missing, newAccount, openWith, readyName, unsettled, workOf } from './accounts.mjs';
 import { AGENTS } from './agents.mjs';
 import { ownWork } from './analytics.mjs';
 import { setDepth, short } from './draw.mjs';
@@ -330,11 +330,12 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       return t;
     };
     const works = (t) => t.running || t.lingers;
+    /** What was chosen with shift tab for the other accounts: a message uses up only the choice for its own. */
+    const without = (name) => Object.fromEntries(Object.entries(state.alone ?? {}).filter(([n]) => n !== name));
     const passOn = (to) => {
       standing(to);
       say(to.id, { ...to, handed: true });
-      seen.add(to.id);
-      if (state.view === 'chat' && state.chat === to.id) state = { ...state, ...FRESH, draft: state.draft, caret: state.caret };
+      if (state.view === 'chat' && state.chat === to.id) state = { ...state, ...FRESH, alone: without(to.account), draft: state.draft, caret: state.caret };
     };
     // Called off: the person's own words are in the field again, before what they wrote since.
     const giveBack = ({ id, own, text }) => {
@@ -377,16 +378,17 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     // A page that a word after a slash leads to.
     const goTo = (view) => { state = settle({ ...state, view, chat: undefined, at: 0, tab: 0, line: 0, on: undefined, open: null, side: false, writing: true, paged: false, from: 0, ...FRESH }, true); if (view === 'usage') readOwn(); if (['usage', 'accounts'].includes(view)) readAccounts(); };
     const toDoing = () => { state = settle({ ...state, view: 'doing', chat: undefined, at: 0, line: 0, on: undefined, open: null, side: false, writing: true, paged: false, from: 0, ...FRESH }, true); };
-    // A message that waits goes when the answer before it ended well, here where that was seen. Only one screen can take it.
+    // A message that waits goes when the answer before it ended well, here where that was seen or begun. Only one screen can take it.
     const seen = new Set();
     const sendWaiting = () => {
-      for (const c of state.chats) {
-        if (state.stopping?.id === c.id) continue; // what comes of the handover is settled first
+      for (const { id } of state.chats) {
+        const c = state.chats.find((x) => x.id === id); // as it is now: sending in one chat looks at all of them again
+        if (!c || state.stopping?.id === c.id) continue; // what comes of the handover is settled first
         if (c.running) { seen.add(c.id); continue; }
         if (seen.delete(c.id)) try { sendAfter(c, (w) => sent(c.id, w)); } catch (e) { readChats(true); if (c.id === state.chat) state = { ...state, note: clean(e.message) }; }
       }
     };
-    const sent = (id, w) => { say(id, { ...w, from: w.n }); seen.add(id); };
+    const sent = (id, w) => say(id, { ...w, from: w.n });
     const say = (id, { account: name, text, model, alone, allow: rules, from, handed }) => {
       const a = (state.accounts ?? accounts()).find((x) => x.name === name);
       if (!a) throw new Error(`There is no account called ${name} here`);
@@ -395,6 +397,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       const left = leaves(chat);
       send(id, a, text, { file: openWith(a, {}).file, model: model ?? '', alone: !!alone, allow: rules, from, handed, env: cleanEnv(fs.realpathSync.native(at), { own: true }) });
       if (left) state = { ...state, note: `${state.chat === id ? '' : `${chat.title}: `}Something the last answer started may still run` };
+      seen.add(id); // begun here, so its end counts as seen, also when it comes before the first look
       readChats(true);
     };
     const drop = (id) => {
@@ -416,7 +419,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     };
     let spent = false; // what stood in the field was a command, so it is no draft
     let yes; // a y that waits a moment, in case a word follows
-    const allow = (c, who, may) => { say(c.id, { account: who.name, text: `You may do this now:\n${may.map((x) => x.what).join('\n')}\nGo on.`, model: shown().model, alone: shown().alone, allow: may.map((x) => x.rule) }); state = { ...state, up: 0, alone: undefined, model: undefined }; };
+    const allow = (c, who, may) => { say(c.id, { account: who.name, text: `You may do this now:\n${may.map((x) => x.what).join('\n')}\nGo on.`, model: shown().model, alone: shown().alone, allow: may.map((x) => x.rule) }); state = { ...state, up: 0, alone: without(who.name), model: undefined }; };
     const able = () => answering(state.accounts, state.view === 'home' ? 'box' : 'chat');
     const after = (names, now) => names[(names.indexOf(now) + 1) % names.length];
     /** Who answers next, on which model: for the box of the first page, or for the open chat. */
@@ -453,7 +456,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       if (c.name === 'model') { if (!c.arg || /\s/.test(c.arg)) openModels(c.arg); else if (state.view === 'home') state = { ...state, wish: { ...state.wish, account: wishOf(look()).account?.name, model: c.arg, preset: undefined } }; else if (!store({ model: c.arg })) state = { ...state, model: c.arg }; }
       // The rest does what its key does, or goes to its page.
       const by = { handover: 'ctrl-g', auto: 'shift-tab', stop: 'ctrl-x', menu: 'ctrl-b', who: 'ctrl-t', delete: 'ctrl-d' }[c.name];
-      if (c.name === 'auto' && !talkingTo(state).turns.canAlone) throw new Error('The agent of this account cannot be told that here. Its own settings decide what it may do');
+      if (c.name === 'auto' && !talkingTo(state).free.can) throw new Error('This agent has no way to work by itself in here. Its own settings decide what it may do');
       if (by && state.view === 'chat') typed(undefined, undefined, by, false); else if (by) toDoing();
       if (c.name === 'steps') state = { ...state, steps: !state.steps };
       if (['chats', 'usage', 'accounts', 'settings', 'factories'].includes(c.name)) goTo(c.name === 'factories' ? undefined : c.name);
@@ -541,7 +544,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       const draft = state.draft ?? '';
       const other = !draft && !quick && /^[12]$/.test(char ?? '') && talkingTo(state).move[Number(char) - 1];
       if (other) { turnTo({ account: other.name }); return draw(); }
-      const { may, turns, apart, account: who } = talkingTo({ ...state, room: chatRoom(state, dims()).text, high: chatRoom(state, dims()).high });
+      const { may, turns, free, apart, account: who } = talkingTo({ ...state, room: chatRoom(state, dims()).text, high: chatRoom(state, dims()).high });
       const row = (by) => { const t = draft && from === null && byRow({ text: draft, caret }, by, chatRoom(state, dims()).room - 4); if (t) wrote(t); else scroll(-by); };
       // The box has to have been there for a moment, and a y with more behind it is the beginning of a word.
       if (char === 'y' && !draft && !quick && !sure && may.length) { if (Date.now() - boxed.at < 700) return draw(); yes = setTimeout(safe(() => { yes = undefined; if (left || away || state.view !== 'chat' || state.chat !== c.id || state.draft) return; try { allow(c, who, may); } catch (e) { wrong(clean(e.message)); } draw(); }), HELD_MS); return draw(); }
@@ -553,7 +556,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       const recall = (n) => { const text = mine[n] ?? ''; state = { ...state, draft: text, caret: text.length, recall: n < mine.length ? n : undefined }; };
       switch (does) {
         case 'delete': if (sure) drop(state.chat); else state = { ...state, sure: true }; break;
-        case 'alone': if (turns.canAlone && !quick) { if (!store({ alone: !turns.alone }) || apart) state = { ...state, alone: !turns.alone }; } break;
+        case 'alone': if (free.can && !quick) { if (!free.stored || !store({ alone: !free.alone }) || apart) state = { ...state, alone: { ...state.alone, [free.of.name]: !free.alone } }; } break;
         case 'leave': state = settle({ ...state, view: 'chats', chat: undefined, model: undefined, open: null, note: undefined, on: `chat:${state.chat}` }); break;
         case 'fold': if (hasSide(dims().width)) state = { ...state, menu: !state.menu }; else state = { ...state, note: 'The menu needs a window of 100 letters or more. /chats, /accounts and /factories lead there too' }; break;
         case 'menu': if (!draft && hasSide(dims().width)) state = { ...state, side: true }; else wrote(edit({ text: draft, caret }, '', k)); break;
@@ -582,15 +585,16 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
           if (quick || key?.shift) { wrote(put({ text: draft, caret }, '\n')); break; }
           if (!c || heldNow) break;
           if (state.stopping?.id === c.id) { state = { ...state, note: 'It is handed over in a moment. What you write stays here until then' }; break; }
-          if (!draft.trim()) { const w = shown().waits[0]; if (!c.running && w) { try { if (sendWait(c.id, w, (x) => sent(c.id, x))) state = { ...state, ...FRESH }; } finally { readChats(true); } } break; }
+          if (!draft.trim()) { const w = shown().waits[0]; if (!c.running && w) { try { if (sendWait(c.id, w, (x) => sent(c.id, x))) state = { ...state, ...FRESH, alone: without(w.account) }; } finally { readChats(true); } } break; }
           if (command(draft)) break;
           {
             const now0 = shown();
             if (!now0.account) throw new Error('This account is not here any more. /account picks another');
             const m = { text: draft.trim(), account: now0.account.name, model: now0.model, alone: now0.alone };
             if (c.running) waitIn(c.id, m); else say(c.id, m);
+            state = { ...state, ...FRESH, alone: without(m.account) };
           }
-          state = { ...state, ...FRESH }; readChats(true);
+          readChats(true);
           break;
         default: { const t = edit({ text: draft, caret }, char === '\t' || char === ' ' ? ' ' : clean(char ?? ''), k === 'tab' ? undefined : k); if (t) wrote(t); }
       }
@@ -624,6 +628,13 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       past();
       lend({ ...openWith(a, { signIn: true }), folder: home(), tell: `${a.title} signs you in here, in its own way. Ctrl c brings you back to OpenFactory.`, after: () => { state = { ...state, note: `· Looking whether ${who} is signed in …`, on: isNew ? state.on : `account:${a.name}` }; if (isNew) askAccount(a).then(came, () => came(a)); else look0(); } });
     };
+    // Whether it is here now is looked up, whatever its installer said.
+    const install = (m) => lend({ ...installWith(m), tell: `${m.title} is installed here by its own installer. Ctrl c stops it.\n\n  ${m.install}`, after: (how) => {
+      lastKey = Date.now(); // the Enter that ended the installer may still be held down
+      const has = missing(); const here = !has.some((x) => x.agent === m.agent);
+      state = settle({ ...state, missing: has, ...(here ? { open: null } : {}), note: here ? `· ${m.title} is installed` : /could not start/.test(how ?? '') ? how : how ? `${m.title} was not installed: its installer stopped or did not work. Press Enter to try again` : `The installer of ${m.title} is through, but this terminal does not find it yet. Open a new terminal window and start openfactory there` });
+      if (here) { asking = false; readAccounts(); const row = (state.accounts ?? []).find((a) => a.agent === m.agent); state = settle({ ...state, ...(row ? { on: `account:${row.name}` } : { note: `${m.title} is installed. Your own list of workers, workers.json, does not name it, so add it there` }) }); } // it is in the list only now
+    } });
     // One whose screen ended before it knew what came of it is asked again now.
     const settleOld = () => { for (const a of unsettled()) askAccount(a).then((x) => { if (left || x.state === 'gone') return; if (x.state === 'out') leaveAccount(a); else { keepAccount(a); asking = false; readAccounts(); } }).catch(() => {}); }; // the next start looks once more
     const signed = (a) => {
@@ -775,9 +786,9 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
     // The terminal goes to one program of the person's, and comes back when that ends.
     const lend = ({ name, file, args, folder: cwd, env: more = {}, after, tell }) => {
       give();
-      if (tell) stdout.write(`\n${clean(tell)}\n\n`);
+      if (tell) stdout.write(`\n${tell.split('\n').map(clean).join('\n')}\n\n`);
       let done = false;
-      const over = (how) => { if (done || left) return; done = true; away = null; const note = tell ? undefined : how; tasksAt = 0; state = { ...state, changed: undefined, diff: undefined, note, ...(note ? { from: 0, paged: false } : {}) }; back(); again(); read(); after?.(); draw(); };
+      const over = (how) => { if (done || left) return; done = true; away = null; const note = tell ? undefined : how; tasksAt = 0; state = { ...state, changed: undefined, diff: undefined, note, ...(note ? { from: 0, paged: false } : {}) }; back(); again(); read(); after?.(how); draw(); };
       const failed = (e) => over(`${name} could not start here: ${e.code === 'ENOENT' && !fs.existsSync(cwd) ? 'the folder is gone' : e.message}`);
       try { away = spawn(file, args, { cwd, stdio: 'inherit', env: { ...apart(cleanEnv(fs.realpathSync.native(cwd), { own: true })), ...more } }); } catch (e) { return failed(e); }
       away.on('error', safe(failed)).on('exit', safe((status, signal) => over(signal ? `${name} was stopped (${signal})` : status ? `${name} ended with an error (${status})` : undefined)));
@@ -951,6 +962,8 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
         state = settle({ ...state, on: done.length ? `account:${done[0]}` : state.on, note: done.length ? `· ${done.length === 1 ? `${done[0]} is added` : `${done.length} accounts are added`}. Nobody has to sign in again` : state.note });
         return why ? wrong(why) : draw();
       }
+      // An Enter that is only held down, or comes right after the one before it, has read nothing.
+      if (act?.install) { if (!pasted && Date.now() - lastKey >= STANDS_MS) return install(act.install); state = { ...state, note: 'Read the line first, then press Enter once more' }; return draw(); }
       if (act?.signIn || act?.another) {
         try { return act.signIn ? signIn(state.accounts.find((x) => x.name === act.signIn)) : signIn(newAccount(act.another, readyName(act.another, brandName(act.another)), { later: true }), true); } catch (e) { return wrong(clean(e.message)); }
       }
