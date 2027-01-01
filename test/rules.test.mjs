@@ -277,8 +277,8 @@ test('an AI is told about the script only by a list of hooks that starts it', ()
 test('a file that is added to, deleted or moved is held like one that is written', () => {
   const dir = held(page('- Edit: locked/**, .kiro/**'));
   const does = (tool_name, tool_input) => refused(hook(dir, { hook_event_name: 'PreToolUse', cwd: dir, tool_name, tool_input }, { HOME: dir, USERPROFILE: dir }));
-  for (const [tool, input] of [['fs_write', { path: 'locked/a' }], ['fs_append', { path: 'locked/a' }], ['delete_file', { targetFile: 'locked/a' }], ['smart_relocate', { sourcePath: 'locked/a', destinationPath: 'b' }], ['smart_relocate', { sourcePath: 'b', destinationPath: 'locked/a' }], ['code', { operation: 'rename_symbol', file_path: 'locked/a' }], ['code', { operation: 'format_code', file_path: 'locked/a' }], ['fs_write', { path: '~/locked/a' }], ['createHook', { id: 'a', name: 'b', trigger: 'Stop', command: 'true' }], ['Write', { file_path: '~/x/../locked/a' }]]) assert.ok(does(tool, input), `goes through: ${tool}`);
-  for (const [tool, input] of [['fs_append', { path: 'b' }], ['delete_file', { targetFile: 'b' }], ['smart_relocate', { sourcePath: 'b', destinationPath: 'c' }], ['fs_read', { path: 'locked/a' }], ['code', { operation: 'search_symbols', file_path: 'locked/a' }], ['code', { operation: 'pattern_rewrite', file_path: 'locked/a' }], ['fs_write', { path: '~/b' }], ['fs_write', { path: 'a~/locked/a' }]]) assert.ok(!does(tool, input), `is refused: ${tool}`);
+  for (const [tool, input] of [['fs_write', { path: 'locked/a' }], ['fs_append', { path: 'locked/a' }], ['delete_file', { targetFile: 'locked/a' }], ['smart_relocate', { sourcePath: 'locked/a', destinationPath: 'b' }], ['smart_relocate', { sourcePath: 'b', destinationPath: 'locked/a' }], ['code', { operation: 'rename_symbol', file_path: 'locked/a' }], ['code', { operation: 'format_code', file_path: 'locked/a' }], ['code', { operation: 'pattern_rewrite', file_path: 'locked/a' }], ['fs_write', { path: '~/locked/a' }], ['createHook', { id: 'a', name: 'b', trigger: 'Stop', command: 'true' }], ['Write', { file_path: '~/x/../locked/a' }]]) assert.ok(does(tool, input), `goes through: ${tool}`);
+  for (const [tool, input] of [['fs_append', { path: 'b' }], ['delete_file', { targetFile: 'b' }], ['smart_relocate', { sourcePath: 'b', destinationPath: 'c' }], ['fs_read', { path: 'locked/a' }], ['code', { operation: 'search_symbols', file_path: 'locked/a' }], ['code', { operation: 'pattern_search', file_path: 'locked/a' }], ['fs_write', { path: '~/b' }], ['fs_write', { path: 'a~/locked/a' }]]) assert.ok(!does(tool, input), `is refused: ${tool}`);
 });
 
 test('a call that makes a hook is held by its file and by what the hook will run, and a path it names counts', posix, () => {
@@ -303,7 +303,7 @@ test('a script that is older is renewed, one somebody changed stays, and its num
   assert.match(cli(dir, 'rules', '--write').stdout, /factory\/hold\.mjs stays as it is: somebody changed it here/);
   assert.match(read(dir, 'factory/hold.mjs'), /\/\/ ours\n$/);
   // Changed src/hold.mjs? Then raise VERSION there, unless this one was never released, and put the new sum here.
-  assert.deepEqual([VERSION, first.split(', ')[2].slice(0, 12)], [2, '9e7ea7b1d54a']);
+  assert.deepEqual([VERSION, first.split(', ')[2].slice(0, 12)], [2, '5306f7c7399c']);
 });
 
 test('the check finds a rule nobody holds, a hook that points to nothing, a wrong word and a role that isn\'t there', () => {

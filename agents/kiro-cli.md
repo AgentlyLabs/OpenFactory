@@ -25,6 +25,7 @@ How Kiro CLI does what [the standard](../STANDARD.md) asks. Checked against http
 - Kiro has a tool, `createHook`, that writes `.kiro/hooks/<id>.json`, this file too. Nothing holds that unless a rule does: `Edit: .kiro/**`. An ordinary chat here refuses it, one by itself doesn't.
 - Kiro reads `.kiro/hooks/` only in the folder it starts in. Started in a folder below, it holds no rule and doesn't say so.
 - Renaming a symbol with its `code` tool names one file, and only that one is looked at. Other files that use the symbol can change too. We did not try it.
+- Rewriting a pattern with that tool is held by the file it names. When it names none, nothing tells which files it will change, and no `Edit:` line holds it. We did not try it.
 - A script that crashes (code 1), takes longer than its time or can't start, as on a computer without `node`, lets the action go on.
 
 **A chat here**

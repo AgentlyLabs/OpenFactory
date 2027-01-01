@@ -222,7 +222,7 @@ export function about(input) {
   if (patch && (/patch/i.test(tool) || commandsIn(patch).some((w) => nameOf(w[0].text) === 'apply_patch'))) return { files: [...patch.matchAll(/^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm)].map((m) => m[1]) };
   const files = ['file_path', 'notebook_path', 'path', 'Path', 'filePath', 'target_file', 'TargetFile', 'targetFile', 'sourcePath', 'destinationPath'].map((k) => args[k]).filter((v) => typeof v === 'string');
   if (!files.length && typeof args.id === 'string' && /^create_?hook$/i.test(tool)) return { command, files: [`.kiro/hooks/${args.id}.json`] }; // it tells the name of a hook, not its file, and what that will run
-  return command !== undefined ? { command } : files.length && (/edit|write|append|replace|delete|patch|create|move|rename|relocate/i.test(tool) || /^(rename|format)/i.test(args.operation)) ? { files } : {};
+  return command !== undefined ? { command } : files.length && (/edit|write|append|replace|delete|patch|create|move|rename|relocate/i.test(tool) || /^(rename|format|pattern_rewrite)/i.test(args.operation)) ? { files } : {};
 }
 
 // Asks a program of the team. Only 0 and 2 are an answer.
