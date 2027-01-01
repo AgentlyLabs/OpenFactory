@@ -1,6 +1,6 @@
 # CodeBuddy Code
 
-How CodeBuddy Code does what [the standard](../STANDARD.md) asks. Read from https://www.codebuddy.ai/docs/cli/overview on 2027-01-01. We have not run it.
+How CodeBuddy Code does what [the standard](../STANDARD.md) asks. Checked against https://www.codebuddy.ai/docs/cli/overview on 2027-01-01. We have not run it.
 
 | The standard asks for | In CodeBuddy Code |
 |---|---|

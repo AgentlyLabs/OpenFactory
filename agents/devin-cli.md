@@ -1,6 +1,6 @@
 # Devin CLI
 
-How Devin CLI does what [the standard](../STANDARD.md) asks. Read from https://docs.devin.ai/cli on 2027-01-01. We have not run it.
+How Devin CLI does what [the standard](../STANDARD.md) asks. Checked against https://docs.devin.ai/cli on 2027-01-01. We have not run it.
 
 | The standard asks for | In Devin CLI |
 |---|---|

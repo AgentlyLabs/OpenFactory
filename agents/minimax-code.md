@@ -1,6 +1,6 @@
 # MiniMax Code
 
-How MiniMax Code does what [the standard](../STANDARD.md) asks. Read from https://agent.minimax.io/docs/cli/quick-start on 2027-01-01. We have not run it.
+How MiniMax Code does what [the standard](../STANDARD.md) asks. Checked against https://agent.minimax.io/docs/cli/quick-start on 2027-01-01. We have not run it.
 
 | The standard asks for | In MiniMax Code |
 |---|---|

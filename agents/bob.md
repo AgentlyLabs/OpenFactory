@@ -1,6 +1,6 @@
 # IBM Bob
 
-How IBM Bob does what [the standard](../STANDARD.md) asks. Read from https://bob.ibm.com/docs/shell on 2027-01-01. We have not run it.
+How IBM Bob does what [the standard](../STANDARD.md) asks. Checked against https://bob.ibm.com/docs/shell on 2027-01-01. We have not run it.
 
 | The standard asks for | In IBM Bob |
 |---|---|

@@ -1,6 +1,6 @@
 # Muse Code
 
-How Muse Code does what [the standard](../STANDARD.md) asks. Read from https://dev.meta.ai/docs/muse-code on 2027-01-01. We have not run it.
+How Muse Code does what [the standard](../STANDARD.md) asks. Checked against https://dev.meta.ai/docs/muse-code on 2027-01-01. We have not run it.
 
 | The standard asks for | In Muse Code |
 |---|---|

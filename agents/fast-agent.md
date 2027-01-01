@@ -1,6 +1,6 @@
 # fast-agent
 
-How fast-agent does what [the standard](../STANDARD.md) asks. Read from https://fast-agent.ai on 2027-01-01. We have not run it.
+How fast-agent does what [the standard](../STANDARD.md) asks. Checked against https://fast-agent.ai on 2027-01-01. We have not run it.
 
 | The standard asks for | In fast-agent |
 |---|---|

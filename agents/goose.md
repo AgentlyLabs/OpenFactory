@@ -1,6 +1,6 @@
 # goose
 
-How goose does what [the standard](../STANDARD.md) asks. Read from https://goose-docs.ai/docs on 2027-01-01. We have not run it.
+How goose does what [the standard](../STANDARD.md) asks. Checked against https://goose-docs.ai/docs on 2027-01-01. We have not run it.
 
 | The standard asks for | In goose |
 |---|---|

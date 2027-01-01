@@ -1,6 +1,6 @@
 # Auggie
 
-How Auggie does what [the standard](../STANDARD.md) asks. Read from https://docs.augmentcode.com/cli on 2027-01-01. We have not run it.
+How Auggie does what [the standard](../STANDARD.md) asks. Checked against https://docs.augmentcode.com/cli on 2027-01-01. We have not run it.
 
 | The standard asks for | In Auggie |
 |---|---|

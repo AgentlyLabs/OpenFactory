@@ -1,6 +1,6 @@
 # Deep Agents Code
 
-How Deep Agents Code does what [the standard](../STANDARD.md) asks. Read from https://docs.langchain.com/oss/deepagents/code/ on 2027-01-01. We have not run it.
+How Deep Agents Code does what [the standard](../STANDARD.md) asks. Checked against https://docs.langchain.com/oss/deepagents/code/ on 2027-01-01. We have not run it.
 
 | The standard asks for | In Deep Agents Code |
 |---|---|

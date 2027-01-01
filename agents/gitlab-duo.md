@@ -1,6 +1,6 @@
 # GitLab Duo CLI
 
-How GitLab Duo CLI does what [the standard](../STANDARD.md) asks. Read from https://docs.gitlab.com/user/gitlab_duo_cli/ on 2027-01-01. We have not run it.
+How GitLab Duo CLI does what [the standard](../STANDARD.md) asks. Checked against https://docs.gitlab.com/user/gitlab_duo_cli/ on 2027-01-01. We have not run it.
 
 | The standard asks for | In GitLab Duo CLI |
 |---|---|

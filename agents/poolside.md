@@ -1,6 +1,6 @@
 # Poolside
 
-How Poolside does what [the standard](../STANDARD.md) asks. Read from https://docs.poolside.ai/cli/pool on 2027-01-01. We have not run it.
+How Poolside does what [the standard](../STANDARD.md) asks. Checked against https://docs.poolside.ai/cli/pool on 2027-01-01. We have not run it.
 
 | The standard asks for | In Poolside |
 |---|---|

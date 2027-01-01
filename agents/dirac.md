@@ -1,6 +1,6 @@
 # Dirac
 
-How Dirac does what [the standard](../STANDARD.md) asks. Read from https://github.com/dirac-run/dirac (README, `cli/README.md`, `cli/man/dirac.1.md`) and https://dirac.run/docs/cli on 2027-01-01. We have not run it.
+How Dirac does what [the standard](../STANDARD.md) asks. Checked against https://github.com/dirac-run/dirac on 2027-01-01: its README, `cli/README.md` and `cli/man/dirac.1.md` there, and https://dirac.run/docs/cli. We have not run it.
 
 | The standard asks for | In Dirac |
 |---|---|

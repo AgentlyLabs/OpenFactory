@@ -1,6 +1,6 @@
 # Factory Droid
 
-How Factory Droid does what [the standard](../STANDARD.md) asks. Read from https://docs.factory.com/droid-exec/overview on 2027-01-01. We have not run it.
+How Factory Droid does what [the standard](../STANDARD.md) asks. Checked against https://docs.factory.com/droid-exec/overview on 2027-01-01. We have not run it.
 
 | The standard asks for | In Factory Droid |
 |---|---|

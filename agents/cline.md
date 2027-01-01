@@ -1,6 +1,6 @@
 # Cline CLI
 
-How Cline CLI does what [the standard](../STANDARD.md) asks. Read from https://docs.cline.bot/usage/cli-overview on 2027-01-01. We have not run it.
+How Cline CLI does what [the standard](../STANDARD.md) asks. Checked against https://docs.cline.bot/usage/cli-overview on 2027-01-01. We have not run it.
 
 | The standard asks for | In Cline CLI |
 |---|---|

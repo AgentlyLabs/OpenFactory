@@ -1,6 +1,6 @@
 # Pi
 
-How Pi does what [the standard](../STANDARD.md) asks. Read from https://pi.dev/docs/latest on 2027-01-01. We have not run it.
+How Pi does what [the standard](../STANDARD.md) asks. Checked against https://pi.dev/docs/latest on 2027-01-01. We have not run it.
 
 | The standard asks for | In Pi |
 |---|---|

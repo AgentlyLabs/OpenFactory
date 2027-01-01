@@ -1,6 +1,6 @@
 # Qwen Code
 
-How Qwen Code does what [the standard](../STANDARD.md) asks. Read from https://qwenlm.github.io/qwen-code-docs/en/users/ on 2027-01-01. We have not run it.
+How Qwen Code does what [the standard](../STANDARD.md) asks. Checked against https://qwenlm.github.io/qwen-code-docs/en/users/ on 2027-01-01. We have not run it.
 
 | The standard asks for | In Qwen Code |
 |---|---|

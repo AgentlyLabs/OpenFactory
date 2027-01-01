@@ -1,6 +1,6 @@
 # VT Code
 
-How VT Code does what [the standard](../STANDARD.md) asks. Read from https://github.com/vinhnx/VTCode on 2027-01-01. We have not run it.
+How VT Code does what [the standard](../STANDARD.md) asks. Checked against https://github.com/vinhnx/VTCode on 2027-01-01. We have not run it.
 
 | The standard asks for | In VT Code |
 |---|---|
@@ -10,8 +10,8 @@ How VT Code does what [the standard](../STANDARD.md) asks. Read from https://git
 | The team's tools | `mcp.providers` in `vtcode.toml`, with `mcp.enabled` |
 
 **Work by itself**
-- One task: `vtcode exec "<task>"`. https://github.com/vinhnx/VTCode
-- Unasked: `--dangerously-skip-permissions`; explicit denies still hold. Or `vtcode exec --full-auto`, which needs the workspace marked `full_auto` and `automation.full_auto` on. https://github.com/vinhnx/vtcode/blob/main/docs/user-guide/exec-mode.md and `docs/guides/full-automation.md` there
+- One task: `vtcode exec "<task>"`. The workspace must be trusted as `full_auto` and `automation.full_auto` be on; without a terminal, `VTCODE_TRUST_WORKSPACE=full-auto` grants the trust. https://github.com/vinhnx/vtcode/blob/main/docs/user-guide/exec-mode.md
+- Unasked: `--dangerously-skip-permissions`; explicit denies still hold. https://github.com/vinhnx/vtcode/blob/main/docs/user-guide/exec-mode.md
 - Kept from editing: `--dry-run` forces read-only. Same exec page.
 - Sign in: `vtcode login <provider>`, or `vtcode secret add <provider>` for a key. https://github.com/vinhnx/vtcode/blob/main/docs/user-guide/commands.md
 - Instructions read at `docs/guides/memory-management.md` and `docs/config/config_field_reference.md` in that repository.

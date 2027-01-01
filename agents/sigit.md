@@ -1,6 +1,6 @@
 # siGit Code
 
-How siGit Code does what [the standard](../STANDARD.md) asks. Read from https://github.com/getsigit/sigit (README, `docs/`, `CHANGELOG.md`, `examples/skills/README.md`) on 2027-01-01. We have not run it.
+How siGit Code does what [the standard](../STANDARD.md) asks. Checked against https://github.com/getsigit/sigit on 2027-01-01: its README, `docs/`, `CHANGELOG.md` and `examples/skills/README.md` there. We have not run it.
 
 | The standard asks for | In siGit Code |
 |---|---|

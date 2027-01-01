@@ -1,6 +1,6 @@
 # Kimchi
 
-How Kimchi does what [the standard](../STANDARD.md) asks. Read from https://docs.kimchi.dev/docs/kimchi-cli on 2027-01-01. We have not run it.
+How Kimchi does what [the standard](../STANDARD.md) asks. Checked against https://docs.kimchi.dev/docs/kimchi-cli on 2027-01-01. We have not run it.
 
 | The standard asks for | In Kimchi |
 |---|---|

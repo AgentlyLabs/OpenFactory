@@ -1,6 +1,6 @@
 # Autohand Code
 
-How Autohand Code does what [the standard](../STANDARD.md) asks. Read from https://docs.autohand.ai/working-with-autohand-code/cli on 2027-01-01. We have not run it.
+How Autohand Code does what [the standard](../STANDARD.md) asks. Checked against https://docs.autohand.ai/working-with-autohand-code/cli on 2027-01-01. We have not run it.
 
 | The standard asks for | In Autohand Code |
 |---|---|

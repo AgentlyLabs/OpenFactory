@@ -1,6 +1,6 @@
 # Mistral Vibe
 
-How Mistral Vibe does what [the standard](../STANDARD.md) asks. Read from https://docs.mistral.ai/vibe/code/cli on 2027-01-01. We have not run it.
+How Mistral Vibe does what [the standard](../STANDARD.md) asks. Checked against https://docs.mistral.ai/vibe/code/cli on 2027-01-01. We have not run it.
 
 | The standard asks for | In Mistral Vibe |
 |---|---|

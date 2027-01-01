@@ -1,6 +1,6 @@
 # Junie CLI
 
-How Junie CLI does what [the standard](../STANDARD.md) asks. Read from https://junie.jetbrains.com/docs/junie-cli.html on 2027-01-01. We have not run it.
+How Junie CLI does what [the standard](../STANDARD.md) asks. Checked against https://junie.jetbrains.com/docs/junie-cli.html on 2027-01-01. We have not run it.
 
 | The standard asks for | In Junie CLI |
 |---|---|

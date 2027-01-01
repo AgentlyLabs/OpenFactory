@@ -1,6 +1,6 @@
 # Cortex Code
 
-How Cortex Code does what [the standard](../STANDARD.md) asks. Read from https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-cli on 2027-01-01. We have not run it.
+How Cortex Code does what [the standard](../STANDARD.md) asks. Checked against https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-cli on 2027-01-01. We have not run it.
 
 | The standard asks for | In Cortex Code |
 |---|---|

@@ -1,6 +1,6 @@
 # Kimi Code
 
-How Kimi Code does what [the standard](../STANDARD.md) asks. Read from https://moonshotai.github.io/kimi-code/en/ on 2027-01-01. We have not run it.
+How Kimi Code does what [the standard](../STANDARD.md) asks. Checked against https://moonshotai.github.io/kimi-code/en/ on 2027-01-01. We have not run it.
 
 | The standard asks for | In Kimi Code |
 |---|---|

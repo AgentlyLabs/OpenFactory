@@ -1,6 +1,6 @@
 # Nova
 
-How Nova does what [the standard](../STANDARD.md) asks. Read from https://www.npmjs.com/package/@compass-ai/nova (its maker's README, version 1.1.72) and https://compass-ai-docs.azurewebsites.net/nova/en/getting-started/overview on 2027-01-01. We have not run it.
+How Nova does what [the standard](../STANDARD.md) asks. Checked against https://www.npmjs.com/package/@compass-ai/nova on 2027-01-01: its maker's README there, version 1.1.72, and https://compass-ai-docs.azurewebsites.net/nova/en/getting-started/overview. We have not run it.
 
 | The standard asks for | In Nova |
 |---|---|

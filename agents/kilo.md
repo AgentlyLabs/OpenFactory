@@ -1,6 +1,6 @@
 # Kilo CLI
 
-How Kilo CLI does what [the standard](../STANDARD.md) asks. Read from https://kilo.ai/docs/code-with-ai/platforms/cli on 2027-01-01. We have not run it.
+How Kilo CLI does what [the standard](../STANDARD.md) asks. Checked against https://kilo.ai/docs/code-with-ai/platforms/cli on 2027-01-01. We have not run it.
 
 | The standard asks for | In Kilo CLI |
 |---|---|

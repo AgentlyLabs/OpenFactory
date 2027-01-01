@@ -1,6 +1,6 @@
 # GitHub Copilot CLI
 
-How GitHub Copilot CLI does what [the standard](../STANDARD.md) asks. Read from https://docs.github.com/en/copilot/how-tos/copilot-cli on 2027-01-01. We have not run it.
+How GitHub Copilot CLI does what [the standard](../STANDARD.md) asks. Checked against https://docs.github.com/en/copilot/how-tos/copilot-cli on 2027-01-01. We have not run it.
 
 | The standard asks for | In GitHub Copilot CLI |
 |---|---|
