@@ -14,4 +14,4 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - run: npx --yes --allow-git=root github:AgentlyLabs/openfactory#v1.33.0 check
+      - run: npx --yes --allow-git=root github:AgentlyLabs/openfactory#v1.34.0 check
