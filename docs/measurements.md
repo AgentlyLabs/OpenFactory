@@ -77,4 +77,4 @@ reviewer, skipped for small text fixes, and a person approves payment changes.
 - **Codex's sandbox can refuse `git init`** in an empty folder. Then that one command is yours.
 - **Start with everything committed,** so Git can bring back any line. One earlier Codex run had a file deleted for a while.
 - **The first job starts with questions.** After the setup, say what you want to build. The agent answers with its best guesses, and "yes" starts the work.
-- Gemini CLI, Grok Build, OpenCode and Kiro CLI have a guide from their docs, and we have not run a whole setup with them yet. Other agents have no guide so far.
+- Gemini CLI, Grok Build, OpenCode and Kiro CLI have a guide from their docs, and we have not run a whole setup with them yet. 30 more have a page written from their docs alone. Any other agent has no guide so far.

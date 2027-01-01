@@ -426,6 +426,11 @@ test('Kiro CLI: its tools count, those of a package do not, and its reviewer is 
   for (const f of ['reviewer.md', 'reviewer.json', 'team/reviewer.md']) assert.equal(row(audit(project({ 'AGENTS.md': '# x', [`.kiro/agents/${f}`]: f.endsWith('.md') ? '---\nname: reviewer\n---\nReview.' : { name: 'reviewer' } })), 'second-review').state, 'pass', f);
 });
 
+test('a key in a file that many agents read is said once', () => {
+  const r = audit(project({ 'AGENTS.md': '# x', '.mcp.json': { mcpServers: { db: { command: 'db', env: { API_KEY: 'sk-abcdefghijklmnopqrstuvwxyz0123456789' } } } } }));
+  assert.equal(r.findings.filter((f) => f.id === 'secret-in-file').length, 1);
+});
+
 test('Kiro CLI: plans in .kiro/specs alone say nothing about who works here', () => {
   const alone = (files) => ids(audit(project({ 'CLAUDE.md': '# x', ...files }))).filter((id) => !ids(audit(project({ 'CLAUDE.md': '# x' }))).includes(id));
   assert.deepEqual(alone({ '.kiro/specs/login/requirements.md': '# Login' }), []);

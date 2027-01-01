@@ -55,6 +55,7 @@ It finds the AI tools you have. **One is missing? Press `Enter`, and its maker's
 | **Gemini CLI** | ✓ | In its own app | | With [a few lines of yours](docs/run.md#your-workers) |
 | **OpenCode** | | ✓ | | With [a few lines of yours](docs/run.md#your-workers) |
 | **Kiro CLI** | | ✓ | | With [a few lines of yours](docs/run.md#your-workers) |
+| **[30 more](#works-with-any-cli)** | | In its own app | | With [a few lines of yours](docs/run.md#your-workers) |
 
 We use the first two ourselves. The others follow their own docs, and we have not signed in with them yet, except with Kiro CLI on Linux.
 
@@ -240,7 +241,11 @@ Agently is built by agents, and this is its screen. The numbers are real.
 **Model agnostic and CLI agnostic.** If your agent can read files and run commands, it works: the setup is plain files in your repo, and they stay when you switch.
 
 <!-- agents -->
-[Claude Code](agents/claude-code.md) · [Codex](agents/codex.md) · [Antigravity CLI](agents/antigravity.md) · [Gemini CLI](agents/gemini-cli.md) · [Grok Build](agents/grok-build.md) · [OpenCode](agents/opencode.md) · [Kiro CLI](agents/kiro-cli.md) · [add yours](CONTRIBUTING.md#add-an-agent)
+[Claude Code](agents/claude-code.md) · [Codex](agents/codex.md) · [Antigravity CLI](agents/antigravity.md) · [Gemini CLI](agents/gemini-cli.md) · [Grok Build](agents/grok-build.md) · [OpenCode](agents/opencode.md) · [Kiro CLI](agents/kiro-cli.md)
+
+**30 more, each with a page from its own docs.** It says where the instructions, skills and tools go, and how one task runs without a person. We have not run these yet:
+
+[Amp](agents/amp.md) · [Auggie](agents/auggie.md) · [Autohand Code](agents/autohand.md) · [Cline CLI](agents/cline.md) · [CodeBuddy Code](agents/codebuddy.md) · [Cortex Code](agents/cortex-code.md) · [Deep Agents Code](agents/deepagents.md) · [Devin CLI](agents/devin-cli.md) · [Dirac](agents/dirac.md) · [Factory Droid](agents/droid.md) · [fast-agent](agents/fast-agent.md) · [fx](agents/fx.md) · [GitHub Copilot CLI](agents/copilot-cli.md) · [GitLab Duo CLI](agents/gitlab-duo.md) · [goose](agents/goose.md) · [IBM Bob](agents/bob.md) · [Junie CLI](agents/junie.md) · [Kilo CLI](agents/kilo.md) · [Kimchi](agents/kimchi.md) · [Kimi Code](agents/kimi-code.md) · [MiniMax Code](agents/minimax-code.md) · [Mistral Vibe](agents/mistral-vibe.md) · [Muse Code](agents/muse-code.md) · [Nova](agents/nova.md) · [Pi](agents/pi.md) · [Poolside](agents/poolside.md) · [Qoder CLI](agents/qoder.md) · [Qwen Code](agents/qwen-code.md) · [siGit Code](agents/sigit.md) · [VT Code](agents/vtcode.md) · [add yours](CONTRIBUTING.md#add-an-agent)
 <!-- /agents -->
 
 We run our own test setups with Claude Code and Codex. Tried another one? [Tell us how it went](https://github.com/AgentlyLabs/openfactory/issues).
