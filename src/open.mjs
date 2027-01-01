@@ -15,9 +15,10 @@ import { git, program } from './read.mjs';
 import { projectFolder, tooWide } from './base.mjs';
 import { accountFor, answering, commandIn, suggest } from './commands.mjs';
 import { brandName } from './connect.mjs';
-import { byRow, edit, nameOf, put } from './edit.mjs';
+import { broken, byRow, edit, nameOf, put } from './edit.mjs';
 import { ask, cleanEnv, endAll, NOTHING, statusOf, withTasks, copyOf, isIn } from './factories.mjs';
 import { finds, spot } from './find.mjs';
+import { ASK, fromTerminal, OFF, OLD_OFF, OLD_ON, oldWay, ON } from './terminal.mjs';
 import { doing } from './doing.mjs';
 import { allow as letStandIn, allowed, TERMS } from './standin.mjs';
 import { flowsOf } from './flow.mjs';
@@ -501,7 +502,9 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       const does = actOf('box', k);
       switch (does) {
         case 'send': {
-          if (quick || key?.shift) { wrote(put({ text: words, caret }, '\n')); break; }
+          // A pasted line keeps its `\`, and so does a command: the path of a folder may end in one.
+          const more = quick || key?.shift ? put({ text: words, caret }, '\n') : !heldNow && !commandIn(words, 'box') && broken({ text: words, caret });
+          if (more) { wrote(more); break; }
           if (heldNow || !words.trim() || command(words)) break;
           const now0 = shown();
           // With nobody signed in there is one way on: the page that signs in. What was written stays.
@@ -582,7 +585,9 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
         case 'stop': { const how = !c || stopChat(c); if (!how) state = { ...state, note: notStopped(how) }; seen.delete(c?.id); readChats(true); break; }
         case 'line': wrote(put({ text: draft, caret }, '\n')); break;
         case 'send':
-          if (quick || key?.shift) { wrote(put({ text: draft, caret }, '\n')); break; }
+          // A pasted line keeps its `\`, and so does a command: the path of a folder may end in one.
+          const more = quick || key?.shift ? put({ text: draft, caret }, '\n') : !heldNow && !commandIn(draft, 'chat') && broken({ text: draft, caret });
+          if (more) { wrote(more); break; }
           if (!c || heldNow) break;
           if (state.stopping?.id === c.id) { state = { ...state, note: 'It is handed over in a moment. What you write stays here until then' }; break; }
           if (!draft.trim()) { const w = shown().waits[0]; if (!c.running && w) { try { if (sendWait(c.id, w, (x) => sent(c.id, x))) state = { ...state, ...FRESH, alone: without(w.account) }; } finally { readChats(true); } } break; }
@@ -775,8 +780,8 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       if (error instanceof Error) reject(error); else resolve(state.quit === 'update' ? 'update' : undefined);
     };
     const stop = (signal) => { if (!(away && signal === 'SIGINT')) leave(); };
-    const give = () => { pasting = false; stdin.off('keypress', keys); stdin.setRawMode(false); stdin.pause(); stdout.write('\x1b[0m\x1b[?25h\x1b[?2004l\x1b[?1049l'); };
-    const back = () => { stdout.write('\x1b[?1049h\x1b[?2004h\x1b[?25l'); stdin.setRawMode(true); stdin.resume(); stdin.on('keypress', keys); };
+    const give = () => { pasting = false; stdin.unpipe(typing); typing.off('keypress', keys); stdin.setRawMode(false); stdin.pause(); stdout.write(`${old ? OLD_OFF : keysApart ? OFF : ''}\x1b[0m\x1b[?25h\x1b[?2004l\x1b[?1049l`); };
+    const back = () => { stdout.write('\x1b[?1049h\x1b[?2004h\x1b[?25l'); stdin.setRawMode(true); typing.on('keypress', keys); stdin.pipe(typing); tellApart(); };
     // The agent gets this terminal, the project's folder and the words. No shell reads them.
     const hand = ({ helper, task }) => {
       const at = state.factories[state.at - 1];
@@ -989,12 +994,20 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       return draw();
     };
     const keys = safe(heard);
+    // Each page of a terminal has its own mode, so it is asked for after ours is open and given back before it closes.
+    const old = oldWay(env); let keysApart = false; let unclear = false;
+    const tellApart = () => { if (process.platform !== 'win32') stdout.write(old ? OLD_ON : keysApart ? ON : unclear ? '' : ASK); };
+    // Some can tell them apart, but not which key ctrl and a letter of another alphabet is. Without ctrl c nobody gets out, so there it goes back to how it was.
+    const typing = fromTerminal((can) => {
+      if (left || away || unclear || can === keysApart) return;
+      if (can) { keysApart = true; tellApart(); } else { keysApart = false; unclear = true; stdout.write(OFF); }
+    });
     // Another width breaks the words elsewhere, so an open line is read from its start again.
     const resized = safe(() => { state = settle({ ...state, high: inside(stdout.rows), beside: hasSide(stdout.columns) }); if (state.open) state = { ...state, from: 0 }; again(); });
     stdout.write('\x1b[?1049h\x1b[?2004h\x1b[?25l\x1b[2J');
-    readline.emitKeypressEvents(stdin, { escapeCodeTimeout: 40 });
-    stdin.setRawMode(true); stdin.resume();
-    stdin.on('keypress', keys); stdout.on('resize', resized);
+    readline.emitKeypressEvents(typing, { escapeCodeTimeout: 20 });
+    stdin.setRawMode(true);
+    typing.on('keypress', keys); stdin.pipe(typing); tellApart(); stdout.on('resize', resized);
     for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, stop);
     safe(() => { readChats(true); draw(); read(); readAccounts(); })();
   });

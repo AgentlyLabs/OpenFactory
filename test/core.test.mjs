@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import readline from 'node:readline';
 import { chatOf, holds, newChatIn, takeBack, waitIn } from '../src/chats.mjs';
-import { edit, nameOf } from '../src/edit.mjs';
+import { broken, edit, nameOf } from '../src/edit.mjs';
+import { fromTerminal } from '../src/terminal.mjs';
 import { readyName } from '../src/accounts.mjs';
 import { AGENTS } from '../src/agents.mjs';
 import { finds } from '../src/find.mjs';
@@ -24,6 +26,33 @@ test('text is edited the same way everywhere, one whole sign at a time', () => {
   assert.equal(edit({ text: 'a' }, '', 'escape'), null);
   assert.equal(edit({ text: 'a' }, '\x0b', 'ctrl-k'), null);
   assert.deepEqual([{ name: 'k', ctrl: true }, { name: 'b', meta: true }, { name: 'up' }, {}, { name: 'escape', meta: true }].map(nameOf), ['ctrl-k', 'meta-b', 'up', undefined, 'escape']);
+});
+
+test('a key is the same one, in whatever form the terminal sends it', async () => {
+  const heard = async (...parts) => {
+    const got = []; const keys = fromTerminal((can) => got.push(can ? 'can tell' : 'cannot tell'));
+    readline.emitKeypressEvents(keys, { escapeCodeTimeout: 40 }); keys.on('keypress', (char, key) => got.push(nameOf(key) ?? char));
+    for (const p of parts) keys.write(p);
+    await new Promise((r) => setTimeout(r, 150));
+    return got.join(' ');
+  };
+  const all = [
+    [['\r', '\x1b[13u', '\x1b[13;5u', '\x1b[57414u'], 'return'], [['\x1b\r', '\x1b[13;2u', '\x1b[27;2;13~', '\x1b[13;66u', '\x1b[13;3u'], 'meta-return'],
+    [['\n', '\x1b[106;5u'], 'enter'], [['\x1b', '\x1b[27u'], 'escape'], [['\x0b', '\x1b[107;5u', '\x1b[27;5;107~', '\x1b[1083::107;5u'], 'ctrl-k'], [['\x03', '\x1b[99;5u'], 'ctrl-c'],
+    [['\x1bb', '\x1b[98;3u'], 'meta-b'], [['\x1b[Z', '\x1b[9;2u'], 'shift-tab'], [['\x1b\x7f', '\x1b[127;3u'], 'meta-backspace'],
+    [['\x1b[A', '\x1b[1;129A', '\x1b[57419u'], 'up'], [['\x1b[1;2A', '\x1b[1;66A', '\x1b[57419;2u'], 'shift-up'], [['\x1b[5~', '\x1b[5;65~', '\x1b[57421u'], 'pageup'], [['7', '\x1b[57406u'], '7'],
+    [['é'], 'é'], [['\x1b[?0u', '\x1b[?5u'], 'can tell'], [['\x1b[1089;5u', '\x1b[27;5;1089~'], 'cannot tell'], [['\x1b[99;9u', '\x1b[57441u', '\x1b[9;5u'], ''], [['\x1b[200~a\x1b[201~'], 'paste-start a paste-end'],
+  ];
+  await Promise.all(all.flatMap(([forms, name]) => forms.map(async (f) => assert.equal(await heard(f), name, JSON.stringify(f)))));
+  // A key, and a letter, can come in two parts.
+  for (const [a, b] of [['\x1b[27;2;', '13~'], ['\x1b', '[13;2u'], ['\x1b[1', '3;2u']]) assert.equal(await heard(a, b), 'meta-return', JSON.stringify([a, b]));
+  assert.equal(await heard(Buffer.from('é').subarray(0, 1), Buffer.from('é').subarray(1)), 'é');
+});
+
+test('a \\ before the cursor makes room for a new line', () => {
+  assert.deepEqual(broken({ text: 'one\\' }), { text: 'one\n', caret: 4 });
+  assert.deepEqual(broken({ text: 'one\\two', caret: 4 }), { text: 'one\ntwo', caret: 4 });
+  for (const text of ['', 'one', 'one\\two']) assert.equal(broken({ text }), null);
 });
 
 test('settings and presets are small files, the newest counts and none is replaced', () => {
