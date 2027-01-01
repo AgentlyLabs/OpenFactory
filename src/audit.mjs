@@ -418,13 +418,14 @@ export function audit(dir, { agents: agentsKnown = AGENTS, today = new Date(), d
   }
 
   // --- Tools -----------------------------------------------------------------------------------------------------------
-  facts.tools = [];
+  facts.tools = []; const seen = new Set(); // several agents read the same file, and what is wrong in it is said once
   for (const a of agentsKnown) for (const t of a.tools) for (const f of find(t.file)) {
     let servers = {};
     if (f.endsWith('.toml')) servers = tomlTables(read(f), t.key);
     else { const found = table(at(parse(f, 'tools', a.name, t.comments), t.key)); servers = table(found.servers ?? found); }
     for (const [name, srv] of Object.entries(servers)) {
-      if (!srv || typeof srv === 'boolean') continue;
+      if (!srv || typeof srv === 'boolean' || seen.has(`${f}\0${name}`)) continue;
+      seen.add(`${f}\0${name}`);
       if (!t.file.exec(f).index || !f.replace(/^\.[^/]+\//, '').includes('/')) facts.tools.push(name); // a nested file belongs to a package or an example
       const line = lineOf(f, new RegExp(escape(name)));
       const key = keyIn(srv);

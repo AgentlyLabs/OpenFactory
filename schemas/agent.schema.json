@@ -262,7 +262,8 @@
       "items": {
         "type": "object",
         "required": [
-          "file"
+          "file",
+          "key"
         ],
         "additionalProperties": false,
         "properties": {
