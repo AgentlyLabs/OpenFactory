@@ -2,7 +2,7 @@
 // something. A step of anyone else, like merging or putting it live, is where it stops: that is for the person, or the agent that called us.
 import { HOMES, isFactory, readFactory } from './factory.mjs';
 import { git, readInside } from './read.mjs';
-import { lastLine, load, note, place, said, standing, step, through, toldNow, worked } from './run.mjs';
+import { lastLine, load, note, place, said, standing, step, through, toldBefore, toldNow, worked } from './run.mjs';
 
 const TIMES = 3; // the same step for one task: more of it means the plan is wrong, and not the work
 // One role for a step. With several, the page doesn't say whether each of them does it or any one, so a person starts those.
@@ -100,12 +100,15 @@ Write that line without the part in brackets.${said(run.steps)}`;
 // Whether an agent did a step to its end, so the work moved on. A look of whoever leads only has the same step done again.
 const moved = (s) => worked(s) && s.ok && s.next;
 // What a person said, in their order, so the newest stands last. That they sent the work on is told until a step was done after it, and not only to
-// the next worker, who may break off or ask first.
-const told = ({ flow, steps }) => {
+// the next worker, who may break off or ask first. What they said with it stays longer only after a note, or the older note would count more.
+const told = (run) => {
+  const { flow, steps } = run;
+  const notes = toldBefore(run);
   const done = steps.findLastIndex((s) => moved(s) && !s.only);
   const says = (s, i) => (s.answer ? `The person was asked: ${s.question}\nand decided: ${s.answer}` : s.asked && !s.only ? `The person told the ${s.role}: ${s.asked}`
-    : i > done && s.role === 'person' && s.next ? `A person was at the step "${flow.steps.find((x) => x.id === s.step)?.title ?? s.step}" and sent the work on to "${s.next}"${s.said ? `, saying: ${s.said}` : ''}.` : '');
-  return steps.map(says).filter(Boolean).filter((l, i, all) => l !== all[i - 1]).map((l) => `\n\n${l}`).join('');
+    : i > done && s.role === 'person' && s.next ? `A person was at the step "${flow.steps.find((x) => x.id === s.step)?.title ?? s.step}" and sent the work on to "${s.next}"${s.said ? `, saying: ${s.said}` : ''}.` : s.role === 'person' && s.said && notes.some((x) => Date.parse(x.at) < Date.parse(s.began)) ? `The person said, for an earlier step: ${s.said}` : '');
+  const all = [...steps.map((s, i) => ({ at: s.began, text: says(s, i) })).filter((x) => x.text), ...notes].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).map((x) => x.text);
+  return all.filter((l, i) => l !== all[i - 1]).map((l) => `\n\n${l}`).join('');
 };
 /** Whether a role only reads at a step. */
 export const reading = (flow, at, role) => at.reads || !flow.roles[role].edits;
