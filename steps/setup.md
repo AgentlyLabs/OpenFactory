@@ -92,7 +92,7 @@ the three to five that would hurt most if they were wrong, from the docs or the 
 A working check comes first, because everything after it depends on it. Then true instructions, then the rest.
 
 Read `openfactory guide build`, only for the rows you are changing, and the guide for the agent they use: `claude-code`,
-`codex`, `grok-build`, `gemini-cli` or `opencode`. Add an agent's own files only for agents this project uses. If the
+`codex`, `grok-build`, `gemini-cli`, `opencode` or `kiro-cli`. Add an agent's own files only for agents this project uses. If the
 project's agent has no guide, use its current docs, and say so.
 
 **The message asks for roles, steps or rules of their own?** Then build those too: `openfactory guide factory` says how each is written. An

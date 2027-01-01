@@ -364,7 +364,7 @@ export function openWith(a, { signIn, model, words } = {}) {
   if (!file) throw new Error(`${a.title} is not installed here, or only inside a project`);
   // One word alone could be the name of a command, like "logout". With a space after it, it is only a word.
   const said = words && chat?.words ? [/\s/.test(words) ? words : `${words} `] : [];
-  return { name: a.title, file, args: signIn ? account.signIn : [...(model && chat?.model ? [chat.model, model] : []), ...said], env: a.env };
+  return { name: a.title, file, args: signIn ? account.signIn : [...(chat?.open ?? []), ...(model && chat?.model ? [chat.model, model] : []), ...said], env: a.env };
 }
 /** What a chat with each account can be told as it opens: the model, and the first words. */
 export const chatsOf = (all) => Object.fromEntries(all.map((a) => [a.name, agentOf(a.agent)?.chat ?? {}]));

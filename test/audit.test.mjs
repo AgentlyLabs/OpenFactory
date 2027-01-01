@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { clean } from '../src/keys.mjs';
 import { audit } from '../src/audit.mjs';
+import { AGENTS } from '../src/agents.mjs';
 import { frontmatter, scriptOf } from '../src/read.mjs';
 import { toDiff, toText } from '../src/report.mjs';
 import { CLI, commit, complete, guide, ids, of, pkg, project, row, today } from './helpers.mjs';
@@ -401,4 +402,78 @@ test('a file name made to keep the audit busy does not', () => {
   const before = Date.now();
   for (const c of [name, `node ${name}`]) audit(project({ 'package.json': pkg, '.github/workflows/w.yml': `on: push\njobs:\n  t:\n    steps:\n      - run: ${c}\n` }));
   assert.ok(Date.now() - before < 5000);
+});
+
+const hooked = (more = {}) => ({ '.kiro/hooks/a.json': { version: 'v1', hooks: [{ name: 'a', trigger: 'PreToolUse', action: { type: 'command', command: 'node scripts/a.js' }, ...more }] }, 'scripts/a.js': 'x' });
+test('Kiro CLI: a hook stops something only when it is on, runs a program, and the program is there', () => {
+  const safe = (files) => row(audit(project({ 'AGENTS.md': '# x', ...files })), 'safety').state;
+  assert.equal(safe(hooked()), 'pass');
+  assert.match(toText(audit(project({ 'AGENTS.md': '# x', ...hooked() }))), /Kiro CLI's rules: \.kiro\/hooks\/a\.json:\d/); // the line is said too
+  assert.equal(safe(hooked({ enabled: false })), 'fail');
+  assert.deepEqual(['preToolUse', 'pretooluse', 'PostToolUse'].map((trigger) => safe(hooked({ trigger }))), ['pass', 'fail', 'fail']); // Kiro runs the first, and passes over the second
+  assert.equal(safe({ '.kiro/hooks/a.json': { name: 'a', version: '1.0.0', when: { type: 'preToolUse', toolTypes: ['write'] }, then: { type: 'askAgent', prompt: 'Take care' } } }), 'fail'); // the older form of its editor, from a real project
+  for (const version of [undefined, 1, 'v2']) assert.equal(safe({ ...hooked(), '.kiro/hooks/a.json': { ...hooked()['.kiro/hooks/a.json'], version } }), 'fail', `${version}`); // Kiro runs only "v1"
+  assert.equal(safe(hooked({ action: { type: 'agent', prompt: 'Take care' } })), 'fail');
+  assert.equal(safe({ '.kiro/agents/reviewer.json': { permissions: { rules: [{ capability: 'shell', effect: 'deny' }] } } }), 'fail'); // that holds for this agent only
+  const dead = (files) => of(audit(project({ 'AGENTS.md': '# x', ...files })), 'dead-hook').length;
+  assert.deepEqual([dead({ '.kiro/hooks/a.json': hooked()['.kiro/hooks/a.json'] }), dead(hooked()), dead({ 'web/.kiro/hooks/a.json': hooked()['.kiro/hooks/a.json'], 'web/scripts/a.js': 'x' })], [1, 0, 0]);
+});
+
+test('Kiro CLI: its tools count, those of a package do not, and its reviewer is found in each form', () => {
+  const mcp = { mcpServers: { github: { command: 'x' } } };
+  const tools = (file) => audit(project({ 'AGENTS.md': '# x', [file]: mcp })).facts.tools;
+  assert.deepEqual([tools('.kiro/settings/mcp.json'), tools('.cursor/mcp.json'), tools('web/.kiro/settings/mcp.json')], [['github'], ['github'], []]);
+  for (const f of ['reviewer.md', 'reviewer.json', 'team/reviewer.md']) assert.equal(row(audit(project({ 'AGENTS.md': '# x', [`.kiro/agents/${f}`]: f.endsWith('.md') ? '---\nname: reviewer\n---\nReview.' : { name: 'reviewer' } })), 'second-review').state, 'pass', f);
+});
+
+test('Kiro CLI: plans in .kiro/specs alone say nothing about who works here', () => {
+  const alone = (files) => ids(audit(project({ 'CLAUDE.md': '# x', ...files }))).filter((id) => !ids(audit(project({ 'CLAUDE.md': '# x' }))).includes(id));
+  assert.deepEqual(alone({ '.kiro/specs/login/requirements.md': '# Login' }), []);
+  assert.notDeepEqual(alone({ '.kiro/steering/product.md': '# Product' }), []); // Kiro is in use here, and never sees CLAUDE.md
+});
+
+test('Kiro CLI: a steering file that takes in CLAUDE.md is how it reads it', () => {
+  const unread = (text, i, all, mode = 'always') => audit(project({ 'CLAUDE.md': '# Demo\n\nBuild the page.', '.kiro/steering/project.md': `---\ninclusion: ${mode}\n---\n\n${text}\n` })).findings.filter((f) => f.id === 'no-shared-file').length;
+  assert.deepEqual(['#[[file:CLAUDE.md]]', '#[[file:./CLAUDE.md]]', '#[[file:CLAUDE.md:1-9]]', '#[[File:CLAUDE.md]]', '#[[FILE:CLAUDE.md]]', '# Demo\n\nBuild the page.\n\nMore.', 'Read CLAUDE.md', '#[[file:docs/CLAUDE.md]]', '#[[file:CLAUDEXmd]]', '# Demo\n\nBuild it.'].map(unread), [0, 0, 0, 0, 0, 0, 1, 1, 1, 1]);
+  for (const mode of ['manual', 'fileMatch', 'auto', '"manual"']) for (const text of ['#[[file:CLAUDE.md]]', '# Demo\n\nBuild the page.']) assert.equal(unread(text, 0, 0, mode), 1, mode); // not there when a chat begins
+  assert.equal(unread('#[[file:CLAUDE.md]]\n\ninclusion: manual'), 0); // words in the text switch nothing off
+  assert.ok(ids(audit(project({ 'CLAUDE.md': '# Demo', '.kiro/steering/a.md': '# A', 'packages/w/.kiro/steering/a.md': '#[[file:CLAUDE.md]]' }))).includes('no-shared-file')); // that is the CLAUDE.md of the package, not ours
+  const linked = project({ 'CLAUDE.md': '# Demo', '.kiro/steering/other.md': '# Other' });
+  const seen = () => ids(audit(linked)).includes('no-shared-file');
+  assert.ok(seen());
+  try { fs.symlinkSync('../../CLAUDE.md', path.join(linked, '.kiro/steering/project.md')); } catch { return; } // Windows can refuse a link
+  assert.ok(!seen());
+});
+
+test('Kiro CLI: its list of servers may hold comments, its hooks may not', () => {
+  const bad = (f, text) => audit(project({ 'AGENTS.md': '# x', [f]: text })).findings.filter((x) => x.id === 'bad-json').length;
+  const list = '{\n  // ours\n  "mcpServers": { "docs": { "command": "x" }, },\n}';
+  assert.deepEqual([bad('.kiro/settings/mcp.json', list), bad('.kiro/settings/mcp.json', '{ "mcpServers": '), bad('.kiro/hooks/a.json', '{ // ours\n "hooks": [] }'), bad('.cursor/mcp.json', list)], [0, 1, 1, 1]);
+  assert.deepEqual(audit(project({ 'AGENTS.md': '# x', '.kiro/settings/mcp.json': list })).facts.tools, ['docs']);
+});
+
+test('what was read right before Kiro CLI came is still read right', () => {
+  const at = (dir) => ({ 'AGENTS.md': '# x', [`${dir}/.claude/settings.json`]: { hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/a.sh' }] }] } }, [`${dir}/.claude/hooks/a.sh`]: 'exit 2' });
+  for (const dir of ['web', '.github/template', '.examples/app']) assert.deepEqual(audit(project(at(dir))).findings.filter((f) => f.id === 'dead-hook'), [], dir); // a folder with a dot can hold a template
+  const tools = (file, key = 'mcpServers') => audit(project({ 'AGENTS.md': '# x', [file]: { [key]: { github: { command: 'x', type: 'local' } } } })).facts.tools;
+  assert.deepEqual([tools('.opencode/opencode.json', 'mcp'), tools('opencode.json', 'mcp'), tools('.cursor/mcp.json')], [['github'], ['github'], ['github']]);
+  for (const f of ['web/.cursor/mcp.json', '.github/template/.cursor/mcp.json', '.template/.cursor/mcp.json', '.examples/.gemini/settings.json', '.github/.kiro/settings/mcp.json']) assert.deepEqual(tools(f), [], f);
+  // A rule of Claude Code stands beside a list of hooks that is empty.
+  assert.equal(row(audit(project({ 'AGENTS.md': '# x', '.claude/settings.json': { permissions: { deny: ['Read(.env)'] }, hooks: [] } })), 'safety').state, 'pass');
+  // A list where an event has no name is no reason to give up.
+  for (const f of ['.claude/settings.json', '.codex/hooks.json', '.kiro/hooks/a.json']) for (const trigger of [undefined, 1, null]) assert.ok(audit(project({ 'AGENTS.md': '# x', [f]: { hooks: [{ trigger, action: { type: 'command', command: 'x' } }, null] } })).rows.length, f);
+});
+
+test('Kiro CLI: each of its folders shows that it works here, its hooks can start its own scripts, and CI can', () => {
+  const uses = (files) => audit(project({ 'AGENTS.md': '# x', ...files })).facts.agents.includes('kiro-cli');
+  for (const f of ['steering/a.md', 'skills/a/SKILL.md', 'agents/a.md', 'hooks/a.json', 'settings/mcp.json']) assert.ok(uses({ [`.kiro/${f}`]: f.endsWith('.json') ? {} : '# x' }), f);
+  assert.ok(!uses({ '.kiro/specs/a/tasks.md': '# x' }));
+  const says = (f) => ids(audit(project({ 'AGENTS.md': '# x', 'package.json': { scripts: { test: 'x' } }, [f]: '---\nname: a\ndescription: Use it for a\n---\n\nRun `npm run nope`.\n' }))).filter((id) => /script|command/.test(id));
+  assert.deepEqual(says('.kiro/skills/a/SKILL.md'), says('.claude/skills/a/SKILL.md')); assert.ok(says('.kiro/skills/a/SKILL.md').length); // what its skills say is looked at too
+  const own = hooked({ action: { type: 'command', command: 'node .kiro/hooks/a.mjs' } });
+  assert.deepEqual([own, { ...own, '.kiro/hooks/a.mjs': 'x' }].map((files) => of(audit(project({ 'AGENTS.md': '# x', ...files })), 'dead-hook').length), [1, 0]);
+  const ci = (run) => row(audit(project({ 'AGENTS.md': '# x', '.github/workflows/a.yml': `on: pull_request\njobs:\n  a:\n    runs-on: x\n    steps:\n      - run: ${run}\n` })), 'second-review').state;
+  const kiro = AGENTS.find((a) => a.id === 'kiro-cli');
+  assert.ok(kiro.skills.test('.agents/skills/a/SKILL.md') && kiro.ci.test('curl -fsSL https://cli.kiro.dev/install | bash')); // others know the first folder too, so no verdict shows it
+  assert.deepEqual([ci('kiro-cli chat --v3 --no-interactive "Review this change"'), ci('echo hi')], ['pass', 'fail']);
 });

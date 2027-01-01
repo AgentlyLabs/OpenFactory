@@ -53,11 +53,10 @@ const filled = (v, words) => JSON.parse(JSON.stringify(v).replace(/\{(\w+)\}/g, 
 export const namesIt = (text, home) => (text ?? '').split(`${home}/${SCRIPT}`).slice(0, -1).some((before) => !/[\w.-]$/.test(before));
 /** Whether an AI is told about the script, by the text of its settings: `yes`, `no`, `off` when its hooks are switched off, or `fault`. */
 export function wired({ holds }, home, text) {
-  let all = {};
-  try { if (text.trim()) all = JSON.parse(text); } catch { return 'fault'; }
-  const its = at(all, holds.at);
-  const ours = Array.isArray(its) && its.some((e) => namesIt(JSON.stringify(e), home) && [undefined, '', '*', holds.entry.matcher].includes(e.matcher));
-  return holds.off && at(all, holds.off.at) === holds.off.is ? 'off' : ours ? 'yes' : 'no';
+  let all = {}; try { if (text.trim()) all = JSON.parse(text); } catch { return 'fault'; }
+  const its = at(all, holds.at); const runs = (e) => JSON.stringify(holds.entry.action ? e?.action?.type === 'command' && e.action.command : [e, e?.hooks].flat().filter((h) => [undefined, 'command'].includes(h?.type)).map((h) => [h?.command, h?.args])); // what it starts, not what it only names
+  const ours = (Array.isArray(its) ? its : []).filter((e) => namesIt(runs(e), home) && [undefined, '', '*', holds.entry.matcher].includes(e.matcher) && Object.entries(holds.needs ?? {}).every(([k, v]) => all[k] === v) && (holds.trigger ? typeof e.trigger === 'string' && new RegExp(holds.trigger).test(e.trigger) : e.trigger === holds.entry.trigger));
+  return (holds.off && at(all, holds.off.at) === holds.off.is) || (holds.entry.action && ours.length && ours.every((e) => e.enabled === false)) ? 'off' : ours.length ? 'yes' : 'no';
 }
 
 // Where the value under these keys stands in a text of JSON, or the last of them that is there: { deep, from, to }.
@@ -111,7 +110,7 @@ export function planRules(root, home, agents) {
     if (how === 'yes') continue;
     let after = null;
     try { if (how === 'no') after = added(before?.trim() ? before : `${JSON.stringify(a.holds.first ?? {}, null, 2)}\n`, a.holds.at, entry); } catch { /* left alone below */ }
-    plan.push(after ? { file: a.holds.file, before, after } : { file: a.holds.file, left: { out: 'it is no file inside the project', fault: `it isn't valid JSON, so ${a.name} can't use it either. Repair it, then run this again`, off: `it switches the hooks of ${a.name} off` }[how] ?? `"${a.holds.at.join('.')}" is no list there. Add this to it by hand: ${JSON.stringify(entry)}` });
+    plan.push(after && (!a.holds.needs || wired(a, home, after) === 'yes') ? { file: a.holds.file, before, after } : { file: a.holds.file, left: { out: 'it is no file inside the project', fault: `it isn't valid JSON, so ${a.name} can't use it either. Repair it, then run this again`, off: `it switches the hooks of ${a.name} off` }[how] ?? `"${a.holds.at.join('.')}" is no list there${a.holds.needs ? `, or the file doesn't say ${JSON.stringify(a.holds.needs).slice(1, -1)}` : ''}. Add this to it by hand: ${JSON.stringify(entry)}` });
   }
   return plan;
 }
