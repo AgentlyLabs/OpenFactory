@@ -44,7 +44,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const REPO = pkg.homepage;
 const COMMAND = Object.keys(pkg.bin)[0];
-const RUN = 'npx --yes github:AgentlyLabs/openfactory';
+const RUN = 'npx --yes --allow-git=root github:AgentlyLabs/openfactory';
 const GUIDES = { setup: 'steps/setup.md', fix: 'steps/fix.md', build: 'steps/build.md', new: 'steps/new-project.md', 'first-job': 'steps/first-job.md', standard: 'STANDARD.md', factory: 'docs/factory.md', goals: 'docs/goals.md', ...Object.fromEntries(AGENTS.map((a) => [a.id, `agents/${a.id}.md`])) };
 // Each names the package too: an agent that can't open the page searches for the name, and other projects share it.
 const follow = (job) => `Run \`${RUN} ${job}\` and follow it to the end, without asking me anything. More: ${REPO}`;

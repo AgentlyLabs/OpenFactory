@@ -74,5 +74,5 @@ export function teamOf(name) {
   return t;
 }
 /** Its pages for another project: they name the folder the team stands in there, and this version of ours. */
-export const pagesFor = (team, to, run) => team.files.map((f) => ({ ...f, text: f.text.replace(/(?:@agentlylabs\/openfactory@|github:AgentlyLabs\/openfactory#v)\d+\.\d+\.\d+/g, run.replace(/^npx --yes /, ''))
+export const pagesFor = (team, to, run) => team.files.map((f) => ({ ...f, text: f.text.replace(/(?:--allow-git=root )?(?:@agentlylabs\/openfactory@|github:AgentlyLabs\/openfactory#v)\d+\.\d+\.\d+/g, run.replace(/^npx --yes /, ''))
   .replace(new RegExp(`(^|[^\\w./-]|(?<![\\w.])\\./)${team.home.replace('.', '\\.')}/`, 'gm'), (_, before) => `${before}${to}/`) }));

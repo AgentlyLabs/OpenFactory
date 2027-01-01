@@ -3,8 +3,8 @@
 `run` hands one task to one agent of yours, apart from your own work, and keeps what the next one needs to go on.
 
 ```bash
-npx --yes github:AgentlyLabs/openfactory run "Refuse an empty file, with a test"
-npx --yes github:AgentlyLabs/openfactory run --on <id> --as reviewer --with codex
+npx --yes --allow-git=root github:AgentlyLabs/openfactory run "Refuse an empty file, with a test"
+npx --yes --allow-git=root github:AgentlyLabs/openfactory run --on <id> --as reviewer --with codex
 ```
 
 | Step | What happens |

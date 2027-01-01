@@ -4,7 +4,7 @@
 
 ## How a pull request goes in
 `main` is what people run, so it only holds released versions. Your work starts from `development` and goes back there: choose it as the base of
-your pull request. GitHub suggests `main`; if you forget, we change it for you. `npx --yes github:AgentlyLabs/openfactory#development` runs what comes next.
+your pull request. GitHub suggests `main`; if you forget, we change it for you. `npx --yes --allow-git=root github:AgentlyLabs/openfactory#development` runs what comes next.
 
 1. **Small and about one thing.** For something bigger, or a change to the standard, open an issue first.
 2. **The tests run by themselves,** on Linux and Windows with Node 18 and 22. For your first one, a maintainer starts them after a look at the

@@ -8,7 +8,7 @@ import { plain, size } from '../src/draw.mjs';
 import { endAll } from '../src/factories.mjs';
 import { press } from '../src/open.mjs';
 import { frame } from '../src/screen.mjs';
-import { byNpm, fromTags, kindOf, latest, mayLook, newer, update } from '../src/update.mjs';
+import { byNpm, fromTags, installOf, kindOf, latest, mayLook, newer, update } from '../src/update.mjs';
 import { waitFor } from './wait.mjs';
 
 const top = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'of-update-')));
@@ -41,6 +41,9 @@ test('update installs over the copy that runs, and says so when it could not', a
   assert.deepEqual(asked, ['x@2.0.0']);
   const never = { ...quiet, install: () => assert.fail('nothing to install') };
   assert.equal((await update(at, never)).text, 'You have the newest version, 2.0.0.');
+  assert.deepEqual(installOf('github:AgentlyLabs/openfactory#v2.0.0'), ['install', '-g', '--allow-git=root', 'github:AgentlyLabs/openfactory#v2.0.0']);
+  assert.deepEqual(installOf('x@2.0.0'), ['install', '-g', 'x@2.0.0']);
+  assert.match((await update(at, { ...quiet, find: async () => ({ version: '3.0.0', from: 'github:AgentlyLabs/openfactory#v3.0.0' }), install: () => 1 })).text, /npm install -g --allow-git=root github:AgentlyLabs\/openfactory#v3\.0\.0/);
   assert.match((await update(copy('_npx/1/node_modules/openfactory', '1.0.0'), never)).text, /npm install -g x@2\.0\.0/);
   assert.match((await update(copy('work/openfactory', '1.0.0'), never)).text, /git pull/);
   assert.equal((await update(at, { ...never, find: async () => null })).ok, false);

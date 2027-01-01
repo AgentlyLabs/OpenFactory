@@ -38,7 +38,7 @@ function row(s, r) {
     ...(!isOpen(r) && r.evidence?.length ? [['Where it stands', [...new Set(r.evidence.map((e) => e.file).filter(Boolean))].slice(0, 6)]] : []),
     ...(isOpen(r) ? [] : [['What to do', ['Nothing. It is checked again each time the screen reads your project.']]]),
   ].filter(([, l]) => l.length),
-  ...(isOpen(r) ? { verb: 'Fix it', task: `One point of this project's agent setup doesn't hold: "${short(r.title, 300)}". ${found.length ? `The check found: ${short(faults(s, r).slice(0, 8).map((f) => `${ended(f.message)}${f.files.length ? ` (${f.files.slice(0, 12).join(', ')})` : ''}`).join(' '), 2400)} ` : ''}Confirm it yourself, then fix the cause. Follow this project's own rules, change only what this point needs, and show me the change before you commit anything. To check it again: npx --yes github:AgentlyLabs/openfactory .` } : {}) };
+  ...(isOpen(r) ? { verb: 'Fix it', task: `One point of this project's agent setup doesn't hold: "${short(r.title, 300)}". ${found.length ? `The check found: ${short(faults(s, r).slice(0, 8).map((f) => `${ended(f.message)}${f.files.length ? ` (${f.files.slice(0, 12).join(', ')})` : ''}`).join(' '), 2400)} ` : ''}Confirm it yourself, then fix the cause. Follow this project's own rules, change only what this point needs, and show me the change before you commit anything. To check it again: npx --yes --allow-git=root github:AgentlyLabs/openfactory .` } : {}) };
 }
 const number = (n) => {
   const limit = `${n.max === undefined ? 'at least' : 'at most'} ${withUnit(n.max ?? n.min, n.unit)}`;
@@ -84,7 +84,7 @@ function leads(s, why) {
 }
 
 // The same words can go to a chat on the screen, with any account of the person.
-const here = (x) => { const task = seen(x.task); return { task, acts: [...(x.acts ?? []), { key: 'c', say: `${x.verb} in a chat, right here`, form: { kind: 'chat', words: task, ours: task.includes('npx --yes github:AgentlyLabs/openfactory') } }] }; };
+const here = (x) => { const task = seen(x.task); return { task, acts: [...(x.acts ?? []), { key: 'c', say: `${x.verb} in a chat, right here`, form: { kind: 'chat', words: task, ours: task.includes('npx --yes --allow-git=root github:AgentlyLabs/openfactory') } }] }; };
 /** Every line of a page that opens, in the order it stands there. Two that say the same get a number, so each has a name of its own. */
 export function linesOf(...of) {
   const count = new Map();
