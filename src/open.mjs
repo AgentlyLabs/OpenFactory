@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { Transform } from 'node:stream';
 import { spawn } from 'node:child_process';
 import { addHeld, askHeld, callIt, installWith, modelIn, modelsOf, takeOff, accounts, askAccount, chatsOf, endAsking, startAsking, keepAccount, kinds, leaveAccount, missing, newAccount, openWith, readyName, unsettled, workOf } from './accounts.mjs';
 import { AGENTS } from './agents.mjs';
@@ -15,7 +16,7 @@ import { git, program } from './read.mjs';
 import { projectFolder, tooWide } from './base.mjs';
 import { accountFor, answering, commandIn, suggest } from './commands.mjs';
 import { brandName } from './connect.mjs';
-import { byRow, edit, nameOf, put } from './edit.mjs';
+import { asSent, broken, byRow, edit, nameOf, put } from './edit.mjs';
 import { ask, cleanEnv, endAll, NOTHING, statusOf, withTasks, copyOf, isIn } from './factories.mjs';
 import { finds, spot } from './find.mjs';
 import { doing } from './doing.mjs';
@@ -501,7 +502,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       const does = actOf('box', k);
       switch (does) {
         case 'send': {
-          if (quick || key?.shift) { wrote(put({ text: words, caret }, '\n')); break; }
+          const more = quick || key?.shift ? put({ text: words, caret }, '\n') : !heldNow && !commandIn(words, 'box') && broken({ text: words, caret }); if (more) { wrote(more); break; }
           if (heldNow || !words.trim() || command(words)) break;
           const now0 = shown();
           // With nobody signed in there is one way on: the page that signs in. What was written stays.
@@ -582,7 +583,7 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
         case 'stop': { const how = !c || stopChat(c); if (!how) state = { ...state, note: notStopped(how) }; seen.delete(c?.id); readChats(true); break; }
         case 'line': wrote(put({ text: draft, caret }, '\n')); break;
         case 'send':
-          if (quick || key?.shift) { wrote(put({ text: draft, caret }, '\n')); break; }
+          const more = quick || key?.shift ? put({ text: draft, caret }, '\n') : !heldNow && !commandIn(draft, 'chat') && broken({ text: draft, caret }); if (more) { wrote(more); break; }
           if (!c || heldNow) break;
           if (state.stopping?.id === c.id) { state = { ...state, note: 'It is handed over in a moment. What you write stays here until then' }; break; }
           if (!draft.trim()) { const w = shown().waits[0]; if (!c.running && w) { try { if (sendWait(c.id, w, (x) => sent(c.id, x))) state = { ...state, ...FRESH, alone: without(w.account) }; } finally { readChats(true); } } break; }
@@ -775,8 +776,8 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       if (error instanceof Error) reject(error); else resolve(state.quit === 'update' ? 'update' : undefined);
     };
     const stop = (signal) => { if (!(away && signal === 'SIGINT')) leave(); };
-    const give = () => { pasting = false; stdin.off('keypress', keys); stdin.setRawMode(false); stdin.pause(); stdout.write('\x1b[0m\x1b[?25h\x1b[?2004l\x1b[?1049l'); };
-    const back = () => { stdout.write('\x1b[?1049h\x1b[?2004h\x1b[?25l'); stdin.setRawMode(true); stdin.resume(); stdin.on('keypress', keys); };
+    const give = () => { pasting = false; stdin.unpipe(typing); typing.off('keypress', keys); stdin.setRawMode(false); stdin.pause(); stdout.write('\x1b[0m\x1b[?25h\x1b[?2004l\x1b[?1049l'); };
+    const back = () => { stdout.write('\x1b[?1049h\x1b[?2004h\x1b[?25l'); stdin.setRawMode(true); stdin.resume(); typing.on('keypress', keys); stdin.pipe(typing); };
     // The agent gets this terminal, the project's folder and the words. No shell reads them.
     const hand = ({ helper, task }) => {
       const at = state.factories[state.at - 1];
@@ -989,12 +990,13 @@ export function show(factories, cli, { env = process.env, folder, view: first, f
       return draw();
     };
     const keys = safe(heard);
+    const typing = new Transform({ transform: (bytes, _, on) => on(null, asSent(bytes)) }); // what is typed, on its way to the keys
     // Another width breaks the words elsewhere, so an open line is read from its start again.
     const resized = safe(() => { state = settle({ ...state, high: inside(stdout.rows), beside: hasSide(stdout.columns) }); if (state.open) state = { ...state, from: 0 }; again(); });
     stdout.write('\x1b[?1049h\x1b[?2004h\x1b[?25l\x1b[2J');
-    readline.emitKeypressEvents(stdin, { escapeCodeTimeout: 40 });
+    readline.emitKeypressEvents(typing, { escapeCodeTimeout: 40 });
     stdin.setRawMode(true); stdin.resume();
-    stdin.on('keypress', keys); stdout.on('resize', resized);
+    typing.on('keypress', keys); stdin.pipe(typing); stdout.on('resize', resized);
     for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, stop);
     safe(() => { readChats(true); draw(); read(); readAccounts(); })();
   });

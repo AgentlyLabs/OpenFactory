@@ -3,6 +3,8 @@ import { segments, size, whole } from './draw.mjs';
 
 /** The key as one word, like `ctrl-w`, `meta-left` or `return`. Escape alone comes with meta set. */
 export const nameOf = (key) => (!key?.name ? undefined : key.name === 'escape' ? 'escape' : key.name === 'tab' && key.shift ? 'shift-tab' : key.ctrl ? `ctrl-${key.name}` : key.meta ? `meta-${key.name}` : key.shift && ['up', 'down'].includes(key.name) ? `shift-${key.name}` : key.name);
+/** What a terminal sent, with Shift and Enter as Alt and Enter. Node reads neither form of it, and would type the end of the longer one. */
+export const asSent = (bytes) => Buffer.from(bytes.toString('latin1').replace(/\x1b\[(?:27;2;13~|13;2u)/g, '\x1b\r'), 'latin1');
 const printed = (char) => !!char && !/[\x00-\x1f\x7f-\x9f]/.test(char);
 
 /** The text after a key, with the place of the cursor. Null when that key writes nothing. */
@@ -20,10 +22,11 @@ export function edit({ text = '', caret = text.length }, char, k, most = Infinit
     case 'right': return { text, caret: at + after };
     case 'ctrl-left': case 'meta-left': case 'meta-b': return { text, caret: at - word };
     case 'ctrl-right': case 'meta-right': case 'meta-f': return { text, caret: at + next };
-    case 'home': case 'ctrl-a': return { text, caret: 0 };
-    case 'end': case 'ctrl-e': return { text, caret: text.length };
-    case 'ctrl-u': return take(at);
+    case 'home': case 'ctrl-a': return { text, caret: front.lastIndexOf('\n') + 1 };
+    case 'end': case 'ctrl-e': return { text, caret: at + /^[^\n]*/.exec(back)[0].length };
+    case 'ctrl-u': return take(at - front.lastIndexOf('\n') - 1 || Math.min(1, at)); // at the start of a line it goes on with the one before
     case 'ctrl-w': case 'meta-backspace': return take(word);
+    case 'meta-d': return take(0, next);
     case 'backspace': return take(before);
     case 'delete': return take(0, after);
     default: return null;
@@ -31,6 +34,8 @@ export function edit({ text = '', caret = text.length }, char, k, most = Infinit
 }
 /** The text with more written at the cursor. */
 export const put = ({ text = '', caret = text.length }, more, most = Infinity) => (text.length + more.length > most ? { text, caret } : { text: text.slice(0, caret) + more + text.slice(caret), caret: caret + more.length });
+/** The text with a new line in place of the `\` before the cursor. Null without one. */
+export const broken = ({ text = '', caret = text.length }) => (text[caret - 1] === '\\' ? { text: `${text.slice(0, caret - 1)}\n${text.slice(caret)}`, caret } : null);
 
 // Where each row on the screen begins in the text, when it is `width` wide.
 function rowsOf(text, width) {

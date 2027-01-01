@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chatOf, holds, newChatIn, takeBack, waitIn } from '../src/chats.mjs';
-import { edit, nameOf } from '../src/edit.mjs';
+import { asSent, broken, edit, nameOf } from '../src/edit.mjs';
 import { readyName } from '../src/accounts.mjs';
 import { AGENTS } from '../src/agents.mjs';
 import { finds } from '../src/find.mjs';
@@ -24,6 +24,28 @@ test('text is edited the same way everywhere, one whole sign at a time', () => {
   assert.equal(edit({ text: 'a' }, '', 'escape'), null);
   assert.equal(edit({ text: 'a' }, '\x0b', 'ctrl-k'), null);
   assert.deepEqual([{ name: 'k', ctrl: true }, { name: 'b', meta: true }, { name: 'up' }, {}, { name: 'escape', meta: true }].map(nameOf), ['ctrl-k', 'meta-b', 'up', undefined, 'escape']);
+});
+
+test('the keys for a line stay in the line the cursor is in', () => {
+  const two = { text: 'one two\nthree four', caret: 13 }; // after "three"
+  assert.equal(type(two, 'ctrl-a').caret, 8);
+  assert.equal(type(two, 'ctrl-e').caret, 18);
+  assert.equal(type({ ...two, caret: 3 }, 'end').caret, 7);
+  assert.deepEqual(type(two, 'ctrl-u'), { text: 'one two\n four', caret: 8 });
+  assert.deepEqual(type(two, 'ctrl-u', 'ctrl-u'), { text: 'one two four', caret: 7 });
+  assert.deepEqual(type(two, 'ctrl-u', 'ctrl-u', 'ctrl-u', 'ctrl-u'), { text: ' four', caret: 0 });
+  assert.deepEqual(type({ text: 'one two', caret: 3 }, 'meta-d'), { text: 'one', caret: 3 });
+  assert.equal(type({ text: 'one two' }, 'ctrl-u').text, '');
+});
+
+test('a new line comes from Shift and Enter in both forms a terminal has for it, and from a \\ before Enter', () => {
+  for (const sent of ['\x1b[27;2;13~', '\x1b[13;2u']) assert.equal(String(asSent(Buffer.from(`é${sent}ü`))), 'é\x1b\rü');
+  for (const sent of ['\r', '\n', '\x1b[27;5;13~', '\x1b[A', '[27;2;13~']) assert.equal(String(asSent(Buffer.from(sent))), sent);
+  const half = Buffer.from('é').subarray(0, 1); // a letter can come in two parts
+  assert.deepEqual(asSent(half), half);
+  assert.deepEqual(broken({ text: 'one\\' }), { text: 'one\n', caret: 4 });
+  assert.deepEqual(broken({ text: 'one\\two', caret: 4 }), { text: 'one\ntwo', caret: 4 });
+  for (const text of ['one', 'one\\two', '']) assert.equal(broken({ text }), null);
 });
 
 test('settings and presets are small files, the newest counts and none is replaced', () => {

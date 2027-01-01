@@ -1,7 +1,7 @@
 // Every key of the screen, once. What a key does, what the line at the bottom calls it and what the help says all come from here, so they
 // cannot disagree. A place is where the person is: on a page, in the menu, in a chat, in the box of the first page.
 const k = (keys, show, foot, help) => ({ keys, show, foot, help });
-const TEXT = { word: k(['meta-left', 'meta-right', 'ctrl-left', 'ctrl-right', 'meta-b', 'meta-f'], 'alt ←→', 'by word', 'Move by a word'), ends: k(['ctrl-a', 'ctrl-e', 'home', 'end'], 'ctrl a e', 'start, end', 'To start, or end'), wipe: k(['ctrl-u', 'ctrl-w'], 'ctrl u w', 'delete', 'Delete line, or word') };
+const TEXT = { word: k(['meta-left', 'meta-right', 'ctrl-left', 'ctrl-right', 'meta-b', 'meta-f'], 'alt ←→', 'by word', 'Move by a word'), ends: k(['ctrl-a', 'ctrl-e', 'home', 'end'], 'ctrl a e', 'start, end', 'To start, or end'), wipe: k(['ctrl-u', 'ctrl-w', 'meta-d'], 'ctrl u w', 'delete', 'Delete line, or word') };
 export const KEYS = {
   page: {
     up: k(['up', 'k'], '↑↓', 'choose', 'Choose a line'), down: k(['down', 'j'], '↓', 'choose'), open: k(['return'], 'enter', 'open', 'Open the chosen line'),

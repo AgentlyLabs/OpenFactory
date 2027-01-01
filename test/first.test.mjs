@@ -434,6 +434,26 @@ test('Enter takes the command that is lit, and a command leaves no draft', posix
   assert.equal(calls().length, 1);
 }));
 
+test('Shift and Enter, and a \\ before Enter, begin a new line in the box and in a chat', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls }) => {
+  await s.until(/✻ Claude/);
+  await s.type('a'); await s.key('\x1b[27;2;13~'); await s.type('b'); await s.key('\x1b[13;2u'); await s.type('c\\'); await s.key(ENTER); await s.type('d');
+  await s.until(/❯ a\s[^]*b\s[^]*c\s[^]*d/);
+  assert.equal(calls().length, 0);
+  await s.key(ENTER);
+  await s.until(/Done\./);
+  await s.type('e'); await s.key('\x1b[27;2;13~'); await s.type('f\\'); await s.key(ENTER); await s.type('g'); await s.key(ENTER);
+  await waitFor(() => calls().length === 2);
+  // A pasted line that ends in one keeps it: that is how a long command is written.
+  await s.key('\x1b[200~npm test \\\r  --watch\x1b[201~'); await s.key(ENTER);
+  await waitFor(() => calls().length === 3);
+  // A path is a message like any other. A command of the screen is not, and what it names may end in one.
+  await s.type('/tmp/a.log\\'); await s.key(ENTER); await s.type('is empty'); await s.key(ENTER);
+  await waitFor(() => calls().length === 4);
+  assert.deepEqual(calls().map((c) => c.told), ['a\nb\nc\nd', 'e\nf\ng', 'npm test \\\n  --watch', '/tmp/a.log\nis empty']);
+  await s.type('/new'); await s.key(ENTER); await s.type('/folder nowhere\\'); await s.key(ENTER);
+  await s.until(/There is no folder/);
+}));
+
 test('with words in the box the arrows stay in it, and leaving with words asks once', posix, () => open({ claude: 'in' }, { fresh: false }, async (s) => {
   await s.until(/✻ Claude/);
   await s.type('ab'); await s.key('\x1b\r'); await s.type('cd');
