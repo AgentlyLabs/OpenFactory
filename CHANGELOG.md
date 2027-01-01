@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.35.0
+
+- **Pages for 30 more coding CLIs.** Cline, GitHub Copilot CLI, Goose, Droid, Kimi Code, Mistral Vibe, Qwen Code and 23 more. Each page says where that CLI keeps its instructions, skills and tools, and how it runs one task by itself, so your agent can set a project up for it. They come from each maker's own docs; we have not run these CLIs here yet.
+- **The check of your setup reports a key left in a shared tool file once**, not once for each agent that reads the file.
+
 ## 1.34.0
 
 - **The setup works with npm 12.** The newest npm refuses to run a program straight from GitHub, so the line an agent runs for you stopped with `EALLOWGIT`. The line now says that it may. Thanks to @shiwng.
