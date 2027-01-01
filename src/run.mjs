@@ -290,7 +290,9 @@ export function leave(run, words, { answer, from = through() } = {}) {
 export const had = (s, note) => Boolean(s.notes?.includes(note.n) && (s.running || (s.ok && !s.ask)));
 /** The notes no step has had. */
 export const unread = ({ notes = [], steps }) => notes.filter((x) => !steps.some((s) => had(s, x)));
-/** Those notes in the words the next agent gets. */
+/** What the person left for a step that had it, and when. Later steps hear it too: a reviewer who doesn't takes what the person asked for as a mistake. */
+export const toldBefore = ({ notes = [], steps }) => notes.filter((x) => !x.through && steps.some((s) => had(s, x))).map((x) => ({ at: x.at, text: `The person said, for an earlier step: ${x.words}` }));
+/** The notes no step has had, in the words the next agent gets. */
 export const toldNow = (run) => {
   const [theirs, led] = [unread(run).filter((x) => !x.through), unread(run).filter((x) => x.through)];
   const all = (some) => some.map((x) => `\n\n${x.words}`).join('');

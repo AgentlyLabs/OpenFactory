@@ -103,7 +103,7 @@ Sets up a project for coding agents, and tests it against the OpenFactory standa
       --next <step>           go on after a step that was yours, also with a text for whoever comes next. "end" closes the task
       --at <n>                only when it still stands at step n, as "needs <id>" writes it
   ${COMMAND} note <id> "<words>"
-                              words for a task that runs or waits its turn: the next step reads them, once
+                              words for a task that runs or waits its turn: the next step reads them
   ${COMMAND} board [on|off]    the board of this project, its commands and what is on it. "on" agrees to exactly these commands, on this computer:
                               places then take cards from it, and write on them how it goes. "off" takes that back
   ${COMMAND} schedule          the workflows of this project that have a time: when each comes next, and how the last runs ended
