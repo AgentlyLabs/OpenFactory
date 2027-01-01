@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.34.0
+
+- **The setup works with npm 12.** The newest npm refuses to run a program straight from GitHub, so the line an agent runs for you stopped with `EALLOWGIT`. The line now says that it may. Thanks to @shiwng.
+- **Kiro CLI works here.** Chat with it on the screen, set a project up with it, and let it hold your rules before it changes a file. Thanks to @programmerpro19, who tried it with a real sign-in on Linux.
+- **What you say in a note reaches the steps after it.** Until now only the next step saw it, so a later one could undo what you asked for. Thanks to @jiatastic.
+
 ## 1.33.0
 
 - **A chat with any agent can work by itself.** `shift tab` switches on the agent's own auto mode, and takes it back. Until now only Claude Code had it here. Now Codex, Grok Build and Antigravity do too, where the agent's maker has risky steps checked first.
