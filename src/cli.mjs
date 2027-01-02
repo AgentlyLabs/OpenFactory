@@ -178,6 +178,8 @@ function build(r, dir, job, dry, asJson, team) {
   const now = audit(dir);
   if (asJson) return console.log(JSON.stringify(clean({ version: 1, tool: pkg.version, job, files: done.map(({ file, why }) => ({ file, why })), refused: refused.map((f) => ({ file: f.file, why: f.error })), rows: { of: now.rows.length, before: r.met, now: now.met }, ask: JOBS[job].ask }), null, 2));
   console.log(done.length ? `The building blocks are in place. New files, nothing changed or committed:\n${list(done)}` : files.length ? 'No file could be added.' : 'This project has a setup already. Nothing was added or changed: the steps below say what to repair.');
+  const kept = r.facts.instructions.files;
+  if (kept.length && done.some((f) => f.file.includes('/workflows/'))) console.log(`${kept.join(' and ')} ${kept.length > 1 ? 'stay' : 'stays'} as ${kept.length > 1 ? 'they are' : 'it is'}. Where the new workflows say something else about how work moves, change the workflows.`);
   if (stays) console.log(stays);
   if (refused.length) console.log(`Refused here, so write these yourself:\n\n${refused.map((f) => `=== ${f.file} (${f.error})\n${f.text}`).join('\n')}`);
   console.log(`This is the base: rules an agent can follow. What stands in angle brackets is open, and no check of this project was run yet.\nRows that pass: ${r.met} of ${r.rows.length} before, ${now.met} now.${before ? ` The result before is in ${before}` : ''}\nOnce these files are committed, the person begins with: ${RUN}#v${pkg.version} lead\n`);
@@ -510,6 +512,8 @@ async function runTask(argv) {
     if (say !== undefined) {
       const s = await talk(before, { words: say, to, workers: all, tell: ({ worker: w, role: by }) => console.error(lines(`${w.name}, ${by}, goes on in its session. Task: ${id}`)) });
       if (!s.ok || s.verdict === 'not ready') process.exitCode = 1;
+      const ran = s.check ? `${s.check.command} ${s.check.passed ? 'passed' : `${s.check.ended}${s.next ? `, so the work goes back to "${s.next}"` : ''}`}` : '';
+      if (ran) console.error(lines(`OpenFactory ran the check: ${ran}.`));
       if (!s.ok || s.only || s.ask || !flowing || before.listed) return console.log(lines(`${s.only ? s.handover.split('\n').slice(0, -1).join('\n').trimEnd() : s.handover}\n\n${s.ok ? s.only ? 'Only an answer: the task stands where it stood.' : s.ask ? `It asks: ${s.ask}` : `Done, ${s.changed ? 'files changed' : 'no file changed'}.` : `${s.worker} ${s.why}${s.lastWords ? `\nIts last words: ${s.lastWords}` : ''}`}\nLog: ${s.log}`));
       task = load(id);
     }
@@ -532,7 +536,7 @@ async function runTask(argv) {
       if (task.left) console.error('Your changes that are not committed are not part of this task.');
       if (!before && earlier(task.flow).length) console.error(lines(`Taken as done by you: ${earlier(task.flow).join('. ')}`));
       console.error(lines(`Task: ${task.id}, following ${task.flow.file}\nFolder: ${task.work}`));
-      const r = await goAlong(task.id, { pick: workerFor, tell: ({ worker: w, role: by, at, done }) => console.error(lines(done ? `  ${done.ok ? 'done' : done.why}, ${done.seconds} s${done.next ? `, next: ${done.next}` : ''}` : `${at.title}: ${w.name} as ${by}`)) });
+      const r = await goAlong(task.id, { pick: workerFor, tell: ({ worker: w, role: by, at, done }) => console.error(lines(done ? `  ${done.ok ? 'done' : done.why}, ${done.seconds} s${done.check ? `, ${done.check.command} ${done.check.passed ? 'passed' : done.check.ended}` : ''}${done.next ? `, next: ${done.next}` : ''}` : `${at.title}: ${w.name} as ${by}`)) });
       const ask = r.run.steps.at(-1)?.ask;
       const nothing = r.end && standing(r.run.steps).at(-1).nothing;
       if (r.failed || ask) process.exitCode = 1;

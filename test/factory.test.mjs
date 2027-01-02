@@ -10,7 +10,7 @@ import { frontmatter } from '../src/read.mjs';
 import { next, toBoard, toDiff, toText } from '../src/report.mjs';
 import { toPage } from '../src/page.mjs';
 import { DEFAULT, ROWS } from '../src/standard.mjs';
-import { unreviewed } from '../src/factory.mjs';
+import { readFactory, unreviewed } from '../src/factory.mjs';
 import { CLI, ROOT, complete, of, pkg, project, row } from './helpers.mjs';
 
 const role = (more = '', does = 'does its part') => `---\nname: X\ndoes: ${does}\n${more}---\nText.\n`;
@@ -431,4 +431,13 @@ test('what a department lacks is listed even when the main factory answered it f
   const now = team({ ...newsroom, ...seo('seo') });
   assert.match(toDiff({ ...now, departments: [{ id: 'seo', rows: [], findings: [] }] }, now), /DEPARTMENT SEO/);
   assert.deepEqual(says({ ...newsroom, 'factory/factory.json': { openfactory: 1, name: 7, title: null } }), [], 'the main factory is held to nothing new');
+});
+
+test('a check can name its command, and only a check', () => {
+  const page = (more) => `---\nname: X\ndoes: y\n${more}---\n`;
+  const read = (x) => readFactory(['roles/a.md', 'extensions/x.md'], (f) => ({ 'factory.json': '{"openfactory":1}', 'roles/a.md': page('edits: yes\n'), 'extensions/x.md': x })[f]);
+  const good = read(page('kind: check\ncommand: npm test && npm run try\n'));
+  assert.deepEqual([good.problems, good.extensions.get('x').command], [[], 'npm test && npm run try']);
+  assert.equal(read(page('kind: check\n')).extensions.get('x').command, undefined);
+  for (const [more, says] of [['kind: service\ncommand: npm test\n', /Only a check has "command"/], ['kind: check\ncommand:\n', /"command" is empty/], ['kind: check\ncommand: npm\u200b test\n', /can't be seen/]]) assert.match(read(page(more)).problems.map((p) => p.message).join(' '), says);
 });

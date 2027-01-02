@@ -118,3 +118,12 @@ test('the pages name the folder they stand in now, and the version that put them
   const now = 'npx --yes --allow-git=root github:AgentlyLabs/openfactory#v2.0.0';
   for (const was of ['npx --yes github:AgentlyLabs/openfactory#v1.0.0', 'npx --yes --allow-git=root github:AgentlyLabs/openfactory#v1.0.0', 'npx --yes @agentlylabs/openfactory@1.0.0']) assert.equal(pagesFor({ home: 'factory', files: [{ file: 'roles/a.md', text: was }] }, 'factory', now)[0].text, now);
 });
+
+test('the command of the check stays with its project, and the next one gets its own', () => {
+  const one = project({ 'package.json': pkg, 'a.test.js': '' }); run(one, 'setup'); run(one, 'save', 'checked');
+  assert.match(read(one, 'factory/extensions/check.md'), /command: npm test/);
+  const bare = project({ 'a.js': '' }); assert.equal(run(bare, 'setup', '--from', 'checked').status, 0);
+  assert.match(read(bare, 'factory/extensions/check.md'), /kind: check\n---/);
+  const go = project({ 'go.mod': 'module x\n', 'a_test.go': '' }); run(go, 'setup', '--from', 'checked');
+  assert.match(read(go, 'factory/extensions/check.md'), /kind: check\ncommand: go test \.\/\.\.\.\n---/);
+});

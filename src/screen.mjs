@@ -243,6 +243,8 @@ export function settle(state, chosen = state.view === 'doing') {
   const line = at >= 0 ? at : Math.max(0, Math.min(state.line ?? 0, names.length - 1));
   return { ...state, line, on: chosen || state.on !== undefined ? names[line] : undefined, open: deep ? state.open ?? null : null };
 }
+// What a check said that we ran ourselves. A red one shows its last lines, where there is room for them.
+const proof = (c, w, rows = 0) => [ink(cut(c.passed ? `✓ OpenFactory ran ${c.command}: it passed, ${took(c.seconds)}` : `✗ OpenFactory ran ${c.command}: it ${c.ended}, ${took(c.seconds)}`, w), c.passed ? 'good' : 'bad'), ...(c.passed || !rows ? [] : c.words.filter((l) => l.trim()).slice(-rows).map((l) => dim(cut(`  ${l}`, w))))];
 // The way a task went: each step with who did it, how long it took and what was handed over, then what is still ahead.
 function way(x, w, now, tick) {
   const last = x.steps.findLastIndex((s) => s.said.length);
@@ -252,7 +254,7 @@ function way(x, w, now, tick) {
     const who = s.role === 'person' ? `you${s.through ? ', through the Lead' : ''}` : `${s.role}, ${s.worker}`;
     const asked = [...(s.notes ?? []), ...(s.asked ? [s.asked.join(' ')] : [])].flatMap((t) => whole(t, w - 4)).map((l) => `${ink('▎', 'pink')} ${l}`);
     const words = i === last ? s.said.flatMap((l) => whole(l, w - 4)) : wrap(s.said[0] ?? '', w - 4, 2).filter(Boolean);
-    return [...asked, ends(`${mark} ${bold(cut(s.title, 30))}  ${dim(cut(who, Math.max(4, w - 48)))}`, dim(time), w), ...(s.instead ? whole(s.instead, w - 4).map((l) => dim(`    ${l}`)) : []), ...(s.why ? [`    ${ink(cut(s.why, w - 4), 'bad')}`] : []), ...words.map((l) => `    ${i === last ? l : dim(l)}`), ...(s.ask ? whole(`Asked: ${s.ask}`, w - 4).map((l) => `    ${ink(l, 'warn')}`) : []),
+    return [...asked, ends(`${mark} ${bold(cut(s.title, 30))}  ${dim(cut(who, Math.max(4, w - 48)))}`, dim(time), w), ...(s.instead ? whole(s.instead, w - 4).map((l) => dim(`    ${l}`)) : []), ...(s.why ? [`    ${ink(cut(s.why, w - 4), 'bad')}`] : []), ...words.map((l) => `    ${i === last ? l : dim(l)}`), ...(s.ask ? whole(`Asked: ${s.ask}`, w - 4).map((l) => `    ${ink(l, 'warn')}`) : []), ...(s.check ? proof(s.check, w - 4, i === x.steps.findLastIndex((y) => y.check) ? 8 : 0).map((l) => `    ${l}`) : []),
       ...(s.next ? [`    ${s.back ? ink(cut(`↩ sent back to ${s.next}`, w - 4), 'warn') : dim(cut(`→ ${s.next}`, w - 4))}`] : [])];
   }), ...(x.notes?.length ? [...x.notes.flatMap((t) => whole(t, w - 4)).map((l) => `${ink('▎', 'pink')} ${l}`), dim(cut(`  ${x.reader ? `Your words for ${x.reader}` : 'Nobody read this, and no step comes any more'}`, w))] : []), ...x.ahead.map((s) => dim(cut(`· ${s.title}  ${s.by}`, w)))];
 }
@@ -267,7 +269,7 @@ function arrived(b, w, tick) {
 const LIVE = 14; // rows of what an agent does right now
 const rightNow = (x, live, width, tick) => (x.now !== 'running' ? [] : beside(width, { title: `Right now: ${cut(x.steps.at(-1).title, 30)}`, tone: 'pink', lines: (w) => (live?.items.length ? live.items.flatMap((i) => item(i, w, tick)).filter((l, i, all) => l || (i && all[i - 1])).slice(-LIVE)
   : [dim(live ? `${spinner(tick)} ${live.some ? 'It is at work, and has said nothing yet that can be shown' : 'It has just begun'}` : 'This agent says what it did only when it is done')]) }));
-const signOf = (s) => (s.running ? '…' : s.role === 'person' ? ink('›', 'pink') : s.back ? ink('↺', 'warn') : s.ok ? ink('✓', 'good') : ink('✗', 'bad'));
+const signOf = (s) => (s.running ? '…' : s.role === 'person' ? ink('›', 'pink') : s.back || (s.ok && s.check?.passed === false) ? ink('↺', 'warn') : s.ok ? ink('✓', 'good') : ink('✗', 'bad'));
 const whoOf = (s, w) => (s.role === 'person' ? dim('you') : s.agent ? cutNamed({ agent: s.agent, name: s.worker }, w) : dim(cut(s.worker, w)));
 /** The way in one row: each step, its sign, and who did it. The last one is the person's. */
 function trail(x, w) {
@@ -283,6 +285,8 @@ function approval(x, { width, changed, helpers }) {
   const read = steps.findLastIndex((s) => s.review && s.ok);
   // By a step, or by anybody else: a file that is newer than the review.
   const later = read >= 0 && (steps.slice(read + 1).some((s) => s.role !== 'person' && s.changed) || !!changed?.later);
+  const ran = steps.findLastIndex((s) => s.check);
+  const older = ran >= 0 && (steps.slice(ran + 1).some((s) => s.role !== 'person' && s.changed) || !!changed?.unproven);
   const keys = [['Enter', x.own ? x.stuck ? 'Choose where it goes now' : 'Say yes, and the work goes on' : helpers.length ? `Have ${helpers[0].name} do it. It asks you where your workflow says so` : 'Read the words for your agent, at the end of this page'], ...x.acts.map((a) => [a.key, a.say]), ...(x.own ? [] : helpers.slice(1).map((h, i) => [String(i + 2), `Have ${h.name} do it`]))];
   const happened = beside(width, { title: 'What happened', lines: (w) => steps.map((s) => {
     const [begins, end] = [`${signOf(s)} ${bold(cut(s.title, 24))}  `, s.seconds === null || s.role === 'person' ? '' : took(s.seconds)];
@@ -294,8 +298,8 @@ function approval(x, { width, changed, helpers }) {
   const small = width < 84;
   return [...(small ? [] : happened), ...beside(width, { title: x.stuck ? `Stopped at "${cut(x.at, width - 24)}"` : `Ready for "${cut(x.at, width - 20)}"`, tone: 'warn', lines: (w) => [
       ...(!changed ? [dim('Reading what changed …')] : changed.error ? unreadable(changed, w) : !changed.files.length ? [dim('No file changed')] : [ends(bold(`${changed.files.length} ${changed.files.length === 1 ? 'file' : 'files'}`), `${ink(`+${changed.plus}`, 'good')} ${ink(`-${changed.minus}`, 'bad')}`, w), ...changed.files.slice(0, 4).map((c) => ends(dim(cut(c.file, w - 16)), c.plus === null ? ink('new', 'good') : `${ink(`+${c.plus}`, 'good')} ${ink(`-${c.minus}`, 'bad')}`, w)), ...(changed.files.length > 4 ? [dim(`${changed.files.length - 4} more`)] : [])]), ...(changed?.moved ? whole('! These files changed while this page was open. This is how they are now.', w).map((l) => ink(l, 'warn')) : []), '',
-      ...(read < 0 ? [`${ink('!', 'warn')} Nobody has reviewed this`] : [bold(`The review by ${steps[read].worker} said`), ...((l) => [...l.slice(0, 6), ...(l.length > 6 ? [dim(`${l.length - 6} more lines, under "The way so far"`)] : [])])(steps[read].said.flatMap((l) => whole(l, w))), ...(later ? [`${ink('!', 'warn')} Files changed after this review`] : [])]), '',
-      ...keys.map(([k, say]) => `${pill(k, k === 'Enter' ? 'warn' : 'dim')}  ${k === 'Enter' ? bold(cut(say, w - 10)) : cut(say, w - 10)}`), '', ...whole('OpenFactory itself never merges, and ran no check of its own. What was run stands in the words of the agents.', w).map(dim)] }), ...(small ? happened : [])];
+      ...(read < 0 ? [`${ink('!', 'warn')} Nobody has reviewed this`] : [bold(`The review by ${steps[read].worker} said`), ...((l) => [...l.slice(0, 6), ...(l.length > 6 ? [dim(`${l.length - 6} more lines, under "The way so far"`)] : [])])(steps[read].said.flatMap((l) => whole(l, w))), ...(later ? [`${ink('!', 'warn')} Files changed after this review`] : [])]), '', ...(ran < 0 ? [] : [...proof(steps[ran].check, w, 4), ...(older ? [`${ink('!', 'warn')} Files changed after this check`] : []), '']),
+      ...keys.map(([k, say]) => `${pill(k, k === 'Enter' ? 'warn' : 'dim')}  ${k === 'Enter' ? bold(cut(say, w - 10)) : cut(say, w - 10)}`), '', ...whole(ran < 0 ? 'OpenFactory itself never merges, and ran no check of its own. What was run stands in the words of the agents.' : 'OpenFactory itself never merges. It ran the check in the copy of this task, and not in your project.', w).map(dim)] }), ...(small ? happened : [])];
 }
 const DIFF = { '+': 'good', '-': 'bad', '@': 'pink' };
 const unreadable = (changed, w) => whole(`What changed could not be read: ${changed.error}`, w).map((l) => ink(l, 'warn'));

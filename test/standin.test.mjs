@@ -25,7 +25,7 @@ else if (args.includes('/usage')) console.log(JSON.stringify({ result: 'Current 
 else if (args[0] === 'app-server') process.exit(1);
 else {
   const [kind, told] = args; note('told', JSON.stringify({ kind, told, folder: process.cwd(), locked: !!process.env.GIT_CONFIG_COUNT }));
-  const full = () => { if (is.then) fs.writeFileSync(home + '/is-' + me, JSON.stringify({ ...is, ...is.then })); console.error("You've hit your session limit"); process.exit(1); };
+  const full = () => { if (is.then) { const f = home + '/is-' + me; fs.writeFileSync(f + '.' + process.pid, JSON.stringify({ ...is, ...is.then })); fs.renameSync(f + '.' + process.pid, f); } console.error("You've hit your session limit"); process.exit(1); };
   if (is.does === 'half') { fs.appendFileSync('page.txt', 'half by ' + me + '\\n'); full(); }
   else if (is.does === 'crash') process.exit(3);
   else {
@@ -44,7 +44,7 @@ function crew(t, who, more) {
   const workers = (all) => fs.writeFileSync(path.join(r.home, 'workers.json'), JSON.stringify({ workers: Object.entries(all).map(([name, { agent = 'claude-code', command = program, push, minutes }]) => ({ name, agent, command, env: { ME: name, CLAUDE_CONFIG_DIR: path.join(r.home, 'nobody'), CODEX_HOME: path.join(r.home, 'nobody') }, run: { builder: ['build', '{task}'], reviewer: ['read', '{task}'] }, ...(push ? { push } : {}), ...(minutes ? { minutes } : {}) })) }));
   for (const [name, { agent, command, push, minutes, ...is }] of Object.entries(who)) be(name, is);
   workers(who);
-  const linesOf = (f) => { try { return fs.readFileSync(path.join(r.home, f), 'utf8').trim().split('\n'); } catch { return []; } };
+  const linesOf = (f) => { try { return fs.readFileSync(path.join(r.home, f), 'utf8').split('\n').slice(0, -1); } catch { return []; } }; // whole lines: an agent may be writing the next one
   const step = (id, n) => { try { return JSON.parse(fs.readFileSync(r.at(id, `${n}.json`), 'utf8')); } catch { return null; } };
   return { ...r, be, workers, step, told: (name) => linesOf(`told-${name}`).map((l) => JSON.parse(l)), asked: (name) => linesOf(`asked-${name}`).length,
     did: (id) => r.steps(id).map((_, i) => { const s = step(id, i + 1); return s && [s.step, doneBy(s), s.ok]; }),

@@ -13,7 +13,7 @@ const LONG = 300; // letters in one fact
 const FIELDS = {
   roles: { needs: ['name', 'does'], may: ['never', 'use', 'edits', 'reviews', 'hands-to', 'reaches', 'at-once', 'model'] },
   workflows: { needs: ['name', 'does', 'starts', 'done'], may: ['every', 'until', 'at most', 'leaves'] },
-  extensions: { needs: ['name', 'does', 'kind'], may: ['secrets', 'asks', 'list', 'take', 'note', 'close', 'workflow'] },
+  extensions: { needs: ['name', 'does', 'kind'], may: ['secrets', 'asks', 'list', 'take', 'note', 'close', 'workflow', 'command'] },
 };
 /** The folders of a factory that hold pages. */
 export const KINDS = Object.keys(FIELDS);
@@ -65,6 +65,11 @@ function stepsOf(text, bad) {
   return steps;
 }
 
+// A command has to show whole, since a person goes by what they see, and holds no key.
+function typed(k, command, say) {
+  if (/\[(key )?hidden\]/.test(command)) say(`"${k}" holds what looks like a key. Take it out and replace it: the command finds its key by itself.`);
+  if (seen(command) !== command || /\p{Default_Ignorable_Code_Point}/u.test(command)) say(`"${k}" has a sign that can't be seen. Type the command again, letter by letter.`);
+}
 // The commands of a board, word by word. Nothing here is run: that takes the person's yes.
 function boardIn(head, say) {
   const commands = {};
@@ -72,9 +77,8 @@ function boardIn(head, say) {
     const words = (head[k] ?? '').split(/\s+/).filter(Boolean);
     if (!words.length) { if (k === 'list' || k === 'take') say(`A board needs "${k}": the command that ${k === 'list' ? 'prints the cards that may be taken' : 'takes one of them'}.`); continue; }
     commands[k] = words.join(' ');
-    if (/\[(key )?hidden\]/.test(commands[k])) say(`"${k}" holds what looks like a key. Take it out and replace it: the command finds its key by itself.`);
-    // The person agrees to what is shown, so all of it has to show. And the program is never a word of a card.
-    if (seen(commands[k]) !== commands[k] || /\p{Default_Ignorable_Code_Point}/u.test(commands[k])) say(`"${k}" has a sign that can't be seen. Type the command again, letter by letter.`);
+    typed(k, commands[k], say);
+    // The program is never a word of a card.
     if (may.includes(words[0])) say(`"${k}" has to begin with a program, not with ${words[0]}.`);
     // A word that is all placeholder has to be one we fill in. Inside a word only ours are looked for: other programs have braces of their own.
     const wrong = words.find((w) => (/^\{[^{}\s]*\}$/.test(w) ? !may.includes(w) : may.some((x) => w.includes(x))));
@@ -154,10 +158,11 @@ export function readFactory(list, read, main, home) {
     if (secrets.length < listed.length) bad(file)('"secrets" takes names only, in capitals with _ between the words, like SHOP_TOKEN. What else stands there isn\'t shown here. If it is a real secret, take it out and replace it.');
     if (listed.length && kind === 'rule') bad(file)('A rule needs no secrets.');
     if (kind && kind !== 'board') for (const k of [...Object.keys(BOARD), 'workflow']) if (head[k] !== undefined) bad(file)(`Only a board has "${k}".`);
+    if (head.command !== undefined && kind) { if (kind !== 'check') bad(file)('Only a check has "command".'); else if (!head.command) bad(file)('"command" is empty. It is what OpenFactory runs to see whether the work is right, like "npm test".'); else typed('command', head.command, bad(file)); }
     const { lines, bad: odd } = readRule(text);
     if (kind === 'rule') for (const { message, line } of odd) bad(file)(message, line);
     else if (kind && lines.length) bad(file)('Only a rule can refuse something: "kind" has to be rule for that.', lines[0].line);
-    return [id, { id, file, name: head.name || id, does: head.does || '', kind, secrets, asks: says(file, head)('asks'), ...(kind === 'board' ? { board: boardIn(head, bad(file)) } : {}) }];
+    return [id, { id, file, name: head.name || id, does: head.does || '', kind, secrets, asks: says(file, head)('asks'), ...(kind === 'check' && head.command ? { command: head.command } : {}), ...(kind === 'board' ? { board: boardIn(head, bad(file)) } : {}) }];
   }));
   const boards = [...extensions.values()].filter((x) => x.board);
   if (main && boards.length) bad(boards[0].file)('A department has no board of its own: cards are taken for the main factory.');

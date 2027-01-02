@@ -49,7 +49,8 @@ export function teamIn(dir, r) {
     const part = /^departments\/[^/]+/.exec(file)?.[0];
     if (!FILE.test(file) || (part && !known.has(`${main.home}/${part}`))) { left.push(from); continue; }
     if (file.endsWith('.openfactory.json')) { const own = settings(dir, from); if (own) files.push({ file, text: `${JSON.stringify(own, null, 2)}\n` }); continue; }
-    const text = whole(dir, from);
+    // The command of a check is this project's own.
+    const text = /(^|\/)extensions\//.test(file) ? whole(dir, from).replace(/^(---\r?\n[^]*?)^command:.*\r?\n(?=[^]*?^---)/m, '$1') : whole(dir, from);
     if (unfit(text)) throw new Error(`${from} holds what looks like a key, or a sign that can't be shown. Take it out first: a team goes to other projects`);
     files.push({ file, text });
   }

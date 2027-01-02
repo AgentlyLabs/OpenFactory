@@ -61,7 +61,7 @@ test('the building blocks never replace a file or leave the project', { skip: pr
 
 test('a setup that is there keeps its files, and a plan writes none', () => {
   const dir = project({ 'package.json': pkg, 'a.test.js': '', 'CLAUDE.md': '# mine\n' });
-  assert.deepEqual(names(dir), ['factory/factory.json', ...['builder', 'lead', 'reviewer'].map((r) => `factory/roles/${r}.md`), ...['check', 'design', 'hosting'].map((x) => `factory/extensions/${x}.md`), ...['builder', 'lead', 'reviewer'].map((r) => `.claude/agents/${r}.md`), '.gitignore', '.github/workflows/check.yml']);
+  assert.deepEqual(names(dir), ['factory/factory.json', ...['builder', 'lead', 'reviewer'].map((r) => `factory/roles/${r}.md`), ...['bug', 'feature', 'migration', 'review', 'upkeep', 'urgent'].map((w) => `factory/workflows/${w}.md`), ...['check', 'design', 'hosting'].map((x) => `factory/extensions/${x}.md`), ...['builder', 'lead', 'reviewer'].map((r) => `.claude/agents/${r}.md`), '.gitignore', '.github/workflows/check.yml']);
   run('setup', dir);
   assert.equal(read(dir, 'CLAUDE.md'), '# mine\n');
   assert.ok(!fs.existsSync(path.join(dir, 'AGENTS.md')));
@@ -114,11 +114,36 @@ test('no CI from a placeholder test or from packages it would not install', () =
 
 test('a project with its own guide gets the roles once, and none that name pages it lacks', () => {
   const dir = project({ 'CLAUDE.md': '# mine\n', 'a.js': '' });
-  const text = plan(dir, audit(dir).facts, 'x').filter((f) => /roles|agents\//.test(f.file)).map((f) => f.text).join('\n');
+  const files = plan(dir, audit(dir).facts, 'x');
+  const text = files.filter((f) => /roles|agents\//.test(f.file)).map((f) => f.text).join('\n');
   assert.match(text, /You are the lead/);
   assert.doesNotMatch(text, /\{\{|undefined|docs\/workflows/);
   const own = project({ 'CLAUDE.md': '# mine\n', '.claude/agents/critic.md': '---\nname: critic\ndescription: d\n---\nx\n' });
   assert.ok(!names(own).some((f) => /roles|agents\//.test(f)));
+});
+
+test('a project with its own guide gets the workflows too, so a task can follow one, and setup says that the guide stays', () => {
+  const dir = project({ 'CLAUDE.md': 'usa npm test\n', 'a.js': '' });
+  const made = run('setup', dir);
+  assert.match(made.stdout, /CLAUDE\.md stays as it is\. Where the new workflows say something else/);
+  assert.equal(read(dir, 'CLAUDE.md'), 'usa npm test\n');
+  const { factory, problems = [] } = audit(dir).facts;
+  assert.deepEqual(problems, []);
+  assert.ok(factory.files.includes('workflows/feature.md'));
+  const bare = project({ 'a.js': '' });
+  assert.doesNotMatch(run('setup', bare).stdout, /stays as it is/);
+});
+
+test('setup writes the command it found onto the page of the check, so it can be run there', () => {
+  const dir = project({ 'package.json': pkg, 'a.test.js': '' });
+  run('setup', dir);
+  const { factory, problems = [] } = audit(dir).facts;
+  assert.deepEqual(problems, []);
+  assert.match(read(dir, 'factory/extensions/check.md'), /^---\n[^]*kind: check\ncommand: npm test\n---/);
+  assert.ok(factory);
+  const none = project({ 'a.js': '' });
+  run('setup', none);
+  assert.doesNotMatch(read(none, 'factory/extensions/check.md'), /command:/);
 });
 
 test('every factory in the package has the form a project uses, and is shipped', () => {

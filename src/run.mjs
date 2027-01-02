@@ -1,5 +1,5 @@
 // Hands one task to one worker, in a worktree of its own, and keeps what the next worker needs to go on.
-// Everything is under the person's home folder, the list of workers too. The agent runs the project's own checks, so `run` is for a
+// Everything is under the person's home folder, the list of workers too. The agents run the project's own checks, and so do we where a page names one, so `run` is for a
 // project the person trusts, and its page says so.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -242,9 +242,10 @@ export function endOnWindows(pid, { began, slack = 60_000 }, start = spawnSync) 
   const says = String(r.stdout ?? '').trim();
   if (says !== 'none' && !/^\d+$/.test(says)) return null;
   if (says === 'none' || Math.abs(Number(says) - Date.parse(began)) > slack) return false;
-  start(at('taskkill.exe'), ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+  endTree(pid, start);
   return true;
 }
+function endTree(pid, start = spawnSync) { start(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'), ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); }
 /** Stops a running step with all it started. The runner writes down why; Windows can only end it, and then the step counts as cut off. False when
  *  it is gone already, and null when it can't be stopped from here. */
 export function stopRun(pid, { group = false, ...born } = {}) {
@@ -272,8 +273,9 @@ export function stopRun(pid, { group = false, ...born } = {}) {
 export function stopStep(run, s) {
   if (run.listed) try { keepNew(run.at, `${s.n}.held`, ''); } catch { /* it was held already */ }
   if (!s.place) return stopRun(s.pid, s.born);
-  const pid = json(path.join(run.at, `${s.n}.pid`));
-  const born = { began: s.began, up: s.up, slack: 300_000 };
+  const check = proofs(run.at, s.n).at(-1);
+  const pid = check?.pid ?? json(path.join(run.at, `${s.n}.pid`));
+  const born = check ? { ...check, slack: 60_000 } : { began: s.began, up: s.up, slack: 300_000 };
   return pid && lives(-pid, born) ? stopRun(pid, { ...born, group: true }) : true; // before its agent runs, the place looks for the mark itself
 }
 
@@ -326,10 +328,11 @@ export function stepsIn(at) {
     // We may be gone while the worker lives on, so both count. The runner began before its step, and the worker within moments of it.
     const worker = json(path.join(at, `${n}.pid`));
     const { began, up } = begun;
-    const [pid, born] = fs.existsSync(path.join(at, `${n}.gone`)) ? [] : [[begun.pid, bornOf(begun)], [worker && (process.platform === 'win32' ? worker : -worker), { began, up, slack: 300_000 }]].find(([p, b]) => lives(p, b)) ?? [];
+    const checks = proofs(at, n);
+    const [pid, born] = fs.existsSync(path.join(at, `${n}.gone`)) ? [] : [[begun.pid, bornOf(begun)], [worker && (process.platform === 'win32' ? worker : -worker), { began, up, slack: 300_000 }], ...checks.map((c) => [process.platform === 'win32' ? c.pid : -c.pid, { ...c, slack: 60_000 }])].find(([p, b]) => lives(p, b)) ?? [];
     const late = pid ? null : json(path.join(at, `${n}.json`)); // it may have come to its end while this was asked
     if (late) return late;
-    return { n, ...begun, pid, born, ok: false, running: pid !== undefined, lost: pid === undefined, why: pid === undefined ? 'was cut off' : 'is running', handover: '' };
+    return { n, ...begun, pid, born, ok: false, running: pid !== undefined, lost: pid === undefined, ...(checks.length ? { proves: checks.at(-1).command } : {}), why: pid === undefined ? 'was cut off' : 'is running', handover: '' };
   });
 }
 
@@ -437,6 +440,31 @@ export function prompt(run, role) {
     : `You are the builder. Read the project's instructions, and the page on your role if there is one, in factory/roles/, .factory/roles/ or docs/roles.md. ${place(run)} Stay in this folder. Never push, merge or change another branch. Commit there if you can; if that is refused, leave the files as they are.\n\nThe task:\n\n${run.task}${toldNow(run)}\n\nYour last message is the handover for the next worker, who knows only that. Say what is done, what you ran and what it printed, what is still open, and the next step.${said(run.steps)}`;
 }
 
+const LONGEST = 60 * 60000; // for one check
+/** The ends of the names of what the checks of a step printed. */
+export const checkFiles = (at, n) => { try { return fs.readdirSync(at).filter((f) => f.startsWith(`${n}.check-`) && !f.endsWith('.pid')).map((f) => f.slice(`${n}.`.length)); } catch { return []; } };
+/** The checks of a step that were started, each with what it takes to know it again. */
+const proofs = (at, n) => fs.readdirSync(at).filter((f) => f.startsWith(`${n}.check-`) && f.endsWith('.pid')).sort().map((f) => json(path.join(at, f))).filter(Boolean);
+// Runs the project's own checks in the copy of a task, one after the other, until one does not pass. The exit code says it, and nobody's words. Each
+// goes through a shell, as the person would type it, with what the agent of the step had around it. One that takes too long did not pass.
+async function prove(run, n, { commands, env: its, left, held }) {
+  const env = { ...its, OPENFACTORY_ROLE: undefined, CI: its.CI ?? 'true', NO_COLOR: '1', FORCE_COLOR: undefined };
+  let said;
+  for (const [i, command] of commands.entries()) {
+    const at = (end) => path.join(run.at, `${n}.check-${i + 1}${end}`);
+    const clock = performance.now();
+    const o = fs.openSync(at(''), 'wx', 0o600);
+    let r;
+    try { r = await finish(command, [], { cwd: run.work, env, shell: true, stdio: ['ignore', o, o] }, Math.min(LONGEST, left()), (pid) => { claim(at('.pid'), JSON.stringify({ pid, command, began: new Date().toISOString(), up: os.uptime() })); return !held(); }); } finally { fs.closeSync(o); }
+    if (r.why === 'you' || held()) return { stopped: 'was stopped by you', told: true };
+    if (r.why === 'time' && left() <= 1000) return { stopped: `ran out of time: the whole run may take ${run.schedule.most} minutes at most`, over: true };
+    if (r.error) return { stopped: `could not start the check "${command}": ${line(r.error.message)}` };
+    said = { command, passed: !r.why && r.code === 0, ended: r.why ? `took longer than ${LONGEST / 60000} minutes` : `ended with ${r.code === null ? r.signal : `code ${r.code}`}`, seconds: Math.round((performance.now() - clock) / 1000), words: lines(tail(at(''), 20000).replace(/\x1b\[[\d;?]*[A-Za-z]/g, '')).trim().slice(-4000) };
+    if (!said.passed) break;
+  }
+  return { check: said };
+}
+
 // Runs one program to its end or its time, and stops what it started too. A signal to us is passed on, so the step still gets its record.
 function finish(file, args, options, ms, started) {
   return new Promise((resolve) => {
@@ -444,7 +472,8 @@ function finish(file, args, options, ms, started) {
     let child;
     let bad;
     try { child = spawn(file, args, { ...options, detached: group }); } catch (error) { resolve({ error, why: '' }); return; }
-    const kill = (signal) => { try { if (group) process.kill(-child.pid, signal); else child.kill(signal); } catch { /* gone */ } };
+    // Windows knows no groups, so there what it started is ended by its number, while it still runs.
+    const kill = (signal) => { try { if (group) process.kill(-child.pid, signal); else if (child.exitCode === null && child.signalCode === null) endTree(child.pid); } catch { /* gone */ } };
     let why = '';
     let hard;
     const end = (reason) => { why ||= reason; kill('SIGTERM'); hard ??= setTimeout(() => kill('SIGKILL'), 3000); };
@@ -491,7 +520,7 @@ function refusedBefore(run, key, from, to) {
 }
 
 // A step that was cut off has no time of its own: it worked until the last file it wrote.
-const lasted = (run, s) => s.seconds ?? Math.max(0, ...['start', 'pid', 'out', 'md', 'log'].map((end) => { try { return (fs.statSync(path.join(run.at, `${s.n}.${end}`)).mtimeMs - fs.statSync(path.join(run.at, `${s.n}.start`)).mtimeMs) / 1000; } catch { return 0; } }));
+const lasted = (run, s) => s.seconds ?? Math.max(0, ...['start', 'pid', 'out', 'md', 'log', ...checkFiles(run.at, s.n)].map((end) => { try { return (fs.statSync(path.join(run.at, `${s.n}.${end}`)).mtimeMs - fs.statSync(path.join(run.at, `${s.n}.start`)).mtimeMs) / 1000; } catch { return 0; } }));
 /** For how many seconds agents worked on a task, all steps together. */
 export const spent = (run) => run.steps.filter((s) => s.role !== 'person' && !s.running).reduce((n, s) => n + lasted(run, s), 0);
 /** How much of its time a run by schedule has left, in milliseconds. It ends with that once: when a person goes on with it after that, it has no limit. */
@@ -505,8 +534,9 @@ const LIMIT = /\b(hit|reached|exceeded)\b[^.\n]{0,60}\b(limit|quota)\b|\b(limit|
 const SOON = 300; // seconds: an agent that breaks off before that has hardly begun with the task
 
 // `mode` is how the worker starts: one that builds, or one that only reads. In a workflow, `judge` reads its last line. `fault` in what comes back
-// says that the worker, its plan or this computer was in the way, and not the task. `spare` says that another account may take over at a limit.
-export async function step(run, worker, role, { mode = role, text = prompt(run, role), judge, more, session, spare } = {}) {
+// says that the worker, its plan or this computer was in the way, and not the task. `spare` says that another account may take over at a limit. `checks`
+// has the `commands` that have to pass before the work goes on, `after` which ways, and the step it goes `back` to when one does not.
+export async function step(run, worker, role, { mode = role, text = prompt(run, role), judge, checks, more, session, spare } = {}) {
   const busy = run.steps.find((s) => s.running);
   if (busy) stop(`${busy.worker} is still at work on this task, as process ${Math.abs(busy.pid)}. Wait for it, or stop that process`);
   const file = installed(worker, [run.work, run.project]);
@@ -566,8 +596,12 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
     // An agent may write about limits in its handover, so only the words of a program that ended badly or without one count.
     const limit = (broke || !handover) && LIMIT.test([heard?.error ?? '', end(at('log'), 600), heard ? '' : lastLine(handover).slice(0, 200)].join('\n'));
     const fault = !!why && !refused && !r.why && (((broke || !handover) && seconds() < SOON) || limit);
+    const proof = !why && !judged?.nothing && checks?.commands.length && checks.after.includes(judged?.next) ? await prove(run, n, { commands: checks.commands, env, held, left: () => Math.max(1000, left - seconds() * 1000) }) : null;
+    if (proof) state(run.work, at('checked')); // what the check itself left behind is no later change
+    const red = proof?.check && !proof.check.passed;
+    const halt = proof?.stopped ?? (red && !checks.back ? `is not through: the check "${proof.check.command}" ${proof.check.ended}` : '');
     // In the list nobody sees what else it said, so its last words are part of the reason.
     const words = fault && more?.place && !heard?.error ? line(lastLine(end(at('log'), 600) || handover)).slice(0, 200) : '';
-    return { ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ok: !why, why: words ? `${why}: ${words}` : why, ...(refused?.files ? { refused: { from, to, files: refused.files } } : refused ? { unsure: true } : {}), ...(r.why === 'you' ? { told: true } : {}), ...(over ? { over } : {}), ...(fault ? { fault, ...(limit && spare ? { passes: true } : {}) } : {}), verdict, ...(why ? {} : judged), changed: !same, handover };
+    return { ...(heard?.session && worker.run.resume && !other ? { session: heard.session } : {}), ok: !why && !halt, why: halt || (words ? `${why}: ${words}` : why), ...(refused?.files ? { refused: { from, to, files: refused.files } } : refused ? { unsure: true } : {}), ...(r.why === 'you' || proof?.told ? { told: true } : {}), ...(over || proof?.over ? { over: true } : {}), ...(fault ? { fault, ...(limit && spare ? { passes: true } : {}) } : {}), verdict, ...(why || halt ? {} : judged), ...(red && !halt ? { next: checks.back } : {}), ...(proof?.check ? { check: proof.check } : {}), changed: !same, handover };
   }
 }

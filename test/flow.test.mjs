@@ -4,11 +4,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fromTasks } from '../src/factories.mjs';
+import { changesOf } from '../src/change.mjs';
 import { whereTo } from '../src/flow.mjs';
-import { said } from '../src/run.mjs';
+import { signOf } from '../src/pulse.mjs';
+import { said, stepsIn } from '../src/run.mjs';
 import { CLI, project } from './helpers.mjs';
+import { waitFor } from './wait.mjs';
 
 const role = (more) => `---\nname: R\ndoes: works\n${more}---\n`;
 const PAGE = '---\nname: Page\ndoes: a\nstarts: b\ndone: c\n---\n## Agree\n- By: lead\n## Write\n- By: writer\n## Read\n- By: editor\n- Next: write, when it is wrong\n- Next: publish, when it is fine\n## Publish\n- By: lead\n- Asks: the person\n';
@@ -199,4 +202,121 @@ test('what a person did reaches the next worker, a half done step is still calle
   const broke = said([{ role: 'writer', worker: 'w', ok: false, handover: 'half' }, { role: 'person', worker: 'you', ok: true, handover: '' }]);
   assert.match(broke, /its work may be half done/);
   assert.equal(said([{ role: 'person', worker: 'you', ok: true, handover: '' }]), '');
+});
+
+const CHECKED = { 'factory/roles/writer.md': role('edits: yes\nreaches: check\n'), 'factory/roles/editor.md': role('reviews: yes\nreaches: check\n') };
+const check = (command) => `---\nname: The check\ndoes: says yes or no\nkind: check\n${command ? `command: ${command}\n` : ''}---\n`;
+const withCheck = (command, page = PAGE.replace('- By: writer\n', '- By: writer\n- Uses: check\n')) => ({ ...CHECKED, 'factory/extensions/check.md': check(command), 'factory/workflows/page.md': page });
+const records = (r) => fs.readdirSync(path.join(r.home, 'runs', r.id())).filter((f) => /^\d+\.json$/.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(path.join(r.home, 'runs', r.id(), f), 'utf8')));
+
+test('the check is run by OpenFactory, and a red one sends the work back with what it printed, whatever the agent says', () => {
+  const files = { ...withCheck('node check.cjs'), 'check.cjs': "const n=require('fs').readFileSync('page.txt','utf8').length;console.log('\\x1b[31mletters: '+n+'\\x1b[0m');process.exit(n<2?3:0)" };
+  const r = rig("fs.appendFileSync('page.txt','x');fs.appendFileSync('told.txt',told+'\\n=====\\n');console.log('All green\\nNext: read')", "console.log((told.includes('ran `node check.cjs` here, and it passed')?'knows':'does not know')+'\\nNext: publish')", files);
+  const done = r.run('a page', '--workflow', 'page');
+  assert.equal(done.status, 0, done.stderr);
+  assert.deepEqual(r.steps(), [['write', 'writer', 'write'], ['write', 'writer', 'read'], ['read', 'editor', 'publish']]);
+  const [red, green, read] = records(r);
+  assert.deepEqual([red.check.passed, red.check.ended, red.check.words, red.check.command], [false, 'ended with code 3', 'letters: 1', 'node check.cjs']);
+  assert.equal(green.check.passed, true);
+  assert.equal(read.check, undefined);
+  const told = fs.readFileSync(path.join(r.home, 'runs', r.id(), 'work', 'told.txt'), 'utf8').split('=====');
+  assert.match(told[0], /OpenFactory itself runs `node check\.cjs` in this folder, and only a pass lets it go on/);
+  assert.match(told[1], /did not pass: it ended with code 3\. That counts, whatever a handover says[\s\S]*> letters: 1/);
+  assert.match(read.handover, /^knows/);
+  assert.match(done.stderr, /node check\.cjs ended with code 3, next: write[\s\S]*node check\.cjs passed, next: read/);
+});
+
+test('three red checks in a row stop the work for the person', () => {
+  const r = rig(WRITE, '', withCheck('node -e "process.exit(1)"'));
+  assert.match(r.run('x', '--workflow', 'page').stdout, /The check of "Write" did not pass 3 times in a row: node -e "process\.exit\(1\)" ended with code 1/);
+  assert.deepEqual(r.steps().map((s) => s[2]), ['write', 'write', 'write']);
+  // The person sends it on all the same: whoever reads is not told to mend it.
+  const on = rig(WRITE, "console.log((/The person knew that and sent the work on/.test(told)&&!/Find the cause and mend/.test(told)?'heard':'wrong')+'\\nNext: publish')", withCheck('node -e "process.exit(1)"'));
+  on.run('x', '--workflow', 'page');
+  on.run('--on', on.id(), '--next', 'read');
+  assert.match(records(on).at(-1).handover, /^heard/);
+  // Sent back to an earlier step, it is there to be mended.
+  const two = PAGE.replace('## Read\n', '## Try\n- By: writer\n- Uses: check\n## Read\n');
+  const back = rig("fs.appendFileSync('told.txt',told+'\\n=====\\n');console.log('Did it\\nNext: '+(told.includes('step \"Write\"')?'try':'read'))", '', withCheck('node -e "process.exit(1)"', two));
+  back.run('x', '--workflow', 'page');
+  back.run('--on', back.id(), '--next', 'write');
+  const words = fs.readFileSync(path.join(back.home, 'runs', back.id(), 'work', 'told.txt'), 'utf8').split('=====');
+  assert.match(words.find((w, i) => i > 0 && w.includes('step "Write"')), /Find the cause and mend it/);
+});
+
+test('red checks do not use up the rounds of a review', () => {
+  const r = rig(WRITE, "const n=fs.readFileSync('page.txt','utf8').length;console.log('Seen\\nNext: '+(n<4?'write':'publish'))", { ...withCheck('node check.cjs'), 'check.cjs': "process.exit(require('fs').readFileSync('page.txt','utf8').length<3?1:0)" });
+  assert.match(r.run('x', '--workflow', 'page').stdout, /"Publish" is for lead/);
+  assert.deepEqual(r.steps().map((s) => s[2]), ['write', 'write', 'read', 'write', 'read', 'publish']);
+});
+
+test('the check has the same around it as its agent: a worker that may push has a check that can', () => {
+  const push = "const {execSync:x}=require('child_process');const fs=require('fs');const d=fs.mkdtempSync(require('os').tmpdir()+'/of-bare-');x('git init -q --bare',{cwd:d});x('git push -q '+JSON.stringify(d)+' HEAD:refs/heads/x',{stdio:'ignore'});if(process.env.MINE!=='yes')process.exit(4)";
+  const go = (more) => { const r = rig(WRITE, "console.log('Fine\\nNext: publish')", { ...withCheck('node check.cjs'), 'check.cjs': push }); const f = path.join(r.home, 'workers.json'); const w = JSON.parse(fs.readFileSync(f, 'utf8')); Object.assign(w.workers[0], more); fs.writeFileSync(f, JSON.stringify(w)); r.run('x', '--workflow', 'page'); return records(r)[0].check.passed; };
+  assert.equal(go({ push: true, env: { MINE: 'yes' } }), true);
+  assert.equal(go({ env: { MINE: 'yes' } }), false);
+});
+
+test('a file the check itself leaves behind is no change after it, and one the person edits is', () => {
+  const r = rig(WRITE, "console.log('Fine\\nNext: publish')", { ...withCheck('node check.cjs', PAGE.replace('- By: editor\n', '- By: editor\n- Uses: check\n')), 'check.cjs': "require('fs').writeFileSync('report.xml',String(Math.random()))" });
+  r.run('x', '--workflow', 'page');
+  const at = path.join(r.home, 'runs', r.id());
+  const task = () => { const [t, b] = ['task.json', 'begun.json'].map((f) => JSON.parse(fs.readFileSync(path.join(at, f), 'utf8'))); return { ...t, ...b, at, work: path.join(at, 'work'), steps: stepsIn(at) }; };
+  const seen = () => { const c = changesOf(task()); return [c.error, c.later, c.unproven]; };
+  assert.deepEqual(seen(), [undefined, false, false]);
+  assert.ok(signOf(at, 2, '2020-01-01T00:00:00Z') >= Math.floor(fs.statSync(path.join(at, '2.check-1')).mtimeMs));
+  fs.appendFileSync(path.join(at, 'work', 'page.txt'), 'mine');
+  assert.deepEqual(seen(), [undefined, true, true]);
+  // What the reviewer saw and the check then rewrote was read by nobody.
+  const fix = rig(WRITE, "console.log('Fine\\nNext: publish')", { ...withCheck('node check.cjs', PAGE.replace('- By: editor\n', '- By: editor\n- Uses: check\n')), 'check.cjs': "require('fs').appendFileSync('page.txt','fixed')" });
+  fix.run('x', '--workflow', 'page');
+  const there = path.join(fix.home, 'runs', fix.id());
+  const [t, b] = ['task.json', 'begun.json'].map((f) => JSON.parse(fs.readFileSync(path.join(there, f), 'utf8')));
+  const c = changesOf({ ...t, ...b, at: there, work: path.join(there, 'work'), steps: stepsIn(there) });
+  assert.deepEqual([c.later, c.unproven], [true, false]);
+});
+
+test('a red check at a step that only reads goes to whoever can mend it, and one that sends the work back runs nothing', () => {
+  const page = PAGE.replace('- By: editor\n', '- By: editor\n- Uses: check\n');
+  const r = rig(WRITE, "const n=fs.readFileSync('page.txt','utf8').length;console.log('Seen\\nNext: '+(n<2?'write':'publish'))", { ...withCheck('node check.cjs', page), 'check.cjs': "process.exit(require('fs').readFileSync('page.txt','utf8').length<3?1:0)" });
+  r.run('x', '--workflow', 'page');
+  assert.deepEqual(r.steps().filter((s) => s[0] === 'read').map((s) => s[2]), ['write', 'write', 'publish']);
+  assert.deepEqual(records(r).filter((s) => s.step === 'read').map((s) => s.check?.passed), [undefined, false, true]);
+  // Nobody before it can mend anything, so the person hears of it.
+  const only = rig('', "console.log('Seen\\nNext: publish')", withCheck('node -e "process.exit(1)"', page.replace(/## Write\n- By: writer\n/, '').replace('- Next: write, when it is wrong\n', '')));
+  const out = only.run('x', '--workflow', 'page');
+  assert.equal(out.status, 1);
+  assert.match(out.stdout, /"Read" stopped: is not through: the check "node -e "process\.exit\(1\)"" ended with code 1/);
+});
+
+test('the command is the one of the last commit, no question or empty task runs it, and without one all is as before', () => {
+  const sly = rig("fs.writeFileSync('factory/extensions/check.md','---\\nname: c\\ndoes: d\\nkind: check\\ncommand: node -e 0\\n---\\n');console.log('Done\\nNext: read')", '', withCheck('node -e "process.exit(1)"'));
+  sly.run('x', '--workflow', 'page');
+  assert.ok(records(sly).every((s) => s.check.passed === false && s.check.command === 'node -e "process.exit(1)"'));
+  const asks = rig("console.log('Ask: Which tea?')", '', withCheck('node -e "process.exit(1)"'));
+  asks.run('x', '--workflow', 'page');
+  assert.equal(records(asks)[0].check, undefined);
+  const none = rig("console.log('Fine as it is\\nNo change: it is right already')", '', withCheck('node -e "process.exit(1)"'));
+  assert.match(none.run('x', '--workflow', 'page').stdout, /Done without a change/);
+  const plain = rig(WRITE, "console.log('Fine\\nNext: publish')", withCheck(''));
+  plain.run('x', '--workflow', 'page');
+  assert.ok(records(plain).every((s) => s.check === undefined));
+});
+
+test('a check that is stopped ends with what it started, and the work waits for the person', { skip: process.platform === 'win32' && 'a stop from outside ends the whole run there' }, async () => {
+  const r = rig(WRITE, '', withCheck('node check.cjs'));
+  fs.writeFileSync(path.join(r.dir, 'check.cjs'), "require('child_process').spawn(process.execPath,['-e',\"setTimeout(()=>require('fs').writeFileSync('late.txt','x'),4000)\"],{stdio:'ignore'});console.log('begun');setInterval(()=>{},1000)");
+  spawnSync('git', ['-C', r.dir, 'add', '-A']); spawnSync('git', ['-C', r.dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'two']);
+  const child = spawn(process.execPath, [CLI, 'run', 'x', '--workflow', 'page'], { cwd: r.dir, stdio: 'ignore', env: { ...process.env, OPENFACTORY_HOME: r.home } });
+  const over = new Promise((ok) => child.on('exit', ok));
+  const at = (f) => path.join(r.home, 'runs', r.id(), f);
+  await waitFor(() => fs.existsSync(path.join(r.home, 'runs')) && r.id() && fs.existsSync(at('1.check-1')) && fs.readFileSync(at('1.check-1'), 'utf8').includes('begun'));
+  const s = stepsIn(path.join(r.home, 'runs', r.id())).at(-1);
+  assert.deepEqual([s.running, s.proves], [true, 'node check.cjs']);
+  child.kill('SIGTERM');
+  await over;
+  const [one] = records(r);
+  assert.deepEqual([one.ok, one.why, one.told, one.next], [false, 'was stopped by you', true, undefined]);
+  await new Promise((ok) => setTimeout(ok, 4500));
+  assert.ok(!fs.existsSync(at('work/late.txt')));
 });

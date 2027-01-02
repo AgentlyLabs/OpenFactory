@@ -151,12 +151,13 @@ Save as a draft first. Look at the draft on a phone before you publish it.
 | `name`, `does` | What it is, in one line each. Both are needed |
 | `kind` | `service` for something outside, `rule` for what has to be kept, `check` for what says yes or no, `board` for [where your cards are](#a-board). Needed |
 | `secrets` | The **names** of the secrets it needs, in capitals with `_` between the words, like `SITE_TOKEN`. Never a value: that stays where you keep your secrets, and one found here fails the check |
+| `command` | Only for a check: what OpenFactory runs to see whether the work is right, like `npm test`. [What that does](run.md#the-check-is-run-for-you) |
 | `asks` | `yes` when a person decides before it is used. Every step that uses it then needs an `Asks` line, unless only a person does that step |
 
 A rule can also say [what it refuses](#a-rule-that-holds-by-itself), and then it is held.
 
 OpenFactory connects to nothing and reads no secret. The page tells people and agents what there is, and the check holds the roles and
-workflows to it. Only the commands of a board are ever run, and only after your yes.
+workflows to it. Two kinds of commands are ever run: those of a board, after your yes, and that of a check, in the copy of a task you started.
 
 ## A rule that holds by itself
 
