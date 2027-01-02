@@ -9,8 +9,9 @@ report the verdicts, and change nothing.
 **The building blocks come first, and the command puts them in place:** `openfactory setup` makes `AGENTS.md`, the file that points Claude Code to
 it, `factory/` with a page for each role and each workflow (`openfactory guide factory` explains them), a file for each role in `.claude/agents/`,
 `.gitignore` and a CI job that runs the tests. A project with instructions of its own keeps them, and gets the last two where none is, and the
-roles where it has none: there your part is to repair and to add what is missing, and to make `factory/roles/` agree with its own rules and
-point to it from its guide in one line. Did you come here through `openfactory guide`? Then run `openfactory
+roles and workflows where it has no roles: there your part is to repair and to add what is missing, and to make `factory/roles/` and
+`factory/workflows/` agree with its own rules. Where its guide says how work moves, the guide is right: change the pages, and delete a workflow
+you just added that has no place there. Point to `factory/` from the guide in one line. Did you come here through `openfactory guide`? Then run `openfactory
 setup` now, or `openfactory setup --plan` when the person asked to see a plan first. **Your part is to make them fit this project:** fill
 every line in angle brackets in `AGENTS.md`, build the check, and prove it.
 

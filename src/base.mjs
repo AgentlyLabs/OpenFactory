@@ -53,7 +53,8 @@ export function plan(dir, facts, run, team = null) {
     check: command ? `\`${command}\` runs the tests. After every change, also start the real program, use what you changed, and see it work.` : 'After every change, start the real program, use what you changed, and see it work.',
   };
   const empty = facts.start === 'empty';
-  // A project with its own guide gets a factory too, unless it has roles. Its guide says how work moves there, so it gets no workflows.
+  // A project with its own guide gets a factory too, unless it has roles. Without workflows no task could follow
+  // one; where its guide says otherwise about how work moves, the agent doing the setup makes the pages follow it (steps/setup.md).
   // One further up is the team of this folder too.
   if (team && (mine || over)) throw new Error(`There is a team in ${mine ?? over}/ already, and it stays as it is. Nothing was added`);
   const pages = team ? pagesFor(team, home, run) : null;
@@ -68,7 +69,7 @@ export function plan(dir, facts, run, team = null) {
     ...(guided ? [] : [{ file: 'AGENTS.md', text: template(empty ? 'new.md' : 'code.md', values), why: 'how agents work here, for every agent' },
       { file: 'CLAUDE.md', text: '@AGENTS.md\n', why: 'Claude Code reads the same file' }]),
     ...(pages ? pages.map((p) => ({ file: `${home}/${p.file}`, text: p.text, why: [...its.roles.values(), ...its.workTypes.values(), ...its.extensions.values()].find((x) => x.file === p.file)?.does ?? 'of your saved team' })) : roles ? [{ file: `${home}/factory.json`, text: `${JSON.stringify({ openfactory: 1, name: DEFAULT.name, title: DEFAULT.title }, null, 2)}\n`, why: 'the team and how work moves: change it as you like' },
-      ...PAGES.filter((f) => !guided || !f.startsWith('workflows/')).map(page)] : []),
+      ...PAGES.map(page)] : []),
     ...((guided || above.length) && !(pages && team.limits) ? [] : [{ file: '.openfactory.json', text: pages && team.limits ? `${JSON.stringify(team.limits, null, 2)}\n` : template('limits.json', values), why: pages && team.limits ? 'the limits of your saved team' : 'the first limits, counted from Git: change them to what you expect' }]),
     ...(roles || mine ? holders.flatMap((a) => teams.flatMap((t) => [...t.roles.values()].filter((r) => !t.held.find((x) => x.id === r.id)?.held.includes(a.id)).map((r) => roleFile(a, r, t.home)))) : []),
     { file: '.gitignore', text: `${[...IGNORE, ...(empty ? ['dist/', 'build/'] : [])].join('\n')}\n`, why: 'keeps secrets and installed packages out of Git' },

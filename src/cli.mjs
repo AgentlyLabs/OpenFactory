@@ -178,6 +178,8 @@ function build(r, dir, job, dry, asJson, team) {
   const now = audit(dir);
   if (asJson) return console.log(JSON.stringify(clean({ version: 1, tool: pkg.version, job, files: done.map(({ file, why }) => ({ file, why })), refused: refused.map((f) => ({ file: f.file, why: f.error })), rows: { of: now.rows.length, before: r.met, now: now.met }, ask: JOBS[job].ask }), null, 2));
   console.log(done.length ? `The building blocks are in place. New files, nothing changed or committed:\n${list(done)}` : files.length ? 'No file could be added.' : 'This project has a setup already. Nothing was added or changed: the steps below say what to repair.');
+  const kept = r.facts.instructions.files;
+  if (kept.length && done.some((f) => f.file.includes('/workflows/'))) console.log(`${kept.join(' and ')} ${kept.length > 1 ? 'stay' : 'stays'} as ${kept.length > 1 ? 'they are' : 'it is'}. Where the new workflows say something else about how work moves, change the workflows.`);
   if (stays) console.log(stays);
   if (refused.length) console.log(`Refused here, so write these yourself:\n\n${refused.map((f) => `=== ${f.file} (${f.error})\n${f.text}`).join('\n')}`);
   console.log(`This is the base: rules an agent can follow. What stands in angle brackets is open, and no check of this project was run yet.\nRows that pass: ${r.met} of ${r.rows.length} before, ${now.met} now.${before ? ` The result before is in ${before}` : ''}\nOnce these files are committed, the person begins with: ${RUN}#v${pkg.version} lead\n`);
