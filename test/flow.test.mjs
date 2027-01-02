@@ -235,6 +235,13 @@ test('three red checks in a row stop the work for the person', () => {
   on.run('x', '--workflow', 'page');
   on.run('--on', on.id(), '--next', 'read');
   assert.match(records(on).at(-1).handover, /^heard/);
+  // Sent back to an earlier step, it is there to be mended.
+  const two = PAGE.replace('## Read\n', '## Try\n- By: writer\n- Uses: check\n## Read\n');
+  const back = rig("fs.appendFileSync('told.txt',told+'\\n=====\\n');console.log('Did it\\nNext: '+(told.includes('step \"Write\"')?'try':'read'))", '', withCheck('node -e "process.exit(1)"', two));
+  back.run('x', '--workflow', 'page');
+  back.run('--on', back.id(), '--next', 'write');
+  const words = fs.readFileSync(path.join(back.home, 'runs', back.id(), 'work', 'told.txt'), 'utf8').split('=====');
+  assert.match(words.find((w, i) => i > 0 && w.includes('step "Write"')), /Find the cause and mend it/);
 });
 
 test('red checks do not use up the rounds of a review', () => {
@@ -260,6 +267,13 @@ test('a file the check itself leaves behind is no change after it, and one the p
   assert.ok(signOf(at, 2, '2020-01-01T00:00:00Z') >= Math.floor(fs.statSync(path.join(at, '2.check-1')).mtimeMs));
   fs.appendFileSync(path.join(at, 'work', 'page.txt'), 'mine');
   assert.deepEqual(seen(), [undefined, true, true]);
+  // What the reviewer saw and the check then rewrote was read by nobody.
+  const fix = rig(WRITE, "console.log('Fine\\nNext: publish')", { ...withCheck('node check.cjs', PAGE.replace('- By: editor\n', '- By: editor\n- Uses: check\n')), 'check.cjs': "require('fs').appendFileSync('page.txt','fixed')" });
+  fix.run('x', '--workflow', 'page');
+  const there = path.join(fix.home, 'runs', fix.id());
+  const [t, b] = ['task.json', 'begun.json'].map((f) => JSON.parse(fs.readFileSync(path.join(there, f), 'utf8')));
+  const c = changesOf({ ...t, ...b, at: there, work: path.join(there, 'work'), steps: stepsIn(there) });
+  assert.deepEqual([c.later, c.unproven], [true, false]);
 });
 
 test('a red check at a step that only reads goes to whoever can mend it, and one that sends the work back runs nothing', () => {

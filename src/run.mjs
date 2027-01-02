@@ -448,7 +448,7 @@ const proofs = (at, n) => fs.readdirSync(at).filter((f) => f.startsWith(`${n}.ch
 // Runs the project's own checks in the copy of a task, one after the other, until one does not pass. The exit code says it, and nobody's words. Each
 // goes through a shell, as the person would type it, with what the agent of the step had around it. One that takes too long did not pass.
 async function prove(run, n, { commands, env: its, left, held }) {
-  const env = { ...its, OPENFACTORY_ROLE: undefined, CI: process.env.CI ?? 'true', NO_COLOR: '1', FORCE_COLOR: undefined };
+  const env = { ...its, OPENFACTORY_ROLE: undefined, CI: its.CI ?? 'true', NO_COLOR: '1', FORCE_COLOR: undefined };
   let said;
   for (const [i, command] of commands.entries()) {
     const at = (end) => path.join(run.at, `${n}.check-${i + 1}${end}`);
