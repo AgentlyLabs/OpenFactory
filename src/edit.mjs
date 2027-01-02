@@ -31,6 +31,8 @@ export function edit({ text = '', caret = text.length }, char, k, most = Infinit
 }
 /** The text with more written at the cursor. */
 export const put = ({ text = '', caret = text.length }, more, most = Infinity) => (text.length + more.length > most ? { text, caret } : { text: text.slice(0, caret) + more + text.slice(caret), caret: caret + more.length });
+/** The text with a new line in place of the `\` before the cursor. Null without one. */
+export const broken = ({ text = '', caret = text.length }) => (text[caret - 1] === '\\' ? { text: `${text.slice(0, caret - 1)}\n${text.slice(caret)}`, caret } : null);
 
 // Where each row on the screen begins in the text, when it is `width` wide.
 function rowsOf(text, width) {

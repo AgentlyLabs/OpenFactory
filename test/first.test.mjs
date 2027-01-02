@@ -434,6 +434,53 @@ test('Enter takes the command that is lit, and a command leaves no draft', posix
   assert.equal(calls().length, 1);
 }));
 
+test('Shift and Enter, and a \\ before Enter, begin a new line in the box and in a chat', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { calls }) => {
+  await s.until(/✻ Claude/);
+  await s.type('a'); await s.key('\x1b[13;2u'); await s.type('b'); await s.key('\x1b[27;2;13~'); await s.type('c\\'); await s.key(ENTER); await s.type('d');
+  await s.until(/❯ a\s[^]*b\s[^]*c\s[^]*d/);
+  assert.equal(calls().length, 0);
+  await s.key(ENTER);
+  await waitFor(() => calls().length === 1);
+  await s.until(/Done\./);
+  await s.type('e'); await s.key('\x1b[13;2u'); await s.type('f\\'); await s.key(ENTER); await s.type('g'); await s.key(ENTER);
+  await waitFor(() => calls().length === 2);
+  // A pasted line that ends in one keeps it: that is how a long command is written. A path is a message like any other.
+  await s.key('\x1b[200~npm test \\\r  --watch\x1b[201~'); await s.key(ENTER);
+  await waitFor(() => calls().length === 3);
+  await s.type('/tmp/a.log\\'); await s.key(ENTER); await s.type('is empty'); await s.key(ENTER);
+  await waitFor(() => calls().length === 4);
+  assert.deepEqual(calls().map((c) => c.told), ['a\nb\nc\nd', 'e\nf\ng', 'npm test \\\n  --watch', '/tmp/a.log\nis empty']);
+  // A command of the screen is none, and what it names may end in one.
+  await s.type('/new'); await s.key(ENTER); await s.type('/folder nowhere\\'); await s.key(ENTER);
+  await s.until(/There is no folder/);
+}));
+
+const modes = (s) => s.sent.match(/\x1b\[(?:\?u|[<>][\d;]*[um]|\?1049[hl])/g).map((m) => m.slice(2));
+test('a terminal tells Enter from Shift and Enter only when it says it can, and gets its own way back', posix, () => open({ claude: 'in' }, { fresh: false }, async (s, { start }) => {
+  assert.deepEqual(modes(s), ['?1049h', '?u']);
+  await s.key('\x1b[?0u'); await s.key('\x1b[?5u');
+  assert.deepEqual(modes(s), ['?1049h', '?u', '>5u']);
+  await s.key('\x1b[99;5u'); await settled(s.done, 'the screen close'); // ctrl c, as it comes now
+  assert.deepEqual(modes(s), ['?1049h', '?u', '>5u', '<u', '?1049l']);
+  const unclear = start(); await unclear.key('\x1b[?0u'); await unclear.key('\x1b[1089;5u'); await unclear.key('\x1b[?0u'); await unclear.key('\x03'); await settled(unclear.done, 'the screen close');
+  assert.deepEqual(modes(unclear), ['?1049h', '?u', '>5u', '<u', '?1049l']); // ctrl c on a Russian keyboard, from a terminal that says no more than that
+  const silent = start(); await silent.key('\x03'); await settled(silent.done, 'the screen close');
+  assert.deepEqual(modes(silent), ['?1049h', '?u', '?1049l']);
+  for (const own of [{ TMUX: 'x' }, { TERM_PROGRAM: 'WezTerm' }]) {
+    const old = start({ env: { NO_COLOR: '1', ...own } }); await old.key('\x03'); await settled(old.done, 'the screen close');
+    assert.deepEqual(modes(old), ['?1049h', '>4;1m', '>4m', '?1049l']);
+  }
+}));
+
+test('a sign-in gets the terminal with its own way of sending keys, and afterwards ours is back', posix, () => open({ claude: 'out' }, {}, async (s) => {
+  await s.until(/Claude +○ Found, not signed in/);
+  await s.key('\x1b[?0u'); await s.key(ENTER);
+  await s.until(/Claude +✓ Ready[^]*▸ Continue/);
+  assert.deepEqual(modes(s), ['?1049h', '?u', '>5u', '<u', '?1049l', '?1049h', '>5u']);
+  await s.key(ENTER); await s.type('a'); await s.key('\x1b[13;2u'); await s.type('b');
+  await s.until(/❯ a\s[^]*b/);
+}));
+
 test('with words in the box the arrows stay in it, and leaving with words asks once', posix, () => open({ claude: 'in' }, { fresh: false }, async (s) => {
   await s.until(/✻ Claude/);
   await s.type('ab'); await s.key('\x1b\r'); await s.type('cd');

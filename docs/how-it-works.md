@@ -117,6 +117,7 @@ Under 10,600 lines of plain JavaScript, with no build step.
 | [`src/who.mjs`](../src/who.mjs) | Who does a piece of work: account, model and permission. Also your presets and settings |
 | [`src/commands.mjs`](../src/commands.mjs) | What a `/` can do in a box |
 | [`src/edit.mjs`](../src/edit.mjs) | Writing in a box |
+| [`src/terminal.mjs`](../src/terminal.mjs) | What a terminal sends for a key, in the form Node reads |
 | [`src/tasks.mjs`](../src/tasks.mjs) | A task as the screen shows it: where it stands, its way so far, and what you can do |
 | [`src/find.mjs`](../src/find.mjs) | `ctrl k`: everything on the screen by its name |
 | [`src/form.mjs`](../src/form.mjs) | What you fill in on the screen, and the command it becomes |

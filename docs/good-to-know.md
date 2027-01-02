@@ -117,6 +117,7 @@ the next one, `ctrl o` lists the models, and `/folder` and a path choose another
 | `ctrl o`, `ctrl s`, `ctrl x` | **In a chat:** another model, another account, stop the answer. Letters are words there |
 | `ctrl b` in a chat | **Menu.** Shows or folds the chats, accounts and factories on the left |
 | `ctrl g` in a chat | **Hand over.** Another account goes on, the one with the most room first. [More](#when-an-agent-goes-quiet) |
+| `shift enter`, or `\` and then `Enter` | **A new line,** in the first box and in a chat. `ctrl j` does it too. Some terminals, like the one in macOS, send the same for `shift enter` as for `Enter`: use one of the other two there. In tmux, `shift enter` works only where its `extended-keys` are on and it knows that your terminal has them |
 | `Enter` while it answers | **Write ahead.** The message waits with the account, the model and the permission that stand beside it, and is sent when the answer ends well. After an error, a stop, a request for permission, or a question mark anywhere near the end of the answer it stays. `Enter` then sends the first one, exactly as its card says. With nothing else written, `ctrl s`, `ctrl o` and `shift tab` change that message. One that could not be sent stays first and says why. `↑` takes back the last |
 | `↑` in an empty box | **Your messages before.** `PgUp` and `PgDn`, or `ctrl r` and `ctrl f`, scroll |
 | `y` | **In a chat with Claude Code:** allow exactly what it asks for, in this chat only |
