@@ -134,6 +134,18 @@ test('a project with its own guide gets the workflows too, so a task can follow 
   assert.doesNotMatch(run('setup', bare).stdout, /stays as it is/);
 });
 
+test('setup writes the command it found onto the page of the check, so it can be run there', () => {
+  const dir = project({ 'package.json': pkg, 'a.test.js': '' });
+  run('setup', dir);
+  const { factory, problems = [] } = audit(dir).facts;
+  assert.deepEqual(problems, []);
+  assert.match(read(dir, 'factory/extensions/check.md'), /^---\n[^]*kind: check\ncommand: npm test\n---/);
+  assert.ok(factory);
+  const none = project({ 'a.js': '' });
+  run('setup', none);
+  assert.doesNotMatch(read(none, 'factory/extensions/check.md'), /command:/);
+});
+
 test('every factory in the package has the form a project uses, and is shipped', () => {
   const root = new URL('../', import.meta.url);
   const read = (f) => fs.readFileSync(new URL(f, root), 'utf8');

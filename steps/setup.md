@@ -90,7 +90,8 @@ the three to five that would hurt most if they were wrong, from the docs or the 
 
 ## 3. Build
 
-A working check comes first, because everything after it depends on it. Then true instructions, then the rest.
+A working check comes first, because everything after it depends on it. Write its one command on the page of the check in `factory/extensions/`, as
+`command: npm test` under `kind: check`: OpenFactory runs it itself before work goes on. Then true instructions, then the rest.
 
 Read `openfactory guide build`, only for the rows you are changing, and the guide for the agent they use: `claude-code`,
 `codex`, `grok-build`, `gemini-cli`, `opencode` or `kiro-cli`. Add an agent's own files only for agents this project uses. If the

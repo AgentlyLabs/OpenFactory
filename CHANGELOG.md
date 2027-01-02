@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.36.0
+
+- **OpenFactory runs your check itself.** The page of your check can name its command, like `npm test`, and `setup` writes the one it finds there. When an agent says that a step is done, OpenFactory runs it in the copy of the task. Only a pass lets the work go on. A red one goes back to whoever can mend it, with the last lines it printed, and after three in a row the work waits for you.
+- **The page of a task shows the proof:** the command, whether it passed, how long it took, and whether files changed after it.
+- **A project with its own `CLAUDE.md` or `AGENTS.md` gets the workflows too.** Until now `setup` left them out without a word, so `task` and `run --workflow` had nothing to follow. Your guide stays as it is, and `setup` says so. Thanks to @jgimeno.
+
 ## 1.35.0
 
 - **Pages for 30 more coding CLIs.** Cline, GitHub Copilot CLI, Goose, Droid, Kimi Code, Mistral Vibe, Qwen Code and 23 more. Each page says where that CLI keeps its instructions, skills and tools, and how it runs one task by itself, so your agent can set a project up for it. They come from each maker's own docs; we have not run these CLIs here yet.

@@ -534,7 +534,7 @@ async function runTask(argv) {
       if (task.left) console.error('Your changes that are not committed are not part of this task.');
       if (!before && earlier(task.flow).length) console.error(lines(`Taken as done by you: ${earlier(task.flow).join('. ')}`));
       console.error(lines(`Task: ${task.id}, following ${task.flow.file}\nFolder: ${task.work}`));
-      const r = await goAlong(task.id, { pick: workerFor, tell: ({ worker: w, role: by, at, done }) => console.error(lines(done ? `  ${done.ok ? 'done' : done.why}, ${done.seconds} s${done.next ? `, next: ${done.next}` : ''}` : `${at.title}: ${w.name} as ${by}`)) });
+      const r = await goAlong(task.id, { pick: workerFor, tell: ({ worker: w, role: by, at, done }) => console.error(lines(done ? `  ${done.ok ? 'done' : done.why}, ${done.seconds} s${done.check ? `, ${done.check.command} ${done.check.passed ? 'passed' : done.check.ended}` : ''}${done.next ? `, next: ${done.next}` : ''}` : `${at.title}: ${w.name} as ${by}`)) });
       const ask = r.run.steps.at(-1)?.ask;
       const nothing = r.end && standing(r.run.steps).at(-1).nothing;
       if (r.failed || ask) process.exitCode = 1;

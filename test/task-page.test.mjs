@@ -377,3 +377,21 @@ test('a task keeps who works on it, nothing is kept when the worker is gone, and
   assert.match(r.go('b page', '--workflow', 'page').stderr, /is not installed/);
   assert.equal(fs.readdirSync(path.join(r.home, 'runs')).length, 1);
 });
+
+test('a check OpenFactory ran stands on the page: red with its last lines, green with its time, and old once files changed after it', () => {
+  const red = { command: 'npm test', passed: false, ended: 'ended with code 1', seconds: 41, words: 'ok one\nnot ok two: a blank name is taken' };
+  const green = { ...red, passed: true, ended: 'ended with code 0', words: 'ok' };
+  const back = did(1, 'build', 'builder', 'claude', { next: 'build', changed: true, handover: 'All green.\nNext: review', check: red });
+  const failed = shows(at(run(back)));
+  assert.match(failed, /OpenFactory ran npm test: it ended with code 1, 41 ?s/);
+  assert.match(failed, /not ok two: a blank name is taken/);
+  const good = did(2, 'build', 'builder', 'claude', { next: 'review', changed: true, handover: 'Mended.\nNext: review', check: green });
+  const ready = shows(at(run(back, good, { ...passed, n: 3 })));
+  assert.match(ready, /OpenFactory ran npm test: it passed, 41 ?s/);
+  assert.match(ready, /It ran the check in the copy of this task/);
+  assert.doesNotMatch(ready, /ran no check of its own|changed after this check/);
+  assert.match(shows(at(run(good, { ...passed, n: 3, changed: true }))), /Files changed after this check/);
+  const now1 = taskOf(run({ n: 1, step: 'build', role: 'builder', worker: 'claude', began, running: true, ok: false, why: 'is running', handover: '', proves: 'npm test' }));
+  assert.match(taskLine(now1).parts[0][1][0], /OpenFactory runs npm test/);
+  for (const d of [{ width: 80, height: 24 }, { width: 60, height: 14 }]) shows(at(run(back, good, { ...passed, n: 3 })), d);
+});

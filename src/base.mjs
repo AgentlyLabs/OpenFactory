@@ -62,13 +62,15 @@ export function plan(dir, facts, run, team = null) {
   const its = pages && part('');
   const parts = !pages ? [] : [...new Set(pages.map((p) => /^departments\/[^/]+/.exec(p.file)?.[0]).filter(Boolean))].map((d) => ({ home: `${home}/${d}`, held: [], roles: part(`${d}/`, its.extensions).roles }));
   const roles = !mine && !over && (pages || !guided || (facts.instructions.files.length > 0 && !facts.instructions.subagents.length && !has('docs/roles.md')));
-  const page = (f) => ({ file: `${home}/${f}`, text: template(f, values), why: [...DEFAULT.roles.values(), ...DEFAULT.workTypes.values(), ...DEFAULT.extensions.values()].find((x) => x.file === f).does });
+  // OpenFactory runs the command on this page itself before work goes on.
+  const withCommand = (f, text) => (f === 'extensions/check.md' && command ? text.replace(/^kind: check$/m, `kind: check\ncommand: ${command}`) : text);
+  const page = (f) => ({ file: `${home}/${f}`, text: withCommand(f, template(f, values)), why: [...DEFAULT.roles.values(), ...DEFAULT.workTypes.values(), ...DEFAULT.extensions.values()].find((x) => x.file === f).does });
   const teams = mine ? [facts.factory, ...(facts.departments ?? [])].map((t) => ({ home: t.home, held: t.roles, roles: readFactory(t.files, (f) => readInside(dir, `${t.home}/${f}`)).roles })) : [{ home, held: [], roles: (its ?? DEFAULT).roles }, ...parts];
   const holders = AGENTS.filter((a) => a.roleFile && (!mine || facts.agents.includes(a.id)));
   const files = [
     ...(guided ? [] : [{ file: 'AGENTS.md', text: template(empty ? 'new.md' : 'code.md', values), why: 'how agents work here, for every agent' },
       { file: 'CLAUDE.md', text: '@AGENTS.md\n', why: 'Claude Code reads the same file' }]),
-    ...(pages ? pages.map((p) => ({ file: `${home}/${p.file}`, text: p.text, why: [...its.roles.values(), ...its.workTypes.values(), ...its.extensions.values()].find((x) => x.file === p.file)?.does ?? 'of your saved team' })) : roles ? [{ file: `${home}/factory.json`, text: `${JSON.stringify({ openfactory: 1, name: DEFAULT.name, title: DEFAULT.title }, null, 2)}\n`, why: 'the team and how work moves: change it as you like' },
+    ...(pages ? pages.map((p) => ({ file: `${home}/${p.file}`, text: withCommand(p.file, p.text), why: [...its.roles.values(), ...its.workTypes.values(), ...its.extensions.values()].find((x) => x.file === p.file)?.does ?? 'of your saved team' })) : roles ? [{ file: `${home}/factory.json`, text: `${JSON.stringify({ openfactory: 1, name: DEFAULT.name, title: DEFAULT.title }, null, 2)}\n`, why: 'the team and how work moves: change it as you like' },
       ...PAGES.map(page)] : []),
     ...((guided || above.length) && !(pages && team.limits) ? [] : [{ file: '.openfactory.json', text: pages && team.limits ? `${JSON.stringify(team.limits, null, 2)}\n` : template('limits.json', values), why: pages && team.limits ? 'the limits of your saved team' : 'the first limits, counted from Git: change them to what you expect' }]),
     ...(roles || mine ? holders.flatMap((a) => teams.flatMap((t) => [...t.roles.values()].filter((r) => !t.held.find((x) => x.id === r.id)?.held.includes(a.id)).map((r) => roleFile(a, r, t.home)))) : []),
