@@ -242,9 +242,10 @@ export function endOnWindows(pid, { began, slack = 60_000 }, start = spawnSync) 
   const says = String(r.stdout ?? '').trim();
   if (says !== 'none' && !/^\d+$/.test(says)) return null;
   if (says === 'none' || Math.abs(Number(says) - Date.parse(began)) > slack) return false;
-  start(at('taskkill.exe'), ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+  endTree(pid, start);
   return true;
 }
+function endTree(pid, start = spawnSync) { start(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'), ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); }
 /** Stops a running step with all it started. The runner writes down why; Windows can only end it, and then the step counts as cut off. False when
  *  it is gone already, and null when it can't be stopped from here. */
 export function stopRun(pid, { group = false, ...born } = {}) {
@@ -440,12 +441,14 @@ export function prompt(run, role) {
 }
 
 const LONGEST = 60 * 60000; // for one check
+/** The ends of the names of what the checks of a step printed. */
+export const checkFiles = (at, n) => { try { return fs.readdirSync(at).filter((f) => f.startsWith(`${n}.check-`) && !f.endsWith('.pid')).map((f) => f.slice(`${n}.`.length)); } catch { return []; } };
 /** The checks of a step that were started, each with what it takes to know it again. */
 const proofs = (at, n) => fs.readdirSync(at).filter((f) => f.startsWith(`${n}.check-`) && f.endsWith('.pid')).sort().map((f) => json(path.join(at, f))).filter(Boolean);
 // Runs the project's own checks in the copy of a task, one after the other, until one does not pass. The exit code says it, and nobody's words. Each
-// goes through a shell, as the person would type it. One that takes too long did not pass.
-async function prove(run, n, commands, left, held) {
-  const env = { ...pushless(apart(process.env), run.work), OPENFACTORY_LEAD: undefined, OPENFACTORY_ROLE: undefined, CI: process.env.CI ?? 'true', NO_COLOR: '1', FORCE_COLOR: undefined };
+// goes through a shell, as the person would type it, with what the agent of the step had around it. One that takes too long did not pass.
+async function prove(run, n, { commands, env: its, left, held }) {
+  const env = { ...its, OPENFACTORY_ROLE: undefined, CI: process.env.CI ?? 'true', NO_COLOR: '1', FORCE_COLOR: undefined };
   let said;
   for (const [i, command] of commands.entries()) {
     const at = (end) => path.join(run.at, `${n}.check-${i + 1}${end}`);
@@ -469,7 +472,8 @@ function finish(file, args, options, ms, started) {
     let child;
     let bad;
     try { child = spawn(file, args, { ...options, detached: group }); } catch (error) { resolve({ error, why: '' }); return; }
-    const kill = (signal) => { try { if (group) process.kill(-child.pid, signal); else child.kill(signal); } catch { /* gone */ } };
+    // Windows knows no groups, so there what it started is ended by its number, while it still runs.
+    const kill = (signal) => { try { if (group) process.kill(-child.pid, signal); else if (child.exitCode === null && child.signalCode === null) endTree(child.pid); } catch { /* gone */ } };
     let why = '';
     let hard;
     const end = (reason) => { why ||= reason; kill('SIGTERM'); hard ??= setTimeout(() => kill('SIGKILL'), 3000); };
@@ -516,7 +520,7 @@ function refusedBefore(run, key, from, to) {
 }
 
 // A step that was cut off has no time of its own: it worked until the last file it wrote.
-const lasted = (run, s) => s.seconds ?? Math.max(0, ...['start', 'pid', 'out', 'md', 'log'].map((end) => { try { return (fs.statSync(path.join(run.at, `${s.n}.${end}`)).mtimeMs - fs.statSync(path.join(run.at, `${s.n}.start`)).mtimeMs) / 1000; } catch { return 0; } }));
+const lasted = (run, s) => s.seconds ?? Math.max(0, ...['start', 'pid', 'out', 'md', 'log', ...checkFiles(run.at, s.n)].map((end) => { try { return (fs.statSync(path.join(run.at, `${s.n}.${end}`)).mtimeMs - fs.statSync(path.join(run.at, `${s.n}.start`)).mtimeMs) / 1000; } catch { return 0; } }));
 /** For how many seconds agents worked on a task, all steps together. */
 export const spent = (run) => run.steps.filter((s) => s.role !== 'person' && !s.running).reduce((n, s) => n + lasted(run, s), 0);
 /** How much of its time a run by schedule has left, in milliseconds. It ends with that once: when a person goes on with it after that, it has no limit. */
@@ -592,7 +596,8 @@ export async function step(run, worker, role, { mode = role, text = prompt(run, 
     // An agent may write about limits in its handover, so only the words of a program that ended badly or without one count.
     const limit = (broke || !handover) && LIMIT.test([heard?.error ?? '', end(at('log'), 600), heard ? '' : lastLine(handover).slice(0, 200)].join('\n'));
     const fault = !!why && !refused && !r.why && (((broke || !handover) && seconds() < SOON) || limit);
-    const proof = !why && !judged?.nothing && checks?.commands.length && checks.after.includes(judged?.next) ? await prove(run, n, checks.commands, () => Math.max(1000, left - seconds() * 1000), held) : null;
+    const proof = !why && !judged?.nothing && checks?.commands.length && checks.after.includes(judged?.next) ? await prove(run, n, { commands: checks.commands, env, held, left: () => Math.max(1000, left - seconds() * 1000) }) : null;
+    if (proof) state(run.work, at('checked')); // what the check itself left behind is no later change
     const red = proof?.check && !proof.check.passed;
     const halt = proof?.stopped ?? (red && !checks.back ? `is not through: the check "${proof.check.command}" ${proof.check.ended}` : '');
     // In the list nobody sees what else it said, so its last words are part of the reason.

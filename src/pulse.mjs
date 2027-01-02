@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { answerOf } from './events.mjs';
 import { clean, seen } from './keys.mjs';
-import { keepNew, tail, written } from './run.mjs';
+import { checkFiles, keepNew, tail, written } from './run.mjs';
 import { chosenOf } from './who.mjs';
 
 /** When something was last written into the files of one answer or step, never earlier than when it began. */
-export const signOf = (dir, n, began) => Math.round(Math.max(Date.parse(began) || 0, ...['out', 'err', 'log'].map((end) => { try { return written(path.join(dir, `${n}.${end}`)).mtimeMs; } catch { return 0; } })));
+export const signOf = (dir, n, began) => Math.round(Math.max(Date.parse(began) || 0, ...['out', 'err', 'log', ...checkFiles(dir, n)].map((end) => { try { return written(path.join(dir, `${n}.${end}`)).mtimeMs; } catch { return 0; } })));
 const line = (text) => clean(text.split('\n').find((l) => l.trim()) ?? '').trim().slice(0, 200);
 /** What it did last, in a few words: what it still runs comes before what it finished meanwhile. */
 export function lastOf({ items = [], live = '' }) {
@@ -36,7 +36,7 @@ export function newestOf(file, agent, folder) {
 /** The same for the running step of a task. Nothing for a worker that says what it did only at its end: nobody can tell whether that one is quiet. */
 export function pulseOf(t) {
   const s = t.steps.at(-1);
-  return !s?.running || !s.speaks || !t.at ? {} : { sign: signOf(t.at, s.n, s.began), last: lastOf(newestOf(path.join(t.at, `${s.n}.out`), s.speaks, t.work)) };
+  return !s?.running || !s.speaks || !t.at ? {} : { sign: signOf(t.at, s.n, s.began), last: s.proves ? `OpenFactory runs ${s.proves}` : lastOf(newestOf(path.join(t.at, `${s.n}.out`), s.speaks, t.work)) };
 }
 
 /** For how many minutes a running agent gave no sign, once that is longer than the person set, or 0. What passed while this computer slept, or its clock

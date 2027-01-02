@@ -37,7 +37,7 @@ step, and ends by saying where the work goes next: on, or back when a review fou
 - **A step that uses something you decide about first,** an extension with `asks: yes`, waits for `--next <step>`, whoever does it. Any other `Asks`
   line is told to the agent, which then asks where it applies.
 - **It follows the pages as they were last committed,** because the agents work in a copy that holds only that.
-- **No step is done more than three times in a row** without a word from you. After that, someone has to look at the plan.
+- **No step is done more than three times** without a word from you, not counting rounds where [the check](#the-check-is-run-for-you) was red. After that, someone has to look at the plan.
 - The way is the one the page had when the task began. An agent that rewrites the page doesn't change it.
 - A step with several roles is yours to start: the page doesn't say whether each of them does it, or any one.
 
@@ -54,7 +54,7 @@ When an agent ends a step that has `- Uses: check` and sends the work on, OpenFa
 
 - **It passes:** the work goes on. The next agent hears that it did, so it need not run all of it again.
 - **It fails:** the work goes back to whoever can mend it, in a fresh session, with the last lines it printed. That is the same step, or the last one before it that may change something.
-- **Three times in a row:** the work stops and waits for you.
+- **Red three times in a row:** the work stops and waits for you. When you send it on all the same, the next agent hears that you knew.
 
 The result stands on the page of the task, next to what the agents said: the command, how long it took, and the last lines of a red one. An agent that sends the work back, asks something or finds that nothing has to change is not checked.
 

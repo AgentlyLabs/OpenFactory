@@ -512,6 +512,8 @@ async function runTask(argv) {
     if (say !== undefined) {
       const s = await talk(before, { words: say, to, workers: all, tell: ({ worker: w, role: by }) => console.error(lines(`${w.name}, ${by}, goes on in its session. Task: ${id}`)) });
       if (!s.ok || s.verdict === 'not ready') process.exitCode = 1;
+      const ran = s.check ? `${s.check.command} ${s.check.passed ? 'passed' : `${s.check.ended}, so the work goes back to "${s.next}"`}` : '';
+      if (ran) console.error(lines(`OpenFactory ran the check: ${ran}.`));
       if (!s.ok || s.only || s.ask || !flowing || before.listed) return console.log(lines(`${s.only ? s.handover.split('\n').slice(0, -1).join('\n').trimEnd() : s.handover}\n\n${s.ok ? s.only ? 'Only an answer: the task stands where it stood.' : s.ask ? `It asks: ${s.ask}` : `Done, ${s.changed ? 'files changed' : 'no file changed'}.` : `${s.worker} ${s.why}${s.lastWords ? `\nIts last words: ${s.lastWords}` : ''}`}\nLog: ${s.log}`));
       task = load(id);
     }

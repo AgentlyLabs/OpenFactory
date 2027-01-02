@@ -286,7 +286,7 @@ function approval(x, { width, changed, helpers }) {
   // By a step, or by anybody else: a file that is newer than the review.
   const later = read >= 0 && (steps.slice(read + 1).some((s) => s.role !== 'person' && s.changed) || !!changed?.later);
   const ran = steps.findLastIndex((s) => s.check);
-  const older = ran >= 0 && steps.slice(ran + 1).some((s) => s.role !== 'person' && s.changed);
+  const older = ran >= 0 && (steps.slice(ran + 1).some((s) => s.role !== 'person' && s.changed) || !!changed?.unproven);
   const keys = [['Enter', x.own ? x.stuck ? 'Choose where it goes now' : 'Say yes, and the work goes on' : helpers.length ? `Have ${helpers[0].name} do it. It asks you where your workflow says so` : 'Read the words for your agent, at the end of this page'], ...x.acts.map((a) => [a.key, a.say]), ...(x.own ? [] : helpers.slice(1).map((h, i) => [String(i + 2), `Have ${h.name} do it`]))];
   const happened = beside(width, { title: 'What happened', lines: (w) => steps.map((s) => {
     const [begins, end] = [`${signOf(s)} ${bold(cut(s.title, 24))}  `, s.seconds === null || s.role === 'person' ? '' : took(s.seconds)];

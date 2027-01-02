@@ -48,12 +48,11 @@ function fresh(work, file) {
   } catch (e) { return [...top, { kind: 'note', text: `can't be read: ${clean(e.message)}` }]; }
 }
 
-// Whether any file is another one than the last review saw, whoever changed, deleted or restored it. Each step keeps an index of all files at its
+// Whether any file is another one than a step saw at its end, like the last review or the last check, whoever changed, deleted or restored it. Each step keeps an index of all files at its
 // end, and Git compares the folder with that. A task of an older version may have none: then the time of the files has to do.
-function sinceReview(run, seen) {
-  const s = run.steps.findLast((x) => x.ok && !x.only && isReview(run, x));
+function changedSince(run, s, seen) {
   if (!s) return false;
-  const index = path.join(run.at ?? '', `${s.n}.after`);
+  const index = ['checked', 'after'].map((end) => path.join(run.at ?? '', `${s.n}.${end}`)).find((f) => fs.existsSync(f)) ?? '';
   if (run.at && fs.existsSync(index)) {
     const env = { GIT_INDEX_FILE: index, GIT_OPTIONAL_LOCKS: '0' };
     const [other, more] = [['diff', '--name-only', '--no-ext-diff', '--no-textconv'], ['ls-files', '--others', '--exclude-standard']].map((a) => git(run.work, a, { env, timeout: 5000 }));
@@ -85,7 +84,7 @@ export function changesOf(run) {
     let left = 0;
     for (const f of more) if (lines.length < SHOWN) for (const l of fresh(run.work, f)) lines.push(l); else left++;
     return {
-      ...base, files: clean([...files, ...more.map((file) => ({ file, plus: null, minus: 0 }))]), plus: files.reduce((n, f) => n + f.plus, 0), minus: files.reduce((n, f) => n + f.minus, 0), later: sinceReview(run, seen),
+      ...base, files: clean([...files, ...more.map((file) => ({ file, plus: null, minus: 0 }))]), plus: files.reduce((n, f) => n + f.plus, 0), minus: files.reduce((n, f) => n + f.minus, 0), later: changedSince(run, run.steps.findLast((x) => x.ok && !x.only && isReview(run, x)), seen), unproven: changedSince(run, run.steps.findLast((x) => x.check), seen),
       lines: lines.slice(0, SHOWN), more: Math.max(0, lines.length - SHOWN), left, stamp: crypto.createHash('sha1').update(patch).update(seen.slice(files.length).join('\0')).digest('hex'),
     };
   } catch (e) { return { ...base, error: clean(e.message), stamp: `error ${e.message}` }; }

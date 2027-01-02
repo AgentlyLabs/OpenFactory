@@ -6,7 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fromTasks } from '../src/factories.mjs';
+import { changesOf } from '../src/change.mjs';
 import { whereTo } from '../src/flow.mjs';
+import { signOf } from '../src/pulse.mjs';
 import { said, stepsIn } from '../src/run.mjs';
 import { CLI, project } from './helpers.mjs';
 import { waitFor } from './wait.mjs';
@@ -226,8 +228,38 @@ test('the check is run by OpenFactory, and a red one sends the work back with wh
 
 test('three red checks in a row stop the work for the person', () => {
   const r = rig(WRITE, '', withCheck('node -e "process.exit(1)"'));
-  assert.match(r.run('x', '--workflow', 'page').stdout, /"Write" was done 3 times and is still not through/);
+  assert.match(r.run('x', '--workflow', 'page').stdout, /The check of "Write" did not pass 3 times in a row: node -e "process\.exit\(1\)" ended with code 1/);
   assert.deepEqual(r.steps().map((s) => s[2]), ['write', 'write', 'write']);
+  // The person sends it on all the same: whoever reads is not told to mend it.
+  const on = rig(WRITE, "console.log((/The person knew that and sent the work on/.test(told)&&!/Find the cause and mend/.test(told)?'heard':'wrong')+'\\nNext: publish')", withCheck('node -e "process.exit(1)"'));
+  on.run('x', '--workflow', 'page');
+  on.run('--on', on.id(), '--next', 'read');
+  assert.match(records(on).at(-1).handover, /^heard/);
+});
+
+test('red checks do not use up the rounds of a review', () => {
+  const r = rig(WRITE, "const n=fs.readFileSync('page.txt','utf8').length;console.log('Seen\\nNext: '+(n<4?'write':'publish'))", { ...withCheck('node check.cjs'), 'check.cjs': "process.exit(require('fs').readFileSync('page.txt','utf8').length<3?1:0)" });
+  assert.match(r.run('x', '--workflow', 'page').stdout, /"Publish" is for lead/);
+  assert.deepEqual(r.steps().map((s) => s[2]), ['write', 'write', 'read', 'write', 'read', 'publish']);
+});
+
+test('the check has the same around it as its agent: a worker that may push has a check that can', () => {
+  const push = "const {execSync:x}=require('child_process');const fs=require('fs');const d=fs.mkdtempSync(require('os').tmpdir()+'/of-bare-');x('git init -q --bare',{cwd:d});x('git push -q '+JSON.stringify(d)+' HEAD:refs/heads/x',{stdio:'ignore'});if(process.env.MINE!=='yes')process.exit(4)";
+  const go = (more) => { const r = rig(WRITE, "console.log('Fine\\nNext: publish')", { ...withCheck('node check.cjs'), 'check.cjs': push }); const f = path.join(r.home, 'workers.json'); const w = JSON.parse(fs.readFileSync(f, 'utf8')); Object.assign(w.workers[0], more); fs.writeFileSync(f, JSON.stringify(w)); r.run('x', '--workflow', 'page'); return records(r)[0].check.passed; };
+  assert.equal(go({ push: true, env: { MINE: 'yes' } }), true);
+  assert.equal(go({ env: { MINE: 'yes' } }), false);
+});
+
+test('a file the check itself leaves behind is no change after it, and one the person edits is', () => {
+  const r = rig(WRITE, "console.log('Fine\\nNext: publish')", { ...withCheck('node check.cjs', PAGE.replace('- By: editor\n', '- By: editor\n- Uses: check\n')), 'check.cjs': "require('fs').writeFileSync('report.xml',String(Math.random()))" });
+  r.run('x', '--workflow', 'page');
+  const at = path.join(r.home, 'runs', r.id());
+  const task = () => { const [t, b] = ['task.json', 'begun.json'].map((f) => JSON.parse(fs.readFileSync(path.join(at, f), 'utf8'))); return { ...t, ...b, at, work: path.join(at, 'work'), steps: stepsIn(at) }; };
+  const seen = () => { const c = changesOf(task()); return [c.error, c.later, c.unproven]; };
+  assert.deepEqual(seen(), [undefined, false, false]);
+  assert.ok(signOf(at, 2, '2020-01-01T00:00:00Z') >= Math.floor(fs.statSync(path.join(at, '2.check-1')).mtimeMs));
+  fs.appendFileSync(path.join(at, 'work', 'page.txt'), 'mine');
+  assert.deepEqual(seen(), [undefined, true, true]);
 });
 
 test('a red check at a step that only reads goes to whoever can mend it, and one that sends the work back runs nothing', () => {
